@@ -1,0 +1,49 @@
+// Why: all bin lifecycle logic (creation, lookup, public view) in one framework-free place.
+import { Bin } from '../models/Bin.js';
+import { env } from '../config/env.js';
+import { AppError } from '../lib/AppError.js';
+import { generateUniqueSlug } from '../lib/slug.js';
+import { createManageToken } from '../lib/manageToken.js';
+
+const slugExists = async (slug) => Boolean(await Bin.exists({ slug }));
+
+/** The shape clients see: never the manage token hash, never the signing secret itself. */
+export function toPublicBin(bin) {
+  const obj = bin.toObject({ versionKey: false });
+  delete obj.manageTokenHash; // select:false hides it on reads, but it is present on a just-created doc
+  const { _id, signature = {}, ...rest } = obj;
+  const { secret, ...signaturePublic } = signature;
+  return {
+    id: String(_id),
+    ...rest,
+    signature: { ...signaturePublic, hasSecret: Boolean(secret) },
+    hookUrl: `${env.PUBLIC_BASE_URL}/hook/${obj.slug}`,
+  };
+}
+
+/** @returns {Promise<{ bin: object, manageToken: string }>} manageToken is shown only this once */
+export async function createBin({ name } = {}) {
+  const slug = await generateUniqueSlug(slugExists);
+  const { token, hash } = createManageToken();
+  try {
+    const bin = await Bin.create({ slug, name, manageTokenHash: hash });
+    return { bin: toPublicBin(bin), manageToken: token };
+  } catch (err) {
+    // Another request took the same slug between the exists() check and the insert.
+    if (err?.code === 11000) throw new AppError(409, 'SLUG_TAKEN', 'Bin id was taken, try again');
+    throw err;
+  }
+}
+
+/** Returns the bin document, or throws 404 if it does not exist or has expired (TTL sweep may lag). */
+export async function findActiveBin(slug) {
+  const bin = await Bin.findOne({ slug: String(slug).toLowerCase() });
+  if (!bin || (bin.expiresAt && bin.expiresAt <= new Date())) {
+    throw new AppError(404, 'BIN_NOT_FOUND', `Bin "${slug}" not found or expired`);
+  }
+  return bin;
+}
+
+export async function getPublicBin(slug) {
+  return toPublicBin(await findActiveBin(slug));
+}

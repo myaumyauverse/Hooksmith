@@ -1,6 +1,10 @@
-// Why: the JSON management API under /api. Bin, request, export and stream routes are added here in later milestones.
+// Why: the JSON management API under /api. Export and stream routes are added here in later milestones.
 import { Router } from 'express';
 import { isDBConnected } from '../config/db.js';
+import { asyncHandler } from '../lib/asyncHandler.js';
+import { validate } from '../middleware/validate.js';
+import { createBinSchema, slugParamsSchema } from '../validators/binSchemas.js';
+import * as binController from '../controllers/binController.js';
 
 export const apiRoutes = Router();
 
@@ -14,3 +18,10 @@ apiRoutes.get('/health', (req, res) => {
     uptime: Math.round(process.uptime()),
   });
 });
+
+apiRoutes.post('/bins', validate({ body: createBinSchema }), asyncHandler(binController.createBin));
+apiRoutes.get(
+  '/bins/:slug',
+  validate({ params: slugParamsSchema }),
+  asyncHandler(binController.getBin),
+);
