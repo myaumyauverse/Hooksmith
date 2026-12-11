@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useBin } from '../hooks/useBin.js';
+import { useRequests } from '../hooks/useRequests.js';
+import TopBar from '../components/layout/TopBar.jsx';
+import SplitPane from '../components/layout/SplitPane.jsx';
+import RequestList from '../components/requests/RequestList.jsx';
+import EmptyState from '../components/common/EmptyState.jsx';
+import Spinner from '../components/common/Spinner.jsx';
+import NotFound from './NotFound.jsx';
+
+export default function BinWorkspace() {
+  const { slug } = useParams();
+  const { bin, loading, error, notFound } = useBin(slug);
+  const inbox = useRequests(slug);
+  const [selectedId, setSelectedId] = useState(null);
+
+  if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
+  if (loading) {
+    return (
+      <div className="p-8">
+        <Spinner label="Loading bin" />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <EmptyState title="Could not load this bin">
+        <span role="alert">{error.message}</span>
+      </EmptyState>
+    );
+  }
+
+  const selected = inbox.requests.find((r) => r.id === selectedId) ?? null;
+
+  return (
+    <div className="flex h-screen flex-col">
+      <TopBar hookUrl={bin.hookUrl} />
+      <SplitPane
+        left={
+          <RequestList
+            {...inbox}
+            hookUrl={bin.hookUrl}
+            selectedId={selected?.id}
+            onSelect={setSelectedId}
+          />
+        }
+        right={
+          selected ? (
+            <pre className="p-4 text-sm">#{selected.seq}</pre>
+          ) : (
+            <EmptyState title="Select a request">
+              Pick a request on the left to inspect it.
+            </EmptyState>
+          )
+        }
+      />
+    </div>
+  );
+}

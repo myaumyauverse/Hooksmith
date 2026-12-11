@@ -1,0 +1,27 @@
+import { Link } from 'react-router-dom';
+import { useClipboard } from '../../hooks/useClipboard.js';
+import Button from '../common/Button.jsx';
+
+export default function TopBar({ hookUrl, children }) {
+  const { copied, copy } = useClipboard();
+
+  return (
+    <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
+      <Link to="/" className="font-semibold tracking-tight">
+        Hooksmith
+      </Link>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <code
+          data-testid="hook-url"
+          className="min-w-0 flex-1 truncate rounded bg-slate-100 px-2 py-1 font-mono text-sm"
+        >
+          {hookUrl}
+        </code>
+        <Button variant="secondary" onClick={() => copy(hookUrl)}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+      {children}
+    </header>
+  );
+}
