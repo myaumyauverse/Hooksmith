@@ -2,6 +2,7 @@
 // strictObject rejects unknown keys so a typo in a field name fails loudly instead of being ignored.
 import { z } from 'zod';
 import { aliasProblem } from '../lib/alias.js';
+import { PRESET_NAMES } from '../lib/samplePayloads.js';
 
 export const createBinSchema = z.strictObject({
   name: z.string().trim().max(100).optional(),
@@ -25,4 +26,9 @@ export const listRequestsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   // seq of the last request on the previous page; omitted for the first page.
   cursor: z.coerce.number().int().positive().optional(),
+});
+
+// Only a preset name: the target is always the bin itself, never a caller-supplied URL.
+export const testWebhookSchema = z.strictObject({
+  preset: z.enum(PRESET_NAMES).default('stripe'),
 });
