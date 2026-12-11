@@ -1,0 +1,11 @@
+{
+  "name": "@hooksmith/backend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hooksmith API and webhook catcher (Express + MongoDB)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}
