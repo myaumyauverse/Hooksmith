@@ -28,7 +28,7 @@ Avoid **Coffee Mode** for graded tasks: you must review each step to explain it 
 | When                                                   | Task                                                                                | Status |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------ |
 | M2, after Claude finishes commits 1–6, before commit 7 | **Task 5**: scaffold `backend/tests/integration/hook.integration.test.js`           | [x]    |
-| Right after M2                                         | **Task 1**: explain the capture flow + Code Graph / Feature Mapping screenshots     | [ ]    |
+| Right after M2                                         | **Task 1**: explain the capture flow + Code Graph / Feature Mapping screenshots     | [x]    |
 | Start of M8                                            | **Task 3**: `backend/src/services/replayService.js`                                 | [ ]    |
 | Start of M9                                            | **Task 2**: `backend/src/services/diffService.js`                                   | [ ]    |
 | M13                                                    | **Task 4**: security/concurrency review of `safeFetch`, `ssrfGuard`, `queueService` | [ ]    |

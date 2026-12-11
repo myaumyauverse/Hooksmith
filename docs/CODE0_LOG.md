@@ -5,7 +5,9 @@
 ### Task 1: Understand captureService + hookController flow
 
 - Goal / prompt used: explain step by step what happens when `POST /hook/<slug>` arrives (middleware order, raw body parsing, bin lookup, atomic seq, save, pruning, response) with file and line for each step, draw it as a Mermaid flowchart, and list what could make a capture fail. Prompt in `docs/CODE0_PLAYBOOK.md`.
-- What Code0 produced: a step table with file:line references (mostly correct), a Mermaid flowchart, and a failure-point table. Also used: Code Graph and Feature Mapping ("capture a webhook"), screenshots in `docs/screenshots/code0/`.
+- What Code0 produced: a step table with file:line references (mostly correct), a Mermaid flowchart, and a failure-point table. Also used:
+  - **Graph** (`docs/screenshots/code0/code-graph.png`): file dependency graph coloured by folder. Checked against the code: `hookRoutes → binService` (the `loadBin` lookup), `hookController → captureService`, `captureService → Bin / CapturedRequest / parseBody`, and nothing in `lib/` or `models/` depends back on routes or controllers, which matches the `routes → controllers → services → models` rule.
+  - **Functions** (`docs/screenshots/code0/functions.png`): CodeZero grouped the repo into 12 named features and shows each as entry files → files they go through. Feature naming first failed ("OpenRouter returned an empty answer", free quota used up) and worked after switching the agent to Claude.
 - What I independently verified (commands, tests, manual checks):
   - Checked every file:line reference against the code. Six were wrong or incomplete:
     1. cited `backend/src/lib/mongoose.js`, which does not exist (the unique index is in `models/CapturedRequest.js`)
