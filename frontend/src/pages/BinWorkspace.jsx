@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
@@ -17,6 +17,8 @@ export default function BinWorkspace() {
   const { bin, loading, error, notFound } = useBin(slug);
   const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
+  // Read once per bin, not on every render (polls re-render the page every 2s).
+  const manageToken = useMemo(() => findLocalBin(slug)?.manageToken, [slug]);
 
   if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
   if (loading) {
@@ -35,7 +37,6 @@ export default function BinWorkspace() {
   }
 
   const selected = inbox.requests.find((r) => r.id === selectedId) ?? null;
-  const manageToken = findLocalBin(slug)?.manageToken;
 
   return (
     <div className="flex h-screen flex-col">

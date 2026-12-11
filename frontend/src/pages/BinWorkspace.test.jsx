@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import BinWorkspace from './BinWorkspace.jsx';
+import { ToastProvider } from '../components/common/Toast.jsx';
+import { STORAGE_KEY } from '../hooks/useLocalBins.js';
+import { clearRequests, getBin, listRequests, sendTestWebhook } from '../api/endpoints.js';
+
+vi.mock('../api/endpoints.js', () => ({
+  getBin: vi.fn(),
+  listRequests: vi.fn(),
+  sendTestWebhook: vi.fn(),
+  clearRequests: vi.fn(),
+}));
+
+const BIN = { slug: 'abc', hookUrl: 'http://localhost:5000/hook/abc' };
+const req = (seq, method = 'POST') => ({
+  id: `r${seq}`,
+  seq,
+  method,
+  path: '/',
+  headers: {},
+  query: {},
+  rawBody: '',
+  sizeBytes: 0,
+  receivedAt: new Date().toISOString(),
+});
+const notFound = () => Object.assign(new Error('Bin not found'), { status: 404 });
+
+let stored;
+beforeEach(() => {
+  vi.clearAllMocks();
+  stored = [req(1, 'GET')];
+  getBin.mockResolvedValue({ bin: BIN });
+  listRequests.mockImplementation(async () => ({ items: [...stored], nextCursor: null }));
+});
+
+function renderWorkspace() {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={['/b/abc']}>
+      <ToastProvider>
+        <Routes>
+          <Route path="/b/:slug" element={<BinWorkspace />} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  return user;
+}
+
+describe('BinWorkspace', () => {
+  it('shows the hook URL and the captured requests', async () => {
+    renderWorkspace();
+    expect(await screen.findByTestId('hook-url')).toHaveTextContent(BIN.hookUrl);
+    expect(await screen.findByRole('button', { name: /GET/ })).toBeInTheDocument();
+    expect(screen.getByText('Select a request')).toBeInTheDocument();
+  });
+
+  it('shows not found for a missing bin and never polls it', async () => {
+    getBin.mockRejectedValue(notFound());
+    renderWorkspace();
+    expect(await screen.findByText(/does not exist or has expired/)).toBeInTheDocument();
+    expect(listRequests).not.toHaveBeenCalled();
+  });
+
+  it('shows an error when the bin cannot be loaded', async () => {
+    getBin.mockRejectedValue(Object.assign(new Error('Server down'), { status: 500 }));
+    renderWorkspace();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server down');
+  });
+
+  it('opens a request in the inspector when clicked', async () => {
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: /GET/ }));
+    expect(screen.getByRole('tablist')).toBeInTheDocument();
+  });
+
+  it('selects the test webhook it just sent', async () => {
+    sendTestWebhook.mockImplementation(async () => {
+      stored = [req(2), ...stored];
+      return { request: stored[0] };
+    });
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: 'Send test webhook' }));
+    await waitFor(() => expect(screen.getByText(/^#2 ·/)).toBeInTheDocument());
+    expect(sendTestWebhook).toHaveBeenCalledWith('abc', 'stripe');
+  });
+
+  it('clears with the stored token and deselects the request', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ slug: 'abc', manageToken: 'tok' }]));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    clearRequests.mockImplementation(async () => {
+      stored = [];
+      return { deleted: 1 };
+    });
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: /GET/ }));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(clearRequests).toHaveBeenCalledWith('abc', 'tok');
+    expect(await screen.findByText('Waiting for the first request')).toBeInTheDocument();
+    expect(screen.getByText('Select a request')).toBeInTheDocument();
+  });
+
+  it('reads the manage token from storage once, not on every render', async () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const user = renderWorkspace();
+    // Selecting requests re-renders the page several times.
+    const row = await screen.findByRole('button', { name: /GET/ });
+    await user.click(row);
+    await user.click(screen.getByRole('tab', { name: /Headers/ }));
+    await user.click(row);
+    expect(getItem.mock.calls.filter(([k]) => k === STORAGE_KEY)).toHaveLength(1);
+  });
+});
