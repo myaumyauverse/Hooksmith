@@ -68,3 +68,11 @@ Entry template:
 - Decision and why: (2) until M6. One request is in flight at most. Polling stops on `visibilitychange` to hidden and runs immediately when the tab comes back. The effect cleanup clears the timer and aborts the in-flight fetch. Idle polls return the previous array (`mergeLatest`), so React does not re-render the list every 2s.
 - Proof: `frontend/src/hooks/useRequests.test.js` (no second call before `POLL_MS`, keeps polling after an error, zero timers left after unmount, pauses while hidden).
 - Commit: 49ba751
+
+### A Vitest hook that silently called a mock after every test
+
+- Why it's hard: new `useBin` tests failed with `Error: nope` and `Cannot destructure property 'signal' of undefined`. Both errors pointed inside the tests, and `useBin` never calls `getBin` without options. The same test passed when copied into a scratch file.
+- Options considered: suspected `mockRejectedValue` creating an eagerly rejected promise (switching to a lazy rejection did not help); then traced every `getBin` call by writing its arguments and stack to a file.
+- Decision and why: the trace showed an extra call with no arguments. `beforeEach(() => getBin.mockReset())` returns the mock (`mockReset()` returns `this`), and Vitest runs a function returned from `beforeEach` as a teardown, so it called `getBin()` after each test. The fix is a block body, `beforeEach(() => { getBin.mockReset(); })`, with a comment. A grep found no other expression-bodied `beforeEach` in the frontend.
+- Proof: `frontend/src/hooks/useBin.test.js` passes; all 3 tests failed with the expression body.
+- Commit: 239b4af
