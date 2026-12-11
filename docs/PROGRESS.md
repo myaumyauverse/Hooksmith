@@ -19,4 +19,5 @@ _Nothing._
 ## Known limitations
 
 - `npm run dev` and `npm test` are no-ops until M1 (backend) and M3 (frontend) add real scripts.
+- `npm run seed` (listed in CLAUDE.md) has no script yet; it lands with the M10 seed script.
 - See LIMITATIONS.md for product limitations.
