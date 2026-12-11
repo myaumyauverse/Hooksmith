@@ -33,6 +33,27 @@ async function saveRecord(record) {
 }
 
 /**
+ * Keeps at most `maxRequests` unpinned requests per bin by deleting the oldest. Pinned requests are
+ * never pruned and do not count toward the cap (pinning means "keep this").
+ * Finds the seq of the newest request that falls outside the cap, then deletes it and everything older
+ * in one deleteMany, instead of loading and deleting documents one by one.
+ */
+export async function pruneBin(binSlug, maxRequests) {
+  const boundary = await CapturedRequest.findOne({ binSlug, pinned: false })
+    .sort({ seq: -1 })
+    .skip(maxRequests)
+    .select({ seq: 1 })
+    .lean();
+  if (!boundary) return 0;
+  const { deletedCount } = await CapturedRequest.deleteMany({
+    binSlug,
+    pinned: false,
+    seq: { $lte: boundary.seq },
+  });
+  return deletedCount;
+}
+
+/**
  * @param {object} bin  Bin document (already checked to exist and be active)
  * @param {{ method: string, path: string, fullUrl: string, query: object, headers: object,
  *           ip?: string, body?: Buffer }} incoming
@@ -43,7 +64,7 @@ export async function captureRequest(bin, incoming) {
   const parsed = parseBody(incoming.body, headers['content-type']);
   const seq = await nextSeq(bin._id);
 
-  return saveRecord({
+  const saved = await saveRecord({
     binSlug: bin.slug,
     seq,
     method: incoming.method,
@@ -57,4 +78,14 @@ export async function captureRequest(bin, incoming) {
     userAgent: headers['user-agent'],
     responseStatus: bin.response.status,
   });
+
+  // seq counts every hit ever, so while it is within the cap there cannot be too many stored.
+  const { maxRequests } = bin.retention;
+  if (seq > maxRequests) {
+    // The webhook is already stored; a failed cleanup must not turn its response into an error.
+    await pruneBin(bin.slug, maxRequests).catch((err) =>
+      logger.error({ err, binSlug: bin.slug }, 'Pruning failed'),
+    );
+  }
+  return saved;
 }

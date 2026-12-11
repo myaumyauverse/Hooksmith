@@ -1,7 +1,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { Bin } from '../../src/models/Bin.js';
 import { CapturedRequest } from '../../src/models/CapturedRequest.js';
-import { captureRequest } from '../../src/services/captureService.js';
+import { captureRequest, pruneBin } from '../../src/services/captureService.js';
 import { useTestDB } from '../helpers/testApp.js';
 
 useTestDB();
@@ -74,5 +74,39 @@ describe('captureRequest', () => {
     const saved = await captureRequest(bin, incoming({ body }));
     expect(saved.rawBody).toBe(body.toString());
     expect(await CapturedRequest.countDocuments()).toBe(1);
+  });
+});
+
+describe('per-bin request cap', () => {
+  it('keeps only the newest maxRequests requests', async () => {
+    const bin = await makeBin({ retention: { maxRequests: 10 } });
+    for (let i = 0; i < 12; i += 1) await captureRequest(bin, incoming());
+    const seqs = (await CapturedRequest.find().sort({ seq: 1 })).map((r) => r.seq);
+    expect(seqs).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('never prunes pinned requests and does not count them', async () => {
+    const bin = await makeBin({ retention: { maxRequests: 10 } });
+    for (let i = 0; i < 10; i += 1) await captureRequest(bin, incoming());
+    await CapturedRequest.updateOne({ seq: 1 }, { pinned: true });
+    for (let i = 0; i < 3; i += 1) await captureRequest(bin, incoming());
+
+    const docs = await CapturedRequest.find().sort({ seq: 1 });
+    expect(docs.map((r) => r.seq)).toEqual([1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(docs.filter((r) => !r.pinned)).toHaveLength(10);
+  });
+
+  it('does nothing when the bin is under its cap', async () => {
+    await makeBin();
+    expect(await pruneBin('cap00001', 10)).toBe(0);
+  });
+
+  it('only touches the given bin', async () => {
+    const bin = await makeBin({ retention: { maxRequests: 10 } });
+    const other = await Bin.create({ slug: 'cap00002', manageTokenHash: 'x' });
+    for (let i = 0; i < 12; i += 1) await captureRequest(other, incoming());
+    for (let i = 0; i < 12; i += 1) await captureRequest(bin, incoming());
+    expect(await CapturedRequest.countDocuments({ binSlug: 'cap00002' })).toBe(12);
+    expect(await CapturedRequest.countDocuments({ binSlug: 'cap00001' })).toBe(10);
   });
 });

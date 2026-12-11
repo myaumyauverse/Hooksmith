@@ -16,7 +16,8 @@ function toAppError(err) {
     return new AppError(400, 'INVALID_JSON', 'Request body is not valid JSON');
   }
   if (err.type === 'entity.too.large') {
-    return new AppError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
+    const limit = err.limit ? ` (limit ${err.limit} bytes)` : '';
+    return new AppError(413, 'PAYLOAD_TOO_LARGE', `Request body is too large${limit}`);
   }
   return null;
 }
