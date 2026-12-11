@@ -51,4 +51,4 @@
     - B: `parseBody` throws on bad JSON → only "stores malformed JSON body" failed (500 instead of 200). My first attempt at this mutation was invalid JS (suite failed to load), so I re-ran it with a valid one.
     - C: hard-coded `path: '/'` in `hookController.js` → only "captures sub-path" failed
 - Bugs / issues I found or fixed: no bugs in the app. Gap in the tests: the 404 test checks only the status, not the JSON `BIN_NOT_FOUND` body.
-- Final outcome (files, commit hash): `backend/tests/integration/hook.integration.test.js`, commit HASH_PLACEHOLDER
+- Final outcome (files, commit hash): `backend/tests/integration/hook.integration.test.js`, commit d84545b
