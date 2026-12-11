@@ -89,4 +89,30 @@ describe('useRequests', () => {
     await tick(0);
     expect(listRequests).toHaveBeenCalledTimes(2);
   });
+
+  it('stops polling for good when the bin is gone (404)', async () => {
+    listRequests.mockRejectedValue(Object.assign(new Error('not found'), { status: 404 }));
+    const { result } = renderHook(() => useRequests('gone'));
+    await tick(0);
+    await tick(POLL_MS * 5);
+    expect(listRequests).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(result.current.error.status).toBe(404);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await act(() => result.current.refresh());
+    expect(listRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not poll until enabled', async () => {
+    listRequests.mockResolvedValue(page(1));
+    const { rerender } = renderHook(({ enabled }) => useRequests('abc', { enabled }), {
+      initialProps: { enabled: false },
+    });
+    await tick(POLL_MS * 3);
+    expect(listRequests).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    await tick(0);
+    expect(listRequests).toHaveBeenCalledTimes(1);
+  });
 });

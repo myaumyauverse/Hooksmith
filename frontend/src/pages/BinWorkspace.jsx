@@ -15,7 +15,7 @@ import NotFound from './NotFound.jsx';
 export default function BinWorkspace() {
   const { slug } = useParams();
   const { bin, loading, error, notFound } = useBin(slug);
-  const inbox = useRequests(slug);
+  const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
 
   if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
