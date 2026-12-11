@@ -43,7 +43,8 @@ After each task: fill its block in `docs/CODE0_LOG.md`, commit, tick the box abo
 
 ```
 Read backend/src/routes/hookRoutes.js, backend/src/controllers/hookController.js,
-backend/src/services/captureService.js and backend/tests/helpers/testApp.js.
+backend/src/services/captureService.js, backend/tests/helpers/testApp.js (useTestDB)
+and backend/tests/helpers/factories.js (createTestBin returns { slug, manageToken }).
 Scaffold backend/tests/integration/hook.integration.test.js using Jest (native ESM) and Supertest.
 The DB is mongodb-memory-server via the existing globalSetup. Cover:
 1. GET, POST, PUT, PATCH, DELETE, OPTIONS to /hook/:slug are all captured (200, stored, correct method)
