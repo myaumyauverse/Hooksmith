@@ -31,6 +31,7 @@ Node 20 ESM (backend + zero-dependency `cli/`) · Express 4 · Mongoose · zod �
 - Bugs: failing test first, root cause, minimal fix, log in `docs/BUGS.md`.
 - Out-of-scope ideas go to `docs/BACKLOG.md`, not into code.
 - Code0 tasks (PROJECT_SPEC §9) are done by the human. Stop and say "Pausing for Code0 Task N."
+- At the start of every milestone, read the Schedule in `docs/CODE0_PLAYBOOK.md` and tell the human which Code0 task (if any) is due, with its prompt.
 - Keep context small: read only needed files, don't reprint files, suggest `/clear` after each milestone.
 
 ## Commands
