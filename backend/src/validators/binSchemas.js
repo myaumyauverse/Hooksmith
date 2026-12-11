@@ -20,3 +20,9 @@ export const createBinSchema = z.strictObject({
 export const slugParamsSchema = z.object({
   slug: z.string().trim().toLowerCase().min(1).max(64),
 });
+
+export const listRequestsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  // seq of the last request on the previous page; omitted for the first page.
+  cursor: z.coerce.number().int().positive().optional(),
+});

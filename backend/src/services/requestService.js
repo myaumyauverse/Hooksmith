@@ -1,0 +1,39 @@
+// Why: reading and clearing a bin's captured requests.
+//
+// Pagination uses the per-bin `seq` as the cursor ("give me requests older than seq N"), not skip/offset:
+// new webhooks arriving while someone pages would shift offsets and show duplicates, and skip gets slower
+// the deeper you go. seq is unique per bin and backed by the {binSlug, seq} index, so each page is one
+// index range scan. receivedAt could tie between two requests in the same millisecond; seq cannot.
+import { CapturedRequest } from '../models/CapturedRequest.js';
+import { findActiveBin } from './binService.js';
+
+/** Lean document -> API shape: `id` instead of `_id`, no `__v`. */
+export function toPublicRequest({ _id, __v, ...rest }) {
+  return { id: String(_id), ...rest };
+}
+
+/**
+ * @param {string} slug
+ * @param {{ limit: number, cursor?: number }} page  cursor = seq of the last item already shown
+ * @returns {Promise<{ items: object[], nextCursor: number|null }>} newest first
+ */
+export async function listRequests(slug, { limit, cursor }) {
+  const bin = await findActiveBin(slug);
+  const filter = { binSlug: bin.slug };
+  if (cursor !== undefined) filter.seq = { $lt: cursor };
+
+  // Fetch one extra to know whether another page exists without a separate count query.
+  const docs = await CapturedRequest.find(filter)
+    .sort({ seq: -1 })
+    .limit(limit + 1)
+    .lean();
+  const items = docs.slice(0, limit).map(toPublicRequest);
+  const nextCursor = docs.length > limit ? items[items.length - 1].seq : null;
+  return { items, nextCursor };
+}
+
+/** Deletes every captured request of the bin. requestCount is kept so seq keeps increasing. */
+export async function clearRequests(slug) {
+  const { deletedCount } = await CapturedRequest.deleteMany({ binSlug: slug });
+  return { deleted: deletedCount };
+}

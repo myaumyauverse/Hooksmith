@@ -3,8 +3,14 @@ import { Router } from 'express';
 import { isDBConnected } from '../config/db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
-import { createBinSchema, slugParamsSchema } from '../validators/binSchemas.js';
+import { requireManageToken } from '../middleware/requireManageToken.js';
+import {
+  createBinSchema,
+  listRequestsQuerySchema,
+  slugParamsSchema,
+} from '../validators/binSchemas.js';
 import * as binController from '../controllers/binController.js';
+import * as requestController from '../controllers/requestController.js';
 
 export const apiRoutes = Router();
 
@@ -24,4 +30,16 @@ apiRoutes.get(
   '/bins/:slug',
   validate({ params: slugParamsSchema }),
   asyncHandler(binController.getBin),
+);
+
+apiRoutes.get(
+  '/bins/:slug/requests',
+  validate({ params: slugParamsSchema, query: listRequestsQuerySchema }),
+  asyncHandler(requestController.listRequests),
+);
+apiRoutes.delete(
+  '/bins/:slug/requests',
+  validate({ params: slugParamsSchema }),
+  requireManageToken,
+  asyncHandler(requestController.clearRequests),
 );
