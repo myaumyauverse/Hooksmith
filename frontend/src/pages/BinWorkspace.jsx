@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
+import { findLocalBin } from '../hooks/useLocalBins.js';
 import TopBar from '../components/layout/TopBar.jsx';
+import InboxActions from '../components/layout/InboxActions.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
@@ -33,10 +35,24 @@ export default function BinWorkspace() {
   }
 
   const selected = inbox.requests.find((r) => r.id === selectedId) ?? null;
+  const manageToken = findLocalBin(slug)?.manageToken;
 
   return (
     <div className="flex h-screen flex-col">
-      <TopBar hookUrl={bin.hookUrl} />
+      <TopBar hookUrl={bin.hookUrl}>
+        <InboxActions
+          slug={slug}
+          manageToken={manageToken}
+          onSent={(request) => {
+            setSelectedId(request.id);
+            inbox.refresh();
+          }}
+          onCleared={() => {
+            setSelectedId(null);
+            inbox.refresh();
+          }}
+        />
+      </TopBar>
       <SplitPane
         left={
           <RequestList
