@@ -6,16 +6,17 @@
 
 ## Done
 
-_Nothing yet._
+- **M0:** npm workspaces monorepo (`backend`, `frontend`), ESLint 9 + Prettier + EditorConfig, Husky pre-commit running lint-staged, Claude Code commands + reviewer agent, docs stubs, `.env.example`, `.gitignore`, MIT license. Verified: `npm run lint` passes; pre-commit hook blocks a file with lint errors.
 
 ## In progress
 
-- M0: repo, tooling, guardrails
+_Nothing._
 
 ## Next
 
-- M1: backend core
+- M1: backend core (env config, logger, DB, error handling, models, health route, graceful shutdown)
 
 ## Known limitations
 
-See LIMITATIONS.md.
+- `npm run dev` and `npm test` are no-ops until M1 (backend) and M3 (frontend) add real scripts.
+- See LIMITATIONS.md for product limitations.
