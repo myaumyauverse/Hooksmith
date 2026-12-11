@@ -2,7 +2,7 @@ import { methodColor } from '../../lib/methodColors.js';
 import { formatBytes, formatRelativeTime } from '../../lib/format.js';
 import Badge from '../common/Badge.jsx';
 
-export default function RequestRow({ request, selected, onSelect }) {
+export default function RequestRow({ request, now, selected, onSelect }) {
   return (
     <li>
       <button
@@ -19,7 +19,7 @@ export default function RequestRow({ request, selected, onSelect }) {
           <span className="ml-auto text-xs text-slate-400">#{request.seq}</span>
         </span>
         <span className="flex gap-2 text-xs text-slate-500">
-          <span>{formatRelativeTime(request.receivedAt)}</span>
+          <span>{formatRelativeTime(request.receivedAt, now)}</span>
           <span>·</span>
           <span>{formatBytes(request.sizeBytes)}</span>
         </span>
