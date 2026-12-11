@@ -1,0 +1,64 @@
+// Why: the only place that reads process.env. Every setting is validated once at boot with zod,
+// so a typo in .env stops the server with a clear message instead of failing later at runtime.
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+// z.coerce.boolean() treats any non-empty string as true ("false" -> true), so parse the words explicitly.
+const booleanString = z
+  .enum(['true', 'false'], { error: 'must be "true" or "false"' })
+  .transform((v) => v === 'true');
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  MONGODB_URI: z
+    .string({ error: 'is required' })
+    .regex(/^mongodb(\+srv)?:\/\//, 'must start with mongodb:// or mongodb+srv://'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  CORS_ORIGIN: z.url().default('http://localhost:5173'),
+  PUBLIC_BASE_URL: z.url().default('http://localhost:5000'),
+  BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1048576),
+  MAX_HELD_CONNECTIONS: z.coerce.number().int().positive().default(200),
+  MAX_HELD_CONNECTIONS_PER_BIN: z.coerce.number().int().positive().default(20),
+  // Default depends on NODE_ENV, so it is filled in after parsing.
+  ALLOW_PRIVATE_TARGETS: booleanString.optional(),
+  MAX_REQUESTS_CEILING: z.coerce.number().int().min(10).default(5000),
+});
+
+/**
+ * Validate a plain object of env vars. Pure: throws instead of exiting, so it is unit-testable.
+ * Empty strings count as "not set" so `PORT=` in .env falls back to the default.
+ */
+export function parseEnv(source) {
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ''));
+  const result = schema.safeParse(cleaned);
+  if (!result.success) {
+    const lines = result.error.issues.map(
+      (i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`,
+    );
+    throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);
+  }
+  const env = result.data;
+  // Replaying to localhost is the core dev use case; in production it is an SSRF hole.
+  env.ALLOW_PRIVATE_TARGETS ??= env.NODE_ENV !== 'production';
+  return Object.freeze(env);
+}
+
+function loadEnv() {
+  // Load the repo-root .env if present (Node built-in, no dotenv). Real env vars win over the file.
+  // Tests skip it so a developer's .env can never point the suite at a real database.
+  if (process.env.NODE_ENV !== 'test') {
+    const rootEnv = fileURLToPath(new URL('../../../.env', import.meta.url));
+    if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+  }
+  try {
+    return parseEnv(process.env);
+  } catch (err) {
+    // Logger is not available yet (it depends on env), so write directly and fail fast.
+    console.error(err.message);
+    process.exit(1);
+  }
+}
+
+export const env = loadEnv();
