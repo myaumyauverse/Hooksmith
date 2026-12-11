@@ -34,41 +34,45 @@ const replaySchema = new Schema(
   { _id: false },
 );
 
-const capturedRequestSchema = new Schema({
-  binSlug: { type: String, required: true },
-  // Per-bin sequence number; also used as the SSE event id for Last-Event-ID resume (M6).
-  seq: { type: Number, required: true },
-  method: { type: String, required: true },
-  path: { type: String, default: '/' },
-  fullUrl: String,
-  query: { type: Schema.Types.Mixed, default: {} },
-  // Lowercased header names.
-  headers: { type: Schema.Types.Mixed, default: {} },
-  contentType: String,
-  // UTF-8 text, or base64 when isBinary is true.
-  rawBody: { type: String, default: '' },
-  isBinary: { type: Boolean, default: false },
-  // Parsed JSON/form body, or null when the body could not be parsed.
-  parsedBody: { type: Schema.Types.Mixed, default: null },
-  sizeBytes: { type: Number, default: 0 },
-  ip: String,
-  userAgent: String,
-  responseStatus: Number,
-  responseLatencyMs: Number,
-  chaosTriggered: { type: Boolean, default: false },
-  chaosReason: { type: String, enum: ['failFirstN', 'failRate', 'drop', null], default: null },
-  signature: {
-    checked: { type: Boolean, default: false },
-    valid: { type: Boolean, default: null },
-    reason: { type: String, default: null },
+const capturedRequestSchema = new Schema(
+  {
+    binSlug: { type: String, required: true },
+    // Per-bin sequence number; also used as the SSE event id for Last-Event-ID resume (M6).
+    seq: { type: Number, required: true },
+    method: { type: String, required: true },
+    path: { type: String, default: '/' },
+    fullUrl: String,
+    query: { type: Schema.Types.Mixed, default: {} },
+    // Lowercased header names.
+    headers: { type: Schema.Types.Mixed, default: {} },
+    contentType: String,
+    // UTF-8 text, or base64 when isBinary is true.
+    rawBody: { type: String, default: '' },
+    isBinary: { type: Boolean, default: false },
+    // Parsed JSON/form body, or null when the body could not be parsed.
+    parsedBody: { type: Schema.Types.Mixed, default: null },
+    sizeBytes: { type: Number, default: 0 },
+    ip: String,
+    userAgent: String,
+    responseStatus: Number,
+    responseLatencyMs: Number,
+    chaosTriggered: { type: Boolean, default: false },
+    chaosReason: { type: String, enum: ['failFirstN', 'failRate', 'drop', null], default: null },
+    signature: {
+      checked: { type: Boolean, default: false },
+      valid: { type: Boolean, default: null },
+      reason: { type: String, default: null },
+    },
+    actionResults: { type: [actionResultSchema], default: [] },
+    replayHistory: { type: [replaySchema], default: [] },
+    tags: { type: [String], default: [] },
+    pinned: { type: Boolean, default: false },
+    receivedAt: { type: Date, default: Date.now },
+    expiresAt: { type: Date, default: () => new Date(Date.now() + DEFAULT_TTL_MS) },
   },
-  actionResults: { type: [actionResultSchema], default: [] },
-  replayHistory: { type: [replaySchema], default: [] },
-  tags: { type: [String], default: [] },
-  pinned: { type: Boolean, default: false },
-  receivedAt: { type: Date, default: Date.now },
-  expiresAt: { type: Date, default: () => new Date(Date.now() + DEFAULT_TTL_MS) },
-});
+  // Keep empty query/headers objects instead of dropping them, so clients always get an object.
+  { minimize: false },
+);
 
 // Inbox listing: newest first within a bin.
 capturedRequestSchema.index({ binSlug: 1, receivedAt: -1 });
