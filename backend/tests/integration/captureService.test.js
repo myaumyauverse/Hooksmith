@@ -110,3 +110,15 @@ describe('per-bin request cap', () => {
     expect(await CapturedRequest.countDocuments({ binSlug: 'cap00001' })).toBe(10);
   });
 });
+
+describe('bin deleted between lookup and capture', () => {
+  it('rejects with 404 BIN_NOT_FOUND instead of crashing, and stores nothing', async () => {
+    const bin = await makeBin();
+    await Bin.deleteOne({ _id: bin._id }); // TTL sweep or DELETE after loadBin found the bin
+    await expect(captureRequest(bin, incoming())).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'BIN_NOT_FOUND',
+    });
+    expect(await CapturedRequest.countDocuments()).toBe(0);
+  });
+});

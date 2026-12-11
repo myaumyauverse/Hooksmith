@@ -3,6 +3,7 @@
 import { Bin } from '../models/Bin.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
 import { logger } from '../config/logger.js';
+import { AppError } from '../lib/AppError.js';
 import { parseBody } from '../lib/parseBody.js';
 
 /** Atomic per-bin counter: two simultaneous hits can never get the same seq. */
@@ -12,6 +13,8 @@ async function nextSeq(binId) {
     { $inc: { requestCount: 1 } },
     { returnDocument: 'after', projection: { requestCount: 1 } },
   );
+  // The bin was found moments ago, but the TTL sweep or a DELETE may have removed it since.
+  if (!updated) throw new AppError(404, 'BIN_NOT_FOUND', 'Bin not found or expired');
   return updated.requestCount;
 }
 
