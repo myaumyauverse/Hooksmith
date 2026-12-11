@@ -21,16 +21,28 @@ export function toPublicBin(bin) {
   };
 }
 
-/** @returns {Promise<{ bin: object, manageToken: string }>} manageToken is shown only this once */
-export async function createBin({ name } = {}) {
-  const slug = await generateUniqueSlug(slugExists);
+const aliasTaken = (alias) =>
+  new AppError(409, 'ALIAS_TAKEN', `The alias "${alias}" is already in use`);
+
+/**
+ * @param {{ name?: string, alias?: string }} input  alias is already validated and lowercased
+ * @returns {Promise<{ bin: object, manageToken: string }>} manageToken is shown only this once
+ */
+export async function createBin({ name, alias } = {}) {
+  if (alias && (await slugExists(alias))) throw aliasTaken(alias);
+  const slug = alias ?? (await generateUniqueSlug(slugExists));
   const { token, hash } = createManageToken();
   try {
     const bin = await Bin.create({ slug, name, manageTokenHash: hash });
     return { bin: toPublicBin(bin), manageToken: token };
   } catch (err) {
-    // Another request took the same slug between the exists() check and the insert.
-    if (err?.code === 11000) throw new AppError(409, 'SLUG_TAKEN', 'Bin id was taken, try again');
+    // Another request took the same slug between the exists() check and the insert; the unique
+    // index is the real guarantee, the exists() check only gives a friendlier common-case error.
+    if (err?.code === 11000) {
+      throw alias
+        ? aliasTaken(alias)
+        : new AppError(409, 'SLUG_TAKEN', 'Bin id was taken, try again');
+    }
     throw err;
   }
 }

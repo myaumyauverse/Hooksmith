@@ -36,6 +36,37 @@ describe('POST /api/bins', () => {
   });
 });
 
+describe('POST /api/bins with a custom alias', () => {
+  it('uses the alias as the slug, lowercased', async () => {
+    const res = await request(app).post('/api/bins').send({ alias: 'My-Stripe-Test' });
+    expect(res.status).toBe(201);
+    expect(res.body.bin.slug).toBe('my-stripe-test');
+    expect(res.body.bin.hookUrl).toMatch(/\/hook\/my-stripe-test$/);
+  });
+
+  it('returns 409 ALIAS_TAKEN when the alias exists', async () => {
+    await request(app).post('/api/bins').send({ alias: 'taken-one' });
+    const res = await request(app).post('/api/bins').send({ alias: 'TAKEN-one' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ALIAS_TAKEN');
+  });
+
+  it('returns 409 for one of two simultaneous requests for the same alias', async () => {
+    await Bin.init(); // the unique index must exist before the race, or both inserts succeed
+    const [a, b] = await Promise.all([
+      request(app).post('/api/bins').send({ alias: 'race-me' }),
+      request(app).post('/api/bins').send({ alias: 'race-me' }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+  });
+
+  it.each(['api', 'hook', 'ab', 'bad_alias', '-abc'])('rejects %p with 400', async (alias) => {
+    const res = await request(app).post('/api/bins').send({ alias });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
 describe('GET /api/bins/:slug', () => {
   it('returns the public config without secrets', async () => {
     const created = await request(app).post('/api/bins').send({});
