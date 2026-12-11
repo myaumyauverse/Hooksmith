@@ -3,6 +3,8 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import prettier from 'eslint-config-prettier';
+import react from 'eslint-plugin-react';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 export default [
   { ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**'] },
@@ -23,10 +25,24 @@ export default [
   },
   {
     files: ['frontend/**/*.{js,jsx}'],
+    // jsx-uses-vars only: core no-unused-vars does not see identifiers used as <Component />.
+    plugins: { react, 'react-hooks': reactHooks },
     languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
       globals: { ...globals.browser },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'react/jsx-uses-vars': 'error',
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+    },
+  },
+  {
+    files: ['frontend/vite.config.js'],
+    languageOptions: { globals: { ...globals.node } },
   },
   {
     files: ['backend/tests/**/*.js', '**/*.test.js'],

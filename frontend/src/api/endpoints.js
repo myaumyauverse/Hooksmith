@@ -1,0 +1,22 @@
+// Why: named functions for each backend route, so components never build URLs themselves.
+import { request } from './client.js';
+
+const enc = encodeURIComponent;
+
+export const createBin = (input = {}) => request('/api/bins', { method: 'POST', body: input });
+
+export const getBin = (slug, opts) => request(`/api/bins/${enc(slug)}`, opts);
+
+export const listRequests = (slug, { limit, cursor } = {}, opts) => {
+  const params = new URLSearchParams();
+  if (limit) params.set('limit', String(limit));
+  if (cursor) params.set('cursor', String(cursor));
+  const qs = params.toString();
+  return request(`/api/bins/${enc(slug)}/requests${qs ? `?${qs}` : ''}`, opts);
+};
+
+export const clearRequests = (slug, manageToken) =>
+  request(`/api/bins/${enc(slug)}/requests`, { method: 'DELETE', manageToken });
+
+export const sendTestWebhook = (slug, preset) =>
+  request(`/api/bins/${enc(slug)}/test-webhook`, { method: 'POST', body: { preset } });
