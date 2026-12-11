@@ -5,6 +5,7 @@ import { useRequests } from '../hooks/useRequests.js';
 import TopBar from '../components/layout/TopBar.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
+import RequestInspector from '../components/requests/RequestInspector.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import NotFound from './NotFound.jsx';
@@ -47,7 +48,7 @@ export default function BinWorkspace() {
         }
         right={
           selected ? (
-            <pre className="p-4 text-sm">#{selected.seq}</pre>
+            <RequestInspector key={selected.id} request={selected} />
           ) : (
             <EmptyState title="Select a request">
               Pick a request on the left to inspect it.

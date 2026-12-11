@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import RequestInspector from './RequestInspector.jsx';
+
+const base = {
+  id: '1',
+  seq: 7,
+  method: 'POST',
+  path: '/pay',
+  fullUrl: '/hook/abc/pay?x=1',
+  headers: { 'content-type': 'application/json', 'x-trace': 'abc' },
+  query: { x: '1', tags: ['a', 'b'] },
+  contentType: 'application/json',
+  rawBody: '{"amount":42}',
+  parsedBody: { amount: 42 },
+  sizeBytes: 13,
+  receivedAt: '2026-01-01T00:00:00Z',
+};
+
+describe('RequestInspector', () => {
+  it('pretty-prints a JSON body by default', () => {
+    render(<RequestInspector request={base} />);
+    expect(screen.getByRole('tabpanel').querySelector('pre').textContent).toBe(
+      '{\n  "amount": 42\n}',
+    );
+  });
+
+  it('switches to headers and query tabs', async () => {
+    render(<RequestInspector request={base} />);
+    await userEvent.click(screen.getByRole('tab', { name: /Headers/ }));
+    expect(screen.getByRole('rowheader', { name: 'x-trace' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /Query/ }));
+    expect(screen.getByText('["a","b"]')).toBeInTheDocument();
+  });
+
+  it('shows malformed JSON raw with a notice', () => {
+    render(<RequestInspector request={{ ...base, rawBody: '{bad json', parsedBody: null }} />);
+    expect(screen.getByText(/not valid JSON/)).toBeInTheDocument();
+    expect(screen.getByText('{bad json')).toBeInTheDocument();
+  });
+
+  it('renders HTML in a body as text, never as markup', () => {
+    const evil = '<script>window.__pwned = true</script><img src=x onerror="alert(1)">';
+    const { container } = render(
+      <RequestInspector request={{ ...base, contentType: 'text/html', rawBody: evil }} />,
+    );
+    expect(screen.getByText(evil)).toBeInTheDocument();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(window.__pwned).toBeUndefined();
+  });
+
+  it('labels binary bodies and handles empty bodies', () => {
+    const { rerender } = render(
+      <RequestInspector
+        request={{ ...base, isBinary: true, rawBody: 'AAEC', contentType: 'image/png' }}
+      />,
+    );
+    expect(screen.getByText(/Binary body \(image\/png\)/)).toBeInTheDocument();
+    rerender(<RequestInspector request={{ ...base, rawBody: '' }} />);
+    expect(screen.getByText('Empty body')).toBeInTheDocument();
+  });
+});
