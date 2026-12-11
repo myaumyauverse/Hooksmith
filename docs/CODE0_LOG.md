@@ -4,11 +4,20 @@
 
 ### Task 1: Understand captureService + hookController flow
 
-- Goal / prompt used:
-- What Code0 produced:
+- Goal / prompt used: explain step by step what happens when `POST /hook/<slug>` arrives (middleware order, raw body parsing, bin lookup, atomic seq, save, pruning, response) with file and line for each step, draw it as a Mermaid flowchart, and list what could make a capture fail. Prompt in `docs/CODE0_PLAYBOOK.md`.
+- What Code0 produced: a step table with file:line references (mostly correct), a Mermaid flowchart, and a failure-point table. Also used: Code Graph and Feature Mapping ("capture a webhook"), screenshots in `docs/screenshots/code0/`.
 - What I independently verified (commands, tests, manual checks):
-- Bugs / issues I found or fixed:
-- Final outcome (files, commit hash):
+  - Checked every file:line reference against the code. Six were wrong or incomplete:
+    1. cited `backend/src/lib/mongoose.js`, which does not exist (the unique index is in `models/CapturedRequest.js`)
+    2. middleware order started at the router and skipped `helmet` and `pino-http` (`app.js:14-15`), which run first
+    3. flowchart ended in "client receives 200"; the status is `bin.response.status`, configurable per bin
+    4. a "parseBody error" row; `parseBody` never throws, the retry in `saveRecord` is for MongoDB rejecting parsed keys
+    5. said duplicate seq can happen "if two requests slip past nextSeq"; `$inc` is atomic, the unique index is only a backstop
+    6. said a bin _expiring_ after lookup breaks `nextSeq`; expiry alone is harmless (`findByIdAndUpdate` ignores `expiresAt`), but _deletion_ in that window crashes it (see bugs)
+  - Omissions: pruning errors are caught and logged without failing the capture; MongoDB being down gives a 500.
+  - Runtime check of the order (run through Claude Code at my request, output reviewed by me): temporary `console.log` at `loadBin`, controller start, `nextSeq`, `saveRecord` and before the response, then `npm test -- hook.integration -t "malformed"`. Output: 1 loadBin → 2 controller (body 9 bytes = `{bad json`) → 3 nextSeq → 4 saveRecord → 5 sending response, matching Code0's order. Logs removed with `git checkout backend/src`.
+- Bugs / issues I found or fixed: deleting a bin between `loadBin` and `nextSeq` crashed with `TypeError` (500 instead of 404). Reproduced with a failing test, fixed in commit 3f9e44a, logged in `docs/BUGS.md`.
+- Final outcome (files, commit hash): corrected pipeline diagram in `docs/ARCHITECTURE.md`; fix 3f9e44a
 
 ### Task 2: diffService.js
 
