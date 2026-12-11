@@ -7,6 +7,7 @@
 ## Done
 
 - **M0:** npm workspaces monorepo (`backend`, `frontend`), ESLint 9 + Prettier + EditorConfig, Husky pre-commit running lint-staged, Claude Code commands + reviewer agent, docs stubs, `.env.example`, `.gitignore`, MIT license. Verified: `npm run lint` passes; pre-commit hook blocks a file with lint errors.
+- **M1:** zod-validated `config/env.js` (loads root `.env` via Node's `process.loadEnvFile`, fails fast listing every bad key), pino logger, Mongo connection, `AppError`/`asyncHandler`/`errorHandler`/`notFound`/`validate`, `Bin` + `CapturedRequest` models (TTL via per-document `expiresAt`), `slug.js` with collision retry, `app.js`/`server.js` split, `GET /api/health` (200 up / 503 down), graceful shutdown, credential headers redacted from request logs. Jest (native ESM) + `mongodb-memory-server` globalSetup. Verified: 29 tests pass; server boots, health 200, SIGTERM exits 0; bad env exits 1.
 
 ## In progress
 
@@ -14,10 +15,10 @@ _Nothing._
 
 ## Next
 
-- M1: backend core (env config, logger, DB, error handling, models, health route, graceful shutdown)
+- M2: bins + the catcher (bin creation + manage token, custom aliases, raw body parser, `ALL /hook/:slug`, request listing, pruning)
 
 ## Known limitations
 
-- `npm run dev` and `npm test` are no-ops until M1 (backend) and M3 (frontend) add real scripts.
+- Frontend `dev`/`test` scripts arrive in M3; until then `npm run dev` starts only the backend (needs a reachable `MONGODB_URI`).
 - `npm run seed` (listed in CLAUDE.md) has no script yet; it lands with the M10 seed script.
 - See LIMITATIONS.md for product limitations.
