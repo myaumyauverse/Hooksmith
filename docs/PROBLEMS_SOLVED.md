@@ -28,3 +28,27 @@ Entry template:
 - Decision and why: the explicit enum. Only the two literal words are accepted, anything else fails at boot with the key named. The production default (`false`) is applied after parsing because it depends on `NODE_ENV`.
 - Proof: `tests/unit/env.test.js` › `ALLOW_PRIVATE_TARGETS` › `parses "false" as false`. Mutation check: swapping back to `z.coerce.boolean()` fails 2 tests.
 - Commit: bcb8f6d (implementation), 28fe830 (tests)
+
+### Capturing any body without crashing
+
+- Why it's hard: webhook senders send malformed JSON, binary, empty bodies and odd keys. `express.json()` rejects bad JSON with a 400 before our code runs, which loses the very requests a developer is trying to debug. Even valid JSON can be refused by MongoDB (keys like `$where` or `a.b`), and a `__proto__` key can pollute prototypes if copied naively.
+- Options considered: (1) per-type parsers (`express.json`, `urlencoded`, `text`) with an error handler that tries to recover the body (the bytes are already consumed by then); (2) `express.raw()` for every content type, then tolerant parsing in our own code.
+- Decision and why: (2). The raw `Buffer` is always kept (UTF-8 text, or base64 when it is not valid UTF-8 or has NUL bytes); `parseBody` adds a best-effort `parsedBody` and returns `null` instead of throwing. Forms are built with `Object.fromEntries`, so `__proto__` becomes plain data. If MongoDB still rejects the parsed view, `captureService` saves again without `parsedBody`/`query`; `rawBody` and `fullUrl` still hold everything. The bin is looked up _before_ the body is read, so unknown slugs get a 404 without buffering up to 1MB.
+- Proof: `tests/unit/parseBody.test.js` (malformed JSON, binary, NUL bytes, `__proto__`, empty inputs); `tests/integration/captureService.test.js` › `still captures JSON whose keys MongoDB may dislike`.
+- Commit: 6ae408a (parser), 957389a (ingestion)
+
+### Unique, ordered request numbers under concurrent webhooks
+
+- Why it's hard: senders retry and fan out, so many hits for one bin arrive at the same moment. Reading `requestCount`, adding 1 and writing it back lets two requests read the same value and get the same `seq`. `seq` is later used for paging, SSE resume ids and fail-first-N chaos, so duplicates break all three.
+- Options considered: (1) read-then-write in application code; (2) a separate counters collection; (3) one atomic `findByIdAndUpdate` with `$inc` that returns the new value.
+- Decision and why: (3). MongoDB applies `$inc` atomically on a single document, and `returnDocument: 'after'` hands back the value this request produced. A unique `{binSlug, seq}` index makes a duplicate impossible to store even if the logic were wrong.
+- Proof: `tests/integration/captureService.test.js` › `never assigns the same seq to concurrent requests` (25 parallel captures → seq 1..25). Mutation check: swapping in read-then-write fails 2 tests.
+- Commit: 957389a
+
+### Paging a list that grows while you read it
+
+- Why it's hard: the inbox is newest first and webhooks keep arriving. With `skip/limit`, each new request shifts every offset by one, so the next page repeats an item; `skip` also gets slower the deeper you page. `receivedAt` is not a safe cursor on its own because two requests can share a millisecond.
+- Options considered: (1) `skip/limit`; (2) `receivedAt` + `_id` compound cursor; (3) the per-bin `seq` as cursor.
+- Decision and why: (3). `seq` is unique per bin, strictly increasing and already indexed (`{binSlug, seq}`), so a page is "`seq < cursor`, sorted by `seq` descending, limit n+1". The extra item tells whether another page exists without a count query. Clearing the inbox keeps `requestCount`, so `seq` never repeats.
+- Proof: `tests/integration/requests.integration.test.js` › `pages with the cursor without gaps or duplicates` (a new webhook arrives mid-paging). Mutation check: changing `$lt` to `$lte` fails it.
+- Commit: 1813bb7

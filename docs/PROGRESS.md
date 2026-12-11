@@ -11,7 +11,7 @@
 
 ## In progress
 
-_Nothing._
+- **M2:** commits 1–6 done (bins + manage token, aliases, `parseBody`, `ALL /hook/:slug(/*)`, request listing with seq cursor, inbox clear, 1MB limit, per-bin cap pruning). 102 tests pass. Waiting on Code0 Task 5 (`hook.integration.test.js`) for the final commit.
 
 ## Next
 
