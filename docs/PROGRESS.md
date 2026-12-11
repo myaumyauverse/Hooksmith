@@ -6,21 +6,24 @@
 
 ## Done
 
-- **M0:** npm workspaces monorepo (`backend`, `frontend`), ESLint 9 + Prettier + EditorConfig, Husky pre-commit running lint-staged, Claude Code commands + reviewer agent, docs stubs, `.env.example`, `.gitignore`, MIT license. Verified: `npm run lint` passes; pre-commit hook blocks a file with lint errors.
-- **M1:** zod-validated `config/env.js` (loads root `.env` via Node's `process.loadEnvFile`, fails fast listing every bad key), pino logger, Mongo connection, `AppError`/`asyncHandler`/`errorHandler`/`notFound`/`validate`, `Bin` + `CapturedRequest` models (TTL via per-document `expiresAt`), `slug.js` with collision retry, `app.js`/`server.js` split, `GET /api/health` (200 up / 503 down), graceful shutdown, credential headers redacted from request logs. Jest (native ESM) + `mongodb-memory-server` globalSetup. Verified: 29 tests pass; server boots, health 200, SIGTERM exits 0; bad env exits 1.
-- **M2:** `POST/GET /api/bins` with a manage token (SHA-256 hash stored, shown once) and `requireManageToken`; custom aliases (`[a-z0-9-]{3,32}`, reserved words, `409 ALIAS_TAKEN`); `parseBody` (JSON, form, multipart raw, text, binary as base64, malformed JSON kept raw); `ALL /hook/:slug(/*)` with atomic per-bin `seq`; `GET /api/bins/:slug/requests` (newest first, seq cursor); `DELETE` clear (manage token); 1MB limit → JSON 413; per-bin cap pruning (pinned kept). Catcher integration tests scaffolded with Code0 (Task 5, mutation-checked). Verified: 115 tests pass; manual smoke test of every method, bad JSON, 413, 404.
+- **M0:** npm workspaces monorepo, ESLint 9 + Prettier, Husky + lint-staged, Claude Code commands + reviewer agent, docs stubs, `.env.example`, MIT license.
+- **M1:** zod-validated `config/env.js`, pino, Mongo connection, `AppError`/`asyncHandler`/`errorHandler`, `Bin` + `CapturedRequest` models (per-document TTL), `GET /api/health`, graceful shutdown. Jest + `mongodb-memory-server`.
+- **M2:** bins with manage token and custom aliases; tolerant `parseBody`; `ALL /hook/:slug(/*)` with atomic per-bin `seq`; request listing with seq cursor; clear inbox; 1MB → 413; per-bin cap pruning. Code0 Tasks 5 and 1 done.
+- **M3 (v0.1.0 MVP):** Vite + React 18 + Tailwind v4 UI. `api/client.js` (one `ApiError` shape); Landing (create bin, optional alias, local history of slug + manage token); `/b/:slug` workspace with TopBar (copy URL), RequestList, RequestInspector (body/headers/query; bodies rendered as text only); toasts; `useRequests` polling every 2s (setTimeout chain, pauses on hidden tab, cleans up). `POST /api/bins/:slug/test-webhook` with signed Stripe/GitHub/Razorpay presets, captured internally (no outbound HTTP). Vite proxy for `/api` and `/hook`. Verified: 132 backend + 43 frontend tests; lint clean; full loop smoke-tested through the Vite proxy (create, curl, list, test webhooks, clear).
 
 ## In progress
 
-- Code0 Task 1 (explain the capture flow, Code Graph + Feature Mapping screenshots) before M3.
+- Nothing. Next Code0 task: Task 3 at the start of M8.
 
 ## Next
 
-- M3: frontend shell + live inbox
+- M4: response configuration (`PATCH /api/bins/:slug`, `ResponseRulesModal`).
 
 ## Known limitations
 
-- Frontend `dev`/`test` scripts arrive in M3; until then `npm run dev` starts only the backend (needs a reachable `MONGODB_URI`).
-- `npm run seed` (listed in CLAUDE.md) has no script yet; it lands with the M10 seed script.
-- Request listing returns full bodies (up to 1MB each, max 100 per page); a lighter list view can come with M3 if the inbox feels slow.
-- See LIMITATIONS.md for product limitations.
+- The M3 browser UI was checked through tests and the dev server, not with a real browser click-through.
+- `docs/API.md` covers only test-webhook so far; the M1/M2 endpoints still need entries.
+- Polling, not SSE, until M6. Only the newest 50 requests are shown (no "load more" yet).
+- No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
+- Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
+- `npm run seed` has no script yet (M10). See LIMITATIONS.md for product limitations.
