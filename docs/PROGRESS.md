@@ -8,17 +8,19 @@
 
 - **M0:** npm workspaces monorepo (`backend`, `frontend`), ESLint 9 + Prettier + EditorConfig, Husky pre-commit running lint-staged, Claude Code commands + reviewer agent, docs stubs, `.env.example`, `.gitignore`, MIT license. Verified: `npm run lint` passes; pre-commit hook blocks a file with lint errors.
 - **M1:** zod-validated `config/env.js` (loads root `.env` via Node's `process.loadEnvFile`, fails fast listing every bad key), pino logger, Mongo connection, `AppError`/`asyncHandler`/`errorHandler`/`notFound`/`validate`, `Bin` + `CapturedRequest` models (TTL via per-document `expiresAt`), `slug.js` with collision retry, `app.js`/`server.js` split, `GET /api/health` (200 up / 503 down), graceful shutdown, credential headers redacted from request logs. Jest (native ESM) + `mongodb-memory-server` globalSetup. Verified: 29 tests pass; server boots, health 200, SIGTERM exits 0; bad env exits 1.
+- **M2:** `POST/GET /api/bins` with a manage token (SHA-256 hash stored, shown once) and `requireManageToken`; custom aliases (`[a-z0-9-]{3,32}`, reserved words, `409 ALIAS_TAKEN`); `parseBody` (JSON, form, multipart raw, text, binary as base64, malformed JSON kept raw); `ALL /hook/:slug(/*)` with atomic per-bin `seq`; `GET /api/bins/:slug/requests` (newest first, seq cursor); `DELETE` clear (manage token); 1MB limit → JSON 413; per-bin cap pruning (pinned kept). Catcher integration tests scaffolded with Code0 (Task 5, mutation-checked). Verified: 115 tests pass; manual smoke test of every method, bad JSON, 413, 404.
 
 ## In progress
 
-- **M2:** commits 1–6 done (bins + manage token, aliases, `parseBody`, `ALL /hook/:slug(/*)`, request listing with seq cursor, inbox clear, 1MB limit, per-bin cap pruning). 102 tests pass. Waiting on Code0 Task 5 (`hook.integration.test.js`) for the final commit.
+- Code0 Task 1 (explain the capture flow, Code Graph + Feature Mapping screenshots) before M3.
 
 ## Next
 
-- M2: bins + the catcher (bin creation + manage token, custom aliases, raw body parser, `ALL /hook/:slug`, request listing, pruning)
+- M3: frontend shell + live inbox
 
 ## Known limitations
 
 - Frontend `dev`/`test` scripts arrive in M3; until then `npm run dev` starts only the backend (needs a reachable `MONGODB_URI`).
 - `npm run seed` (listed in CLAUDE.md) has no script yet; it lands with the M10 seed script.
+- Request listing returns full bodies (up to 1MB each, max 100 per page); a lighter list view can come with M3 if the inbox feels slow.
 - See LIMITATIONS.md for product limitations.
