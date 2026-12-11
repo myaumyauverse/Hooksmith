@@ -1,9 +1,17 @@
 import { Link } from 'react-router-dom';
 import { useClipboard } from '../../hooks/useClipboard.js';
+import { useToast } from '../../hooks/useToast.js';
 import Button from '../common/Button.jsx';
 
 export default function TopBar({ hookUrl, children }) {
   const { copied, copy } = useClipboard();
+  const { showToast } = useToast();
+
+  // Clipboard access needs HTTPS (or localhost) and permission; say so instead of failing silently.
+  async function handleCopy() {
+    if (!(await copy(hookUrl)))
+      showToast('Copy failed, select the URL and copy it manually', 'error');
+  }
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
@@ -17,7 +25,7 @@ export default function TopBar({ hookUrl, children }) {
         >
           {hookUrl}
         </code>
-        <Button variant="secondary" onClick={() => copy(hookUrl)}>
+        <Button variant="secondary" onClick={handleCopy}>
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
