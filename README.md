@@ -22,6 +22,11 @@ curl -X POST http://localhost:5000/hook/<slug> -H 'Content-Type: application/jso
 
 Or press **Send test webhook** to drop a signed Stripe, GitHub or Razorpay sample into the inbox.
 
+## Troubleshooting
+
+- `Port 5000 is already in use` or Vite's `Found another Vite dev process`: an older dev server is still running. Stop it (`Ctrl+C` in its terminal) before starting a new one.
+- To stop only the backend (for example to test the UI's reconnect), run the apps in two terminals: `npm run dev -w frontend` and `npm run dev -w backend`.
+
 ## Scripts
 
 `npm run dev` · `npm test` · `npm run lint` · `npm run format`

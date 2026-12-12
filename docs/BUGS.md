@@ -57,3 +57,39 @@ Entry template:
 - Fix: `useMemo(() => findLocalBin(slug)?.manageToken, [slug])`.
 - Regression test: `frontend/src/pages/BinWorkspace.test.jsx` › `reads the manage token from storage once, not on every render`.
 - Commit: 2a194fa
+
+### "Could not load this bin" was a dead end
+
+- Found by: manual browser test after v0.1.0 (reloading the page while the backend was stopped).
+- Symptom: the workspace showed "Could not load this bin – Request failed with status 502" and stayed there after the backend came back; only a manual reload recovered.
+- Root cause: `useBin` fetched the bin once per slug and had no retry path; the error page had no action.
+- Fix: `useBin` retries every 5s after any non-404 error and exposes `retry()`; the error page says "Retrying automatically…" and has a Retry button. The error stays on screen during retries (no spinner flicker). A 404 is final and never retried; the timer is cleared on unmount.
+- Regression test: `frontend/src/hooks/useBin.test.js` › `retrying after a server error` (5 tests); `frontend/src/pages/BinWorkspace.test.jsx` › `recovers from the error page with Retry once the server is back`.
+- Commit: fa5863b
+
+### Connection-lost banner showed a raw HTTP status
+
+- Found by: manual browser test after v0.1.0.
+- Symptom: the banner read "Connection lost, retrying… (Request failed with status 502)", which means nothing to a user.
+- Root cause: the banner interpolated `error.message` from the API client.
+- Fix: the banner text is just "Connection lost, retrying…"; the technical reason moved to the `title` attribute (visible on hover) for debugging.
+- Regression test: `frontend/src/components/requests/RequestList.test.jsx` › `warns when polling fails while requests are already shown`.
+- Commit: a44b4e0
+
+### Every 2s poll printed ~60 lines of request log
+
+- Found by: manual browser test after v0.1.0 (terminal flooded while the inbox was open).
+- Symptom: each UI poll logged the full request and response, including every header, at info level: about 60 lines every 2 seconds, hiding real webhook traffic and startup errors.
+- Root cause: `pino-http` was used with its defaults (full `req`/`res` serializers, everything at info).
+- Fix: `lib/requestLog.js` logs one line, "GET /path 200 3ms", with only method, url and status (no headers, so no tokens either). Successful API reads go to debug (hidden at the default level); captured webhooks stay at info; 4xx is warn, 5xx is error. Dev pretty output hides the structured fields; production JSON keeps them.
+- Regression test: `backend/tests/unit/requestLog.test.js` (one short line without headers, levels per case).
+- Commit: 93a4555
+
+### A busy port crashed the backend with a raw stack trace
+
+- Found by: manual test after v0.1.0 (starting a second backend while one was already running).
+- Symptom: `Error: listen EADDRINUSE ... Unhandled 'error' event` with a Node stack trace, which reads like a bug in Hooksmith.
+- Root cause: `server.js` called `app.listen()` without handling the server's `error` event.
+- Fix: `lib/listen.js` wraps `app.listen` in a promise; `EADDRINUSE` becomes one `PORT_IN_USE` error, and `server.js` logs it as a single line ("Port 5000 is already in use. Stop the other process using it … or set PORT in .env.") and exits 1.
+- Regression test: `backend/tests/unit/listen.test.js` › `turns a busy port into one clear error instead of a crash`.
+- Commit: 113972d

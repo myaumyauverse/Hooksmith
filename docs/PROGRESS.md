@@ -12,6 +12,7 @@
 - **M3 (v0.1.0 MVP):** Vite + React 18 + Tailwind v4 UI. `api/client.js` (one `ApiError` shape); Landing (create bin, optional alias, local history of slug + manage token); `/b/:slug` workspace with TopBar (copy URL), RequestList, RequestInspector (body/headers/query; bodies rendered as text only); toasts; `useRequests` polling every 2s (setTimeout chain, pauses on hidden tab, cleans up). `POST /api/bins/:slug/test-webhook` with signed Stripe/GitHub/Razorpay presets, captured internally (no outbound HTTP). Vite proxy for `/api` and `/hook`. Verified: 132 backend + 43 frontend tests at release; lint clean; full loop smoke-tested through the Vite proxy (create, curl, list, test webhooks, clear).
 
 - **M3 review fixes (after v0.1.0):** stop polling missing bins (404), poll-error banner, live relative times, copy-failure toast, memoised manage token; tests for workspace page, `useBin`, `TopBar`, toasts. Now 132 backend + 64 frontend tests.
+- **v0.1.1 (after manual browser test):** M3 click-through done in a real browser on Docker Mongo. Fixes from it: bin page retries after server errors (Retry button + every 5s), plain-language connection banner, one-line request logs with polls hidden, one-line message for a busy port. Now 142 backend + 70 frontend tests.
 
 ## In progress
 
@@ -23,7 +24,6 @@
 
 ## Known limitations
 
-- The M3 browser UI was checked through tests and the dev server, not with a real browser click-through.
 - `docs/API.md` covers only test-webhook so far; the M1/M2 endpoints still need entries.
 - Polling, not SSE, until M6. Only the newest 50 requests are shown (no "load more" yet).
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
