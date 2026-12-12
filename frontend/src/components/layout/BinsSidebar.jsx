@@ -1,7 +1,7 @@
 // Why: jump between the bins this browser knows without going back to the landing page.
 import { Link } from 'react-router-dom';
 
-export default function BinsSidebar({ bins, currentSlug }) {
+export default function BinsSidebar({ bins, currentSlug, unread = {} }) {
   return (
     <nav
       aria-label="Your bins"
@@ -36,6 +36,14 @@ export default function BinsSidebar({ bins, currentSlug }) {
               }`}
             >
               <span className="truncate">{b.name || b.slug}</span>
+              {unread[b.slug] > 0 && (
+                <span
+                  aria-label={`${unread[b.slug]} unread`}
+                  className="ml-auto shrink-0 rounded-full bg-indigo-600 px-1.5 text-[10px] text-on-accent"
+                >
+                  {unread[b.slug]}
+                </span>
+              )}
               {!b.manageToken && (
                 <span className="shrink-0 text-[10px] text-slate-400" title="No manage token">
                   view

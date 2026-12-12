@@ -54,7 +54,16 @@ export async function listRequests(slug, query) {
     });
   const items = docs.slice(0, limit).map(toPublicRequest);
   const nextCursor = docs.length > limit ? items[items.length - 1].seq : null;
-  return { items, nextCursor };
+  if (query.cursor !== undefined) return { items, nextCursor };
+  // First page only: how many match in all (the inbox counter, "12 matches"). Index-backed count.
+  const countFilter = { ...filter };
+  delete countFilter.seq;
+  const total = await CapturedRequest.countDocuments(countFilter)
+    .maxTimeMS(QUERY_MAX_MS)
+    .catch((err) => {
+      throw searchTimeout(err);
+    });
+  return { items, nextCursor, total };
 }
 
 /**

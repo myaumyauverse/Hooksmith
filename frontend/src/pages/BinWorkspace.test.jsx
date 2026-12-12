@@ -45,7 +45,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   stored = [req(1, 'GET')];
   getBin.mockResolvedValue({ bin: BIN });
-  listRequests.mockImplementation(async () => ({ items: [...stored], nextCursor: null }));
+  listRequests.mockImplementation(async () => ({
+    items: [...stored],
+    nextCursor: null,
+    total: stored.length,
+  }));
 });
 
 function renderWorkspace(url = '/b/abc') {
@@ -236,5 +240,19 @@ describe('BinWorkspace: search and sort', () => {
   it('opens retention & privacy only with the token', async () => {
     renderWorkspace();
     expect(await screen.findByRole('button', { name: 'Privacy' })).toBeDisabled();
+  });
+});
+
+describe('BinWorkspace: counter and unread', () => {
+  it('shows stored / kept and marks requests read', async () => {
+    getBin.mockResolvedValue({ bin: { ...BIN, retention: { maxRequests: 50 } } });
+    localStorage.setItem('hooksmith.seen', JSON.stringify({ abc: { lastSeen: 0, opened: [] } }));
+    const user = renderWorkspace();
+    expect(await screen.findByTestId('list-count')).toHaveTextContent('1 / 50');
+    expect(screen.getByLabelText('unread')).toBeInTheDocument();
+    expect(document.title).toBe('(1) abc · Hooksmith');
+    await user.click(screen.getByRole('button', { name: 'Mark 1 read' }));
+    expect(screen.queryByLabelText('unread')).toBeNull();
+    expect(document.title).toBe('abc · Hooksmith');
   });
 });

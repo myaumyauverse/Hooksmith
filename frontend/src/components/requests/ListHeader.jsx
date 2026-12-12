@@ -3,6 +3,9 @@ import ExportMenu from './ExportMenu.jsx';
 
 export default function ListHeader({
   count,
+  max,
+  unreadCount = 0,
+  onMarkAllRead,
   searching,
   sort,
   onSort,
@@ -13,11 +16,28 @@ export default function ListHeader({
 }) {
   return (
     <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5 text-xs">
-      <span data-testid="list-count" className="font-medium text-slate-700">
+      <span
+        data-testid="list-count"
+        className="font-medium text-slate-700"
+        title={
+          searching ? undefined : 'Stored / kept by this bin (pinned requests are kept on top)'
+        }
+      >
         {searching
           ? `${count} match${count === 1 ? '' : 'es'}`
-          : `${count} request${count === 1 ? '' : 's'}`}
+          : max
+            ? `${Math.min(count, max)} / ${max}`
+            : `${count} request${count === 1 ? '' : 's'}`}
       </span>
+      {!searching && unreadCount > 0 && (
+        <button
+          type="button"
+          onClick={onMarkAllRead}
+          className="rounded px-2 py-0.5 text-indigo-700 hover:bg-indigo-50"
+        >
+          Mark {unreadCount} read
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onSort(sort === 'asc' ? 'desc' : 'asc')}

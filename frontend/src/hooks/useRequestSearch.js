@@ -14,21 +14,33 @@ export const SEARCH_PAGE = 50;
  */
 export function useRequestSearch(slug, filters, sort) {
   const active = hasFilters(filters);
-  const [state, setState] = useState({ results: [], loading: false, error: null, cursor: null });
+  const [state, setState] = useState({
+    results: [],
+    total: 0,
+    loading: false,
+    error: null,
+    cursor: null,
+  });
   const ctrl = useRef(null);
 
   useEffect(() => {
     ctrl.current?.abort();
     if (!active) {
-      setState({ results: [], loading: false, error: null, cursor: null });
+      setState({ results: [], total: 0, loading: false, error: null, cursor: null });
       return undefined;
     }
     const c = new AbortController();
     ctrl.current = c;
-    setState({ results: [], loading: true, error: null, cursor: null });
+    setState({ results: [], total: 0, loading: true, error: null, cursor: null });
     listRequests(slug, { limit: SEARCH_PAGE, filters, sort }, { signal: c.signal })
-      .then(({ items, nextCursor }) =>
-        setState({ results: items, loading: false, error: null, cursor: nextCursor }),
+      .then(({ items, nextCursor, total }) =>
+        setState({
+          results: items,
+          total: total ?? items.length,
+          loading: false,
+          error: null,
+          cursor: nextCursor,
+        }),
       )
       .catch((err) => {
         if (err?.name !== 'AbortError') setState((s) => ({ ...s, loading: false, error: err }));
@@ -47,6 +59,7 @@ export function useRequestSearch(slug, filters, sort) {
         sort,
       });
       setState((s) => ({
+        ...s,
         results: [...s.results, ...items],
         loading: false,
         error: null,
@@ -64,12 +77,14 @@ export function useRequestSearch(slug, filters, sort) {
       results: update
         ? s.results.map((r) => (r.id === id ? update(r) : r))
         : s.results.filter((r) => r.id !== id),
+      total: update ? s.total : Math.max(0, s.total - 1),
     }));
   }, []);
 
   return {
     active,
     results: state.results,
+    total: state.total,
     loading: state.loading,
     error: state.error,
     hasMore: state.cursor !== null,

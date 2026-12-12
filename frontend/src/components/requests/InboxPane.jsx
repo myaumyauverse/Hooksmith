@@ -19,6 +19,9 @@ export default function InboxPane({
   onFilters,
   selectedId,
   onSelect,
+  max,
+  unreadIds,
+  onMarkAllRead,
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const searching = search.active;
@@ -26,7 +29,10 @@ export default function InboxPane({
   return (
     <div className="flex h-full flex-col">
       <ListHeader
-        count={shown.length}
+        count={searching ? search.total : inbox.total}
+        max={max}
+        unreadCount={unreadIds?.size ?? 0}
+        onMarkAllRead={onMarkAllRead}
         searching={searching}
         sort={sort}
         onSort={onSort}
@@ -57,6 +63,7 @@ export default function InboxPane({
           error={searching ? null : inbox.error}
           mode={inbox.mode}
           searching={searching}
+          unreadIds={unreadIds}
           selectedId={selectedId}
           onSelect={onSelect}
           hookUrl={hookUrl}

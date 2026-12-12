@@ -59,6 +59,9 @@ export function useRequests(slug, { enabled = true } = {}) {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState('connecting');
   const [hasOlder, setHasOlder] = useState(false);
+  // How many the bin holds in all (from the first page), kept in step with stream events.
+  const [total, setTotal] = useState(0);
+  const knownIds = useRef(new Set());
   const [loadingOlder, setLoadingOlder] = useState(false);
   const refreshRef = useRef(null);
   const requestsRef = useRef(requests);
@@ -73,6 +76,8 @@ export function useRequests(slug, { enabled = true } = {}) {
 
     setRequests([]);
     setHasOlder(false);
+    setTotal(0);
+    knownIds.current = new Set();
     setLoading(true);
     setError(null);
     setMode(polling ? 'polling' : 'connecting');
@@ -86,12 +91,13 @@ export function useRequests(slug, { enabled = true } = {}) {
       controller = new AbortController();
       let items;
       let nextCursor;
+      let pageTotal;
       try {
-        ({ items, nextCursor } = await listRequests(
-          slug,
-          { limit: PAGE_SIZE },
-          { signal: controller.signal },
-        ));
+        ({
+          items,
+          nextCursor,
+          total: pageTotal,
+        } = await listRequests(slug, { limit: PAGE_SIZE }, { signal: controller.signal }));
       } catch (err) {
         if (stopped || err.name === 'AbortError') return;
         setError(err); // keep the list and keep trying: the server may come back
@@ -108,6 +114,8 @@ export function useRequests(slug, { enabled = true } = {}) {
           : mergeLatest(prev, items),
       );
       setHasOlder((had) => had || nextCursor !== null);
+      for (const r of items) knownIds.current.add(r.id);
+      if (Number.isInteger(pageTotal)) setTotal(pageTotal);
       setError(null);
       setLoading(false);
       if (polling) schedule();
@@ -131,12 +139,20 @@ export function useRequests(slug, { enabled = true } = {}) {
       source.addEventListener('request', (e) => {
         try {
           const item = JSON.parse(e.data);
+          if (!knownIds.current.has(item.id)) {
+            knownIds.current.add(item.id);
+            setTotal((t) => t + 1);
+          }
           setRequests((prev) => addRequest(prev, item));
         } catch {
           // A malformed event is skipped; the next replay or poll still has the request.
         }
       });
-      source.addEventListener('cleared', () => setRequests([]));
+      source.addEventListener('cleared', () => {
+        setRequests([]);
+        setTotal(0);
+        knownIds.current = new Set();
+      });
       // Tags, pin or note changed (in any tab), or one request was deleted.
       source.addEventListener('updated', (e) => {
         try {
@@ -150,6 +166,7 @@ export function useRequests(slug, { enabled = true } = {}) {
         try {
           const { id } = JSON.parse(e.data);
           setRequests((prev) => prev.filter((r) => r.id !== id));
+          if (knownIds.current.delete(id)) setTotal((t) => Math.max(0, t - 1));
         } catch {
           // ignore a malformed event
         }
@@ -212,10 +229,10 @@ export function useRequests(slug, { enabled = true } = {}) {
     [],
   );
 
-  const removeRequest = useCallback(
-    (id) => setRequests((prev) => prev.filter((r) => r.id !== id)),
-    [],
-  );
+  const removeRequest = useCallback((id) => {
+    setRequests((prev) => prev.filter((r) => r.id !== id));
+    if (knownIds.current.delete(id)) setTotal((t) => Math.max(0, t - 1));
+  }, []);
 
   /** Fetches the page before the oldest request shown and appends it. */
   const loadOlder = useCallback(async () => {
@@ -228,6 +245,7 @@ export function useRequests(slug, { enabled = true } = {}) {
         limit: PAGE_SIZE,
         cursor: oldest.seq,
       });
+      for (const r of items) knownIds.current.add(r.id);
       setRequests((prev) => appendOlder(prev, items));
       setHasOlder(nextCursor !== null);
     } catch (err) {
@@ -239,6 +257,7 @@ export function useRequests(slug, { enabled = true } = {}) {
 
   return {
     requests,
+    total,
     loading,
     error,
     mode,

@@ -144,3 +144,10 @@ describe('RequestList: quick filter and keyboard', () => {
     dialog.remove();
   });
 });
+
+describe('RequestList: unread', () => {
+  it('marks unread rows', () => {
+    render(<RequestList requests={reqs} unreadIds={new Set(['b'])} onSelect={() => {}} />);
+    expect(screen.getAllByLabelText('unread')).toHaveLength(1);
+  });
+});

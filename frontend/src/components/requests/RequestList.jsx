@@ -12,6 +12,7 @@ export default function RequestList({
   error,
   mode,
   searching = false,
+  unreadIds,
   selectedId,
   onSelect,
   hookUrl,
@@ -101,6 +102,7 @@ export default function RequestList({
               request={r}
               now={now}
               selected={r.id === selectedId}
+              unread={unreadIds?.has(r.id)}
               onSelect={onSelect}
             />
           ))}

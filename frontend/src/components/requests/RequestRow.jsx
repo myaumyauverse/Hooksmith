@@ -29,7 +29,7 @@ export function ResponseBadge({ request }) {
   );
 }
 
-export default function RequestRow({ request, now, selected, onSelect }) {
+export default function RequestRow({ request, now, selected, unread = false, onSelect }) {
   const ref = useRef(null);
   // Keep the keyboard selection visible (j/k can move it off screen). jsdom has no scrollIntoView.
   useEffect(() => {
@@ -47,8 +47,13 @@ export default function RequestRow({ request, now, selected, onSelect }) {
         }`}
       >
         <span className="flex items-center gap-2">
+          {unread && (
+            <span aria-label="unread" className="h-2 w-2 shrink-0 rounded-full bg-indigo-500" />
+          )}
           <Badge className={methodColor(request.method)}>{request.method}</Badge>
-          <span className="truncate font-mono text-sm">{request.path}</span>
+          <span className={`truncate font-mono text-sm ${unread ? 'font-semibold' : ''}`}>
+            {request.path}
+          </span>
           <span className="ml-auto flex items-center gap-2">
             <SignatureBadge signature={request.signature} />
             <ResponseBadge request={request} />

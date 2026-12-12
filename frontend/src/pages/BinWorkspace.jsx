@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
+import { useSeen } from '../hooks/useSeen.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
 import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
@@ -45,6 +46,24 @@ export default function BinWorkspace() {
   const [sort, setSort] = useState('desc');
   const [filters, setFilters] = useState(null);
   const search = useRequestSearch(slug, filters, sort);
+  const seen = useSeen(slug, inbox.requests, { ready: Boolean(bin) && !inbox.loading });
+  const { markOpened } = seen;
+  const select = useCallback(
+    (id) => {
+      setSelectedId(id);
+      const r = inbox.requests.find((x) => x.id === id);
+      if (r) markOpened(r.seq);
+    },
+    [inbox.requests, markOpened],
+  );
+  // "(3) my-bin · Hooksmith": new requests show up in the tab title while you are elsewhere.
+  useEffect(() => {
+    const prefix = seen.unreadCount > 0 ? `(${seen.unreadCount}) ` : '';
+    document.title = `${prefix}${slug} · Hooksmith`;
+    return () => {
+      document.title = 'Hooksmith';
+    };
+  }, [seen.unreadCount, slug]);
   const closeCompare = useCallback(() => setComparing(null), []);
   const { showToast } = useToast();
   useShareImport(slug, {
@@ -109,7 +128,7 @@ export default function BinWorkspace() {
     null;
 
   return (
-    <AppShell bins={bins} currentSlug={slug}>
+    <AppShell bins={bins} currentSlug={slug} unread={{ [slug]: seen.unreadCount }}>
       <TopBar hookUrl={bin.hookUrl} slug={slug} manageToken={manageToken}>
         <Button variant="secondary" onClick={() => setSharing(true)}>
           Share
@@ -188,7 +207,10 @@ export default function BinWorkspace() {
             filters={filters}
             onFilters={setFilters}
             selectedId={selected?.id}
-            onSelect={setSelectedId}
+            onSelect={select}
+            max={bin.retention?.maxRequests}
+            unreadIds={search.active ? undefined : seen.unreadIds}
+            onMarkAllRead={seen.markAllRead}
           />
         }
         right={

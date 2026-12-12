@@ -43,7 +43,7 @@ describe('GET /api/bins/:slug/requests', () => {
   it('returns an empty list for a bin with no requests', async () => {
     const { slug } = await createTestBin();
     const res = await request(app).get(`/api/bins/${slug}/requests`);
-    expect(res.body).toEqual({ items: [], nextCursor: null });
+    expect(res.body).toEqual({ items: [], nextCursor: null, total: 0 });
   });
 
   it.each(['limit=0', 'limit=101', 'limit=abc', 'cursor=-1'])('rejects %s with 400', async (q) => {
@@ -181,5 +181,18 @@ describe('GET /api/bins/:slug/requests with filters', () => {
       expect([qs, res.status]).toEqual([qs, 400]);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     }
+  });
+});
+
+describe('GET /api/bins/:slug/requests total', () => {
+  it('returns the total on the first page only, for the list and for a search', async () => {
+    const { slug } = await createTestBin();
+    await captureMany(slug, 5);
+    const first = await request(app).get(`/api/bins/${slug}/requests?limit=2`);
+    expect(first.body.total).toBe(5);
+    const next = await request(app).get(`/api/bins/${slug}/requests?limit=2&cursor=4`);
+    expect(next.body).not.toHaveProperty('total');
+    const search = await request(app).get(`/api/bins/${slug}/requests?q=%22n%22:3`);
+    expect(search.body.total).toBe(1);
   });
 });
