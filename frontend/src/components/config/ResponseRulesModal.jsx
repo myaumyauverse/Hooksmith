@@ -1,7 +1,8 @@
 // Why: lets the bin owner choose what /hook/:slug sends back: status, content type and body (Basic),
-// custom headers and CORS (Headers), {{ }} placeholders with a live preview (Template), how long to wait first (Delay), and deliberate failures (Chaos),
-// so a sender's retry logic can be tested. Form logic lives in
-// useResponseForm; this file is layout. The body is edited as plain text in a textarea.
+// custom headers and CORS (Headers), {{ }} placeholders with a live preview (Template), how long
+// to wait first (Delay), and deliberate failures (Chaos), so a sender's retry logic can be tested.
+// Form logic lives in useResponseForm; this file is layout. The body is edited as plain text in a
+// textarea.
 import { useEffect, useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
 import Button from '../common/Button.jsx';
