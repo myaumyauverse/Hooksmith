@@ -5,6 +5,15 @@ import { useLocalBins } from '../hooks/useLocalBins.js';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 
+// The list is the only copy of each bin's manage token (the server keeps just a hash), so forgetting
+// a bin permanently loses the right to change it, while the bin itself stays live until it expires.
+const confirmForget = (slug) =>
+  window.confirm(
+    `Remove "${slug}" from this list?\n\n` +
+      'The bin stays live until it expires, and its URL keeps working. ' +
+      "You won't be able to change its response or clear its requests from this browser again.",
+  );
+
 export default function Landing() {
   const navigate = useNavigate();
   const { bins, addBin, removeBin } = useLocalBins();
@@ -69,9 +78,10 @@ export default function Landing() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => removeBin(b.slug)}
+                  onClick={() => confirmForget(b.slug) && removeBin(b.slug)}
                   className="text-xs text-slate-400 hover:text-red-600"
                   aria-label={`Forget ${b.slug}`}
+                  title="Remove from this list. This does not delete the bin."
                 >
                   Forget
                 </button>

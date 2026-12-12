@@ -43,4 +43,33 @@ describe('Landing', () => {
     renderLanding();
     expect(screen.getByRole('link', { name: 'old-bin' })).toHaveAttribute('href', '/b/old-bin');
   });
+
+  it('warns before forgetting and keeps the bin when cancelled', async () => {
+    localStorage.setItem('hooksmith.bins', JSON.stringify([{ slug: 'old-bin', manageToken: 't' }]));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderLanding();
+    await userEvent.click(screen.getByRole('button', { name: 'Forget old-bin' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/stays live/));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/won't be able to change/));
+    expect(screen.getByRole('link', { name: 'old-bin' })).toBeInTheDocument();
+    expect(findLocalBin('old-bin')).not.toBeNull();
+  });
+
+  it('forgets the bin once confirmed', async () => {
+    localStorage.setItem('hooksmith.bins', JSON.stringify([{ slug: 'old-bin', manageToken: 't' }]));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderLanding();
+    await userEvent.click(screen.getByRole('button', { name: 'Forget old-bin' }));
+    expect(screen.queryByRole('link', { name: 'old-bin' })).not.toBeInTheDocument();
+    expect(findLocalBin('old-bin')).toBeNull();
+  });
+
+  it('explains on hover that Forget does not delete the bin', () => {
+    localStorage.setItem('hooksmith.bins', JSON.stringify([{ slug: 'old-bin' }]));
+    renderLanding();
+    expect(screen.getByRole('button', { name: 'Forget old-bin' })).toHaveAttribute(
+      'title',
+      expect.stringMatching(/does not delete the bin/),
+    );
+  });
 });
