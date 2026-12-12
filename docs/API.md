@@ -101,3 +101,48 @@ id: 42
 event: request
 data: {"id":"...","seq":42,"method":"POST","path":"/orders",...}
 ```
+
+## Replay a captured request
+
+`POST /api/requests/:id/replay`. **Requires `X-Manage-Token`** of the bin the request belongs to: replay makes the server send HTTP to a URL the caller picks, so without the token anyone who knows a slug could use it as a proxy.
+
+Body (unknown keys are rejected):
+
+| Field             | Type              | Notes                                                                     |
+| ----------------- | ----------------- | ------------------------------------------------------------------------- |
+| `targetUrl`       | string, required  | `http://` or `https://`, at most 2048 characters                          |
+| `overrideHeaders` | `{ name: value }` | replaces captured headers with the same name (any case); at most 50       |
+| `overrideBody`    | string            | sent instead of the captured body (a GET or HEAD is always sent bodiless) |
+
+The captured method, headers and raw body are re-sent through `safeFetch`:
+
+- Hop-by-hop headers (`host`, `content-length`, `connection`, `transfer-encoding`, …) and `expect` are never sent.
+- Timeout: 10s for the whole exchange.
+- Up to 3 redirects. Every hop is checked by the SSRF guard. A 303, or a 301/302 after a POST, becomes a GET. `Authorization` and `Cookie` are dropped when a redirect goes to another origin.
+- Only the first 2 KB of the answer is read.
+- When `ALLOW_PRIVATE_TARGETS=false` (the default with `NODE_ENV=production`), the request is refused if any address the host resolves to is loopback, private, link-local (including `169.254.169.254`), CGNAT, multicast or reserved, in IPv4 or IPv6, including IPv4-mapped IPv6.
+
+```bash
+curl -X POST http://localhost:5000/api/requests/66a1f0c2e4b0a1b2c3d4e5f6/replay \
+  -H 'Content-Type: application/json' -H 'X-Manage-Token: <token>' \
+  -d '{"targetUrl":"http://localhost:3000/webhook","overrideHeaders":{"X-Debug":"1"}}'
+```
+
+`200 { "status": 201, "latencyMs": 14, "headers": { ... }, "bodySnippet": "ok", "error": null }`
+
+A replay that got no answer is still `200`, with `status: null` and `error: { code, message }`:
+
+| `error.code`                                 | Meaning                                                     |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `ECONNREFUSED`                               | nothing listening at the target                             |
+| `TIMEOUT`                                    | no complete answer within 10s                               |
+| `ENOTFOUND`                                  | host name does not resolve                                  |
+| `BLOCKED_TARGET`                             | refused by the SSRF guard (scheme, credentials, private IP) |
+| `BLOCKED_PORT`                               | a port fetch never connects to (1, 22, 25, 6000, …)         |
+| `TOO_MANY_REDIRECTS`                         | more than 3 redirects                                       |
+| `INVALID_URL`                                | the target or a redirect `Location` is not a valid URL      |
+| `ECONNRESET`, `EHOSTUNREACH`, `FETCH_FAILED` | other network failures                                      |
+
+Each replay is appended to the request's `replayHistory` (`{ targetUrl, status, latencyMs, error (code), responseSnippet, replayedAt }`, newest 50 kept), which the request list returns.
+
+Errors: `400 VALIDATION_ERROR` (bad id, URL, header or body), `401 MANAGE_TOKEN_REQUIRED`, `403 INVALID_MANAGE_TOKEN`, `404 REQUEST_NOT_FOUND`.

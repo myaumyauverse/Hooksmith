@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M10. M11–M16 deferred (see BACKLOG.md).
+**Current scope:** core version, M0–M10, plus M8.5 (hosting). M11–M16 deferred (see BACKLOG.md).
 
 ## Done
 
@@ -17,18 +17,21 @@
 - **M5:** custom response headers (validated against header injection; framing headers refused), CORS toggle with automatic preflight (`204`, captured, no chaos/delay); delay 0–30s with ±jitter, request stored before the wait; held-connection caps per bin and overall with `503` + `Retry-After`, slot released exactly once incl. caller hang-up; pure `chaosService.decide` (fail first N, failure rate, drop connection) with a `chaos.hits` counter that restarts on every chaos save; chaos metadata on requests. UI: Headers, Delay and Chaos tabs in the Response modal; response/chaos badges in the request list. Now 271 backend + 129 frontend tests.
 - **M6:** live inbox over SSE: `GET /api/bins/:slug/stream` (`request` events with `id: seq`, `cleared`, 25s heartbeat, `retry: 3000`); in-memory `eventHub` fed by capture and clear; resume via `Last-Event-ID` header or `?lastEventId=`, replayed from MongoDB in batches, starting 10 seqs early to catch out-of-order saves; live events held during the replay, no duplicates; streams closed on hang-up and at shutdown. UI: `useRequests` loads one page then uses `EventSource`, merges by id; falls back to polling only when the stream never opens or is closed for good; no label while live, a quiet "Updates every few seconds" note in the list when polling. Smoke-tested through the Vite proxy. Now 312 backend + 146 frontend tests.
 - **M7:** safe response templating: `lib/templating.js` (no eval; `{{request.body/headers/query/method/path}}`, `{{hit}}`, `uuid`, `now`, `timestamp`, `random.int [min max]`; own-property lookups only, `__proto__`/`constructor`/`prototype` blocked; output capped at 100KB; never throws). The catcher renders the body from the stored request when `response.templating` is on; chaos bodies are never templated. UI: Template tab with toggle, body editor and live preview of the newest request, using the same engine file. Now 345 backend + 148 frontend tests.
+- **M8:** replay. `lib/ssrfGuard.js`: http/https only, no credentials; every DNS address checked; IPv4-mapped/NAT64 IPv6 and decimal/hex/octal literals caught; skipped when `ALLOW_PRIVATE_TARGETS`. `lib/safeFetch.js` is the one outbound path: manual redirects re-checked per hop, credentials dropped cross-origin, one 10s timeout, 2 KB streamed read, stable error codes, never throws. `replayService` (Code0 Task 3, written by the human): hop-by-hop headers stripped, overrides, history capped at 50 with one atomic `$push`. `POST /api/requests/:id/replay` requires the bin's manage token. UI: Replay tab with target (remembered per bin), header/body overrides, result card, history. Now 460 backend + 165 frontend tests.
 
 ## In progress
 
-- Nothing. Next Code0 task: Task 3 at the start of M8.
+- Nothing. Next Code0 task: Task 2 (`diffService.js`) at the start of M9.
 
 ## Next
 
-- M8: replay (Code0 Task 3: `replayService.js` is done by the human first).
+- M8.5: hosting (frontend on Vercel, backend on Render, Atlas). Then M9: diff, cURL, signatures (Code0 Task 2 first).
 
 ## Known limitations
 
-- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream and the catcher's response pipeline; the M1/M2 endpoints still need entries.
+- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay and the catcher's response pipeline; the M1/M2 endpoints still need entries.
+- `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
+- Replay was not clicked through in a browser by Claude (no DB access in the session); covered by integration tests.
 - Only the newest 50 requests are shown (no "load more" yet). No cap yet on open live streams.
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
