@@ -19,13 +19,3 @@ export function formatRelativeTime(value, now = Date.now()) {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   return new Date(time).toLocaleDateString();
 }
-
-/** Pretty-prints JSON text; returns null when it is not JSON so the caller can show it raw. */
-export function prettyJson(text) {
-  if (typeof text !== 'string' || !text.trim()) return null;
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return null;
-  }
-}

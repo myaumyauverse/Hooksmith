@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatRelativeTime, prettyJson } from './format.js';
+import { formatBytes, formatRelativeTime } from './format.js';
 
 describe('formatBytes', () => {
   it.each([
@@ -22,14 +22,5 @@ describe('formatRelativeTime', () => {
 
   it('returns empty text for an invalid date', () => {
     expect(formatRelativeTime('nope', now)).toBe('');
-  });
-});
-
-describe('prettyJson', () => {
-  it('indents valid JSON', () => expect(prettyJson('{"a":1}')).toBe('{\n  "a": 1\n}'));
-  it('returns null for non-JSON or empty text', () => {
-    expect(prettyJson('{bad')).toBeNull();
-    expect(prettyJson('')).toBeNull();
-    expect(prettyJson(undefined)).toBeNull();
   });
 });

@@ -11,16 +11,6 @@ export const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototyp
 export const PATH_RE = /^(?:[A-Za-z0-9_-]+|\*)(?:\.(?:[A-Za-z0-9_-]+|\*))*$/;
 export const MAX_PATH_LENGTH = 200;
 
-/** Headers that carry credentials; the UI's "Redact auth headers" preset adds these. */
-export const AUTH_HEADERS = [
-  'authorization',
-  'proxy-authorization',
-  'cookie',
-  'x-api-key',
-  'x-auth-token',
-  'api-key',
-];
-
 export const isValidPath = (path) =>
   typeof path === 'string' &&
   path.length <= MAX_PATH_LENGTH &&

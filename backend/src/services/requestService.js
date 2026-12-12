@@ -164,7 +164,6 @@ export async function deleteRequest(captured, bin) {
   return { deleted: 1, id };
 }
 
-export const EXPORT_FORMATS = ['json', 'csv', 'har'];
 // A bin holds at most 5000 requests (retention.maxRequests), plus any pinned ones.
 export const EXPORT_MAX = 10_000;
 const EXPORT_TYPES = {
