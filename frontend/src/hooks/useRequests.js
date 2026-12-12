@@ -1,13 +1,26 @@
-// Why: the live inbox for one bin. Polls the newest page every 2s (SSE replaces this in M6).
-// A setTimeout chain, not setInterval: the next poll is scheduled only after the previous one finished,
-// so a slow server never gets overlapping requests. Polling pauses while the tab is hidden, and every
-// timer and in-flight fetch is cancelled on unmount or slug change. A 404 (bin missing, expired or
-// deleted) ends polling: retrying cannot bring the bin back.
+// Why: the live inbox for one bin. Loads the newest page once, then the server pushes new requests over
+// Server-Sent Events (EventSource). Polling every 2s is the fallback when live updates are not possible.
+//
+// No gap between the first page and the stream: the stream opens with ?lastEventId=<newest seq loaded>,
+// so the server replays anything captured in between. On a reconnect the browser itself sends the
+// Last-Event-ID header. The server re-sends a few recent seqs on purpose, so requests are merged by id.
+//
+// When to give up on the stream and poll instead:
+// - the browser closed it for good (readyState CLOSED: the response was an error, e.g. the bin is gone);
+// - it never opened after MAX_STREAM_ERRORS tries (a proxy that blocks or buffers event streams).
+// A stream that was open and then dropped (server restarting) is left to reconnect by itself.
+//
+// Polling is a setTimeout chain, not setInterval, so a slow server never gets overlapping requests. It
+// pauses while the tab is hidden. A 404 (bin missing, expired or deleted) ends all updates. Every timer,
+// fetch and stream is cleaned up on unmount or slug change.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { listRequests } from '../api/endpoints.js';
+import { listRequests, streamUrl } from '../api/endpoints.js';
 
 export const POLL_MS = 2000;
-const PAGE_SIZE = 50;
+export const PAGE_SIZE = 50;
+export const MAX_STREAM_ERRORS = 3;
+
+const LOST = Object.assign(new Error('Live connection lost, reconnecting…'), { status: 0 });
 
 /** Returns prev when the page holds the same requests, so React skips a re-render on idle polls. */
 export function mergeLatest(prev, page) {
@@ -15,67 +28,139 @@ export function mergeLatest(prev, page) {
   return same ? prev : page;
 }
 
+/** Adds one pushed request in seq order (newest first); duplicates are ignored. Keeps PAGE_SIZE. */
+export function addRequest(prev, item) {
+  if (prev.some((r) => r.id === item.id)) return prev;
+  const next = [...prev];
+  const at = next.findIndex((r) => r.seq < item.seq);
+  next.splice(at === -1 ? next.length : at, 0, item);
+  return next.slice(0, PAGE_SIZE);
+}
+
+/**
+ * @returns {{ requests: object[], loading: boolean, error: Error|null,
+ *   mode: 'connecting'|'live'|'polling', refresh: () => void }}
+ */
 export function useRequests(slug, { enabled = true } = {}) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const fetchRef = useRef(null);
+  const [mode, setMode] = useState('connecting');
+  const refreshRef = useRef(null);
 
   useEffect(() => {
     let timer = null;
     let controller = null;
+    let source = null;
     let stopped = false;
+    let polling = typeof EventSource === 'undefined';
 
     setRequests([]);
     setLoading(true);
     setError(null);
+    setMode(polling ? 'polling' : 'connecting');
     if (!enabled) return undefined;
 
-    async function poll() {
-      if (stopped) return;
+    /** Fetches the newest page. Until the stream is up (or when polling), it repeats every POLL_MS. */
+    async function load() {
+      if (stopped || source) return;
       clearTimeout(timer);
       controller?.abort();
       controller = new AbortController();
+      let items;
       try {
-        const { items } = await listRequests(
-          slug,
-          { limit: PAGE_SIZE },
-          { signal: controller.signal },
-        );
-        if (stopped) return;
-        setRequests((prev) => mergeLatest(prev, items));
-        setError(null);
+        ({ items } = await listRequests(slug, { limit: PAGE_SIZE }, { signal: controller.signal }));
       } catch (err) {
         if (stopped || err.name === 'AbortError') return;
-        setError(err); // keep the list and keep polling: the server may come back
-        if (err.status === 404) {
-          stopped = true;
-          setLoading(false);
-          return;
-        }
+        setError(err); // keep the list and keep trying: the server may come back
+        setLoading(false);
+        if (err.status === 404) stop();
+        else schedule();
+        return;
       }
+      if (stopped) return;
+      setRequests((prev) => mergeLatest(prev, items));
+      setError(null);
       setLoading(false);
-      if (!stopped && !document.hidden) timer = setTimeout(poll, POLL_MS);
+      if (polling) schedule();
+      else openStream(items[0]?.seq ?? 0);
     }
 
-    function onVisibility() {
-      if (document.hidden) clearTimeout(timer);
-      else poll();
+    function schedule() {
+      if (!stopped && !document.hidden) timer = setTimeout(load, POLL_MS);
     }
 
-    fetchRef.current = poll;
-    poll();
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
+    function openStream(lastSeq) {
+      let opened = false;
+      let errors = 0;
+      source = new EventSource(streamUrl(slug, lastSeq));
+      source.onopen = () => {
+        opened = true;
+        errors = 0;
+        setMode('live');
+        setError(null);
+      };
+      source.addEventListener('request', (e) => {
+        try {
+          const item = JSON.parse(e.data);
+          setRequests((prev) => addRequest(prev, item));
+        } catch {
+          // A malformed event is skipped; the next replay or poll still has the request.
+        }
+      });
+      source.addEventListener('cleared', () => setRequests([]));
+      source.onerror = () => {
+        errors += 1;
+        const closed = source.readyState === EventSource.CLOSED;
+        if (closed || (!opened && errors >= MAX_STREAM_ERRORS)) {
+          fallBackToPolling();
+        } else if (opened) {
+          setError(LOST); // the browser reconnects by itself and resumes from Last-Event-ID
+        }
+      };
+    }
+
+    function closeStream() {
+      if (!source) return;
+      source.onopen = null;
+      source.onerror = null;
+      source.close();
+      source = null;
+    }
+
+    function fallBackToPolling() {
+      closeStream();
+      polling = true;
+      setMode('polling');
+      load();
+    }
+
+    function stop() {
       stopped = true;
       clearTimeout(timer);
       controller?.abort();
+      closeStream();
+    }
+
+    function onVisibility() {
+      if (source) return; // an open stream costs nothing while hidden
+      if (document.hidden) clearTimeout(timer);
+      else load();
+    }
+
+    // Fetch now (after sending a test webhook or clearing). A live stream gets those events pushed.
+    refreshRef.current = () => {
+      if (polling) load();
+    };
+    load();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [slug, enabled]);
 
-  // Poll right away (after sending a test webhook or clearing) instead of waiting for the next tick.
-  const refresh = useCallback(() => fetchRef.current?.(), []);
+  const refresh = useCallback(() => refreshRef.current?.(), []);
 
-  return { requests, loading, error, refresh };
+  return { requests, loading, error, mode, refresh };
 }

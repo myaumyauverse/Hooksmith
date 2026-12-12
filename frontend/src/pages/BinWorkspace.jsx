@@ -6,6 +6,7 @@ import { findLocalBin } from '../hooks/useLocalBins.js';
 import { useToast } from '../hooks/useToast.js';
 import TopBar from '../components/layout/TopBar.jsx';
 import InboxActions from '../components/layout/InboxActions.jsx';
+import LiveIndicator from '../components/layout/LiveIndicator.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
@@ -20,7 +21,7 @@ export default function BinWorkspace() {
   const { bin, loading, error, notFound, retry, setBin } = useBin(slug);
   const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
-  // Read once per bin, not on every render (polls re-render the page every 2s).
+  // Read once per bin, not on every render (new requests re-render the page).
   const manageToken = useMemo(() => findLocalBin(slug)?.manageToken, [slug]);
   const [editingResponse, setEditingResponse] = useState(false);
   const closeResponse = useCallback(() => setEditingResponse(false), []);
@@ -51,6 +52,7 @@ export default function BinWorkspace() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar hookUrl={bin.hookUrl}>
+        <LiveIndicator mode={inbox.mode} />
         <Button
           variant="secondary"
           onClick={() => setEditingResponse(true)}

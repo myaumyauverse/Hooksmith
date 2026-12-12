@@ -15,6 +15,10 @@ export const listRequests = (slug, { limit, cursor } = {}, opts) => {
   return request(`/api/bins/${enc(slug)}/requests${qs ? `?${qs}` : ''}`, opts);
 };
 
+/** URL for EventSource (it cannot go through request()). lastEventId = newest seq already shown. */
+export const streamUrl = (slug, lastEventId) =>
+  `/api/bins/${enc(slug)}/stream${lastEventId == null ? '' : `?lastEventId=${lastEventId}`}`;
+
 export const clearRequests = (slug, manageToken) =>
   request(`/api/bins/${enc(slug)}/requests`, { method: 'DELETE', manageToken });
 
