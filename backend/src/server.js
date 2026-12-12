@@ -5,14 +5,14 @@ import { app } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDB, disconnectDB } from './config/db.js';
+import { listen } from './lib/listen.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 async function start() {
   await connectDB();
-  const server = app.listen(env.PORT, () => {
-    logger.info(`Hooksmith API listening on http://localhost:${env.PORT}`);
-  });
+  const server = await listen(app, env.PORT);
+  logger.info(`Hooksmith API listening on http://localhost:${env.PORT}`);
 
   let shuttingDown = false;
   const shutdown = (reason, exitCode = 0) => {
@@ -46,6 +46,8 @@ async function start() {
 }
 
 start().catch((err) => {
-  logger.fatal({ err }, 'Failed to start');
+  // A busy port is a setup problem, not a bug: one readable line, no stack trace.
+  if (err.code === 'PORT_IN_USE') logger.fatal(err.message);
+  else logger.fatal({ err }, 'Failed to start');
   process.exit(1);
 });
