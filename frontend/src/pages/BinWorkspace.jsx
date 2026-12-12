@@ -102,7 +102,7 @@ export default function BinWorkspace() {
         <ResponseRulesModal
           slug={slug}
           manageToken={manageToken}
-          response={bin.response}
+          bin={bin}
           onClose={closeResponse}
           onSaved={(updated) => {
             setBin(updated);

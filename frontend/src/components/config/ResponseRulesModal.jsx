@@ -1,7 +1,8 @@
-// Why: lets the bin owner choose what /hook/:slug sends back. Only the Basic tab exists for now;
-// headers, CORS, delay and chaos tabs arrive with M5. The body is edited as plain text in a textarea.
-import { useEffect, useId } from 'react';
-import { useResponseForm } from '../../hooks/useResponseForm.js';
+// Why: lets the bin owner choose what /hook/:slug sends back: status, content type and body (Basic),
+// custom headers and CORS (Headers), and how long to wait first (Delay). Form logic lives in
+// useResponseForm; this file is layout. The body is edited as plain text in a textarea.
+import { useEffect, useId, useState } from 'react';
+import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
 import Button from '../common/Button.jsx';
 
 const QUICK_STATUSES = [200, 400, 404, 500, 503];
@@ -12,6 +13,19 @@ const COMMON_TYPES = [
   'application/xml',
   'application/x-www-form-urlencoded',
 ];
+
+const TABS = [
+  { id: 'basic', label: 'Basic' },
+  { id: 'headers', label: 'Headers' },
+  { id: 'delay', label: 'Delay' },
+];
+
+/** Which tab shows a field, so a failed save can switch to where the error is. */
+export function tabOfField(field) {
+  if (field.startsWith('headers') || field === 'cors') return 'headers';
+  if (field === 'delayMs' || field === 'jitterPct') return 'delay';
+  return 'basic';
+}
 
 const inputClass = (hasError) =>
   `w-full rounded-md border px-2 py-1.5 text-sm ${hasError ? 'border-red-400' : 'border-slate-300'}`;
@@ -25,18 +39,221 @@ function FieldError({ id, message }) {
   );
 }
 
-export default function ResponseRulesModal({ slug, manageToken, response, onClose, onSaved }) {
+/** A labelled input bound to one form field, with its error underneath. */
+function Field({ id, label, name, form, hint, ...inputProps }) {
+  const error = form.errors[name];
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        value={form.values[name]}
+        onChange={(e) => form.setField(name, e.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-err` : undefined}
+        className={inputClass(error)}
+        {...inputProps}
+      />
+      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      <FieldError id={`${id}-err`} message={error} />
+    </div>
+  );
+}
+
+function Toggle({ id, label, checked, onChange, hint }) {
+  return (
+    <div>
+      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        {label}
+      </label>
+      {hint && <p className="mt-1 ml-6 text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+function BasicTab({ id, form }) {
+  const { values, errors } = form;
+  return (
+    <>
+      <div>
+        <label htmlFor={`${id}-status`} className="mb-1 block text-sm font-medium">
+          Status code
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            id={`${id}-status`}
+            inputMode="numeric"
+            autoFocus
+            value={values.status}
+            onChange={(e) => form.setField('status', e.target.value)}
+            aria-invalid={Boolean(errors.status)}
+            aria-describedby={errors.status ? `${id}-status-err` : undefined}
+            className={`${inputClass(errors.status)} max-w-24`}
+          />
+          {QUICK_STATUSES.map((code) => (
+            <Button
+              key={code}
+              variant="secondary"
+              aria-pressed={values.status === String(code)}
+              onClick={() => form.setField('status', String(code))}
+            >
+              {code}
+            </Button>
+          ))}
+        </div>
+        <FieldError id={`${id}-status-err`} message={errors.status} />
+      </div>
+
+      <div>
+        <Field
+          id={`${id}-type`}
+          label="Content type"
+          name="contentType"
+          form={form}
+          list={`${id}-types`}
+        />
+        <datalist id={`${id}-types`}>
+          {COMMON_TYPES.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+      </div>
+
+      <div>
+        <label htmlFor={`${id}-body`} className="mb-1 block text-sm font-medium">
+          Body
+        </label>
+        <textarea
+          id={`${id}-body`}
+          rows={8}
+          spellCheck={false}
+          value={values.body}
+          onChange={(e) => form.setField('body', e.target.value)}
+          aria-invalid={Boolean(errors.body)}
+          aria-describedby={errors.body ? `${id}-body-err` : undefined}
+          className={`${inputClass(errors.body)} font-mono`}
+        />
+        <FieldError id={`${id}-body-err`} message={errors.body} />
+      </div>
+    </>
+  );
+}
+
+function HeadersTab({ id, form }) {
+  const { values, errors } = form;
+  return (
+    <>
+      <fieldset>
+        <legend className="mb-1 text-sm font-medium">Custom response headers</legend>
+        {values.headers.length === 0 && (
+          <p className="text-sm text-slate-500">No custom headers.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {values.headers.map((h, i) => {
+            const keyErr = errors[`headers.${i}.key`];
+            const valueErr = errors[`headers.${i}.value`];
+            return (
+              <li key={i} className="flex items-start gap-2">
+                <div className="flex-1">
+                  <input
+                    aria-label={`Header ${i + 1} name`}
+                    placeholder="X-Header-Name"
+                    value={h.key}
+                    onChange={(e) => form.setHeader(i, 'key', e.target.value)}
+                    aria-invalid={Boolean(keyErr)}
+                    className={`${inputClass(keyErr)} font-mono`}
+                  />
+                  <FieldError id={`${id}-h${i}-key-err`} message={keyErr} />
+                </div>
+                <div className="flex-1">
+                  <input
+                    aria-label={`Header ${i + 1} value`}
+                    placeholder="value"
+                    value={h.value}
+                    onChange={(e) => form.setHeader(i, 'value', e.target.value)}
+                    aria-invalid={Boolean(valueErr)}
+                    className={`${inputClass(valueErr)} font-mono`}
+                  />
+                  <FieldError id={`${id}-h${i}-value-err`} message={valueErr} />
+                </div>
+                <Button
+                  variant="secondary"
+                  aria-label={`Remove header ${i + 1}`}
+                  onClick={() => form.removeHeader(i)}
+                >
+                  ✕
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+        <Button
+          variant="secondary"
+          className="mt-2"
+          onClick={form.addHeader}
+          disabled={values.headers.length >= MAX_HEADERS}
+        >
+          Add header
+        </Button>
+        <FieldError id={`${id}-headers-err`} message={errors.headers} />
+      </fieldset>
+
+      <Toggle
+        id={`${id}-cors`}
+        label="Allow cross-origin requests (CORS)"
+        checked={values.cors}
+        onChange={(v) => form.setField('cors', v)}
+        hint="Adds Access-Control-Allow-Origin: * and answers browser preflight requests automatically."
+      />
+    </>
+  );
+}
+
+function DelayTab({ id, form }) {
+  return (
+    <>
+      <Field
+        id={`${id}-delay`}
+        label="Delay (ms)"
+        name="delayMs"
+        form={form}
+        inputMode="numeric"
+        hint="Wait this long before answering, up to 30000 ms. The request appears in the inbox at once."
+      />
+      <Field
+        id={`${id}-jitter`}
+        label="Jitter (%)"
+        name="jitterPct"
+        form={form}
+        inputMode="numeric"
+        hint="Vary each delay randomly by up to this much, 0 to 50 %."
+      />
+    </>
+  );
+}
+
+const PANELS = { basic: BasicTab, headers: HeadersTab, delay: DelayTab };
+
+export default function ResponseRulesModal({ slug, manageToken, bin, onClose, onSaved }) {
   const id = useId();
+  const [tab, setTab] = useState('basic');
   const form = useResponseForm({
     slug,
     manageToken,
-    response,
-    onSaved: (bin) => {
-      if (bin) onSaved?.(bin);
+    bin,
+    onSaved: (updated) => {
+      if (updated) onSaved?.(updated);
       onClose();
     },
   });
-  const { values, errors } = form;
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -44,10 +261,17 @@ export default function ResponseRulesModal({ slug, manageToken, response, onClos
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    form.save();
+    const result = await form.save();
+    // Show the first problem even when it is on another tab.
+    if (result !== true) {
+      const first = Object.keys(result)[0];
+      if (first) setTab(tabOfField(first));
+    }
   }
+
+  const Panel = PANELS[tab];
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
@@ -66,77 +290,34 @@ export default function ResponseRulesModal({ slug, manageToken, response, onClos
           <p className="text-sm text-slate-500">What every request to this bin gets back.</p>
         </div>
 
-        <div role="tablist" className="flex gap-2 border-b border-slate-200 text-sm">
-          <span role="tab" aria-selected="true" className="border-b-2 border-indigo-600 px-2 pb-1">
-            Basic
-          </span>
+        <div role="tablist" className="flex gap-1 border-b border-slate-200 text-sm">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`${id}-panel`}
+              onClick={() => setTab(t.id)}
+              className={`-mb-px border-b-2 px-3 pb-1 ${
+                tab === t.id
+                  ? 'border-indigo-600 text-slate-900'
+                  : 'border-transparent text-slate-500'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        <div>
-          <label htmlFor={`${id}-status`} className="mb-1 block text-sm font-medium">
-            Status code
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              id={`${id}-status`}
-              inputMode="numeric"
-              autoFocus
-              value={values.status}
-              onChange={(e) => form.setField('status', e.target.value)}
-              aria-invalid={Boolean(errors.status)}
-              aria-describedby={errors.status ? `${id}-status-err` : undefined}
-              className={`${inputClass(errors.status)} max-w-24`}
-            />
-            {QUICK_STATUSES.map((code) => (
-              <Button
-                key={code}
-                variant="secondary"
-                aria-pressed={values.status === String(code)}
-                onClick={() => form.setField('status', String(code))}
-              >
-                {code}
-              </Button>
-            ))}
-          </div>
-          <FieldError id={`${id}-status-err`} message={errors.status} />
-        </div>
-
-        <div>
-          <label htmlFor={`${id}-type`} className="mb-1 block text-sm font-medium">
-            Content type
-          </label>
-          <input
-            id={`${id}-type`}
-            list={`${id}-types`}
-            value={values.contentType}
-            onChange={(e) => form.setField('contentType', e.target.value)}
-            aria-invalid={Boolean(errors.contentType)}
-            aria-describedby={errors.contentType ? `${id}-type-err` : undefined}
-            className={inputClass(errors.contentType)}
-          />
-          <datalist id={`${id}-types`}>
-            {COMMON_TYPES.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-          <FieldError id={`${id}-type-err`} message={errors.contentType} />
-        </div>
-
-        <div>
-          <label htmlFor={`${id}-body`} className="mb-1 block text-sm font-medium">
-            Body
-          </label>
-          <textarea
-            id={`${id}-body`}
-            rows={8}
-            spellCheck={false}
-            value={values.body}
-            onChange={(e) => form.setField('body', e.target.value)}
-            aria-invalid={Boolean(errors.body)}
-            aria-describedby={errors.body ? `${id}-body-err` : undefined}
-            className={`${inputClass(errors.body)} font-mono`}
-          />
-          <FieldError id={`${id}-body-err`} message={errors.body} />
+        <div
+          role="tabpanel"
+          id={`${id}-panel`}
+          aria-labelledby={`${id}-tab-${tab}`}
+          className="flex flex-col gap-4"
+        >
+          <Panel id={id} form={form} />
         </div>
 
         {form.formError && (

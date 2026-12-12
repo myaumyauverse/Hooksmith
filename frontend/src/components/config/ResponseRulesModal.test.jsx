@@ -17,7 +17,7 @@ function renderModal(props = {}) {
     <ResponseRulesModal
       slug="abc"
       manageToken="tok"
-      response={RESPONSE}
+      bin={{ response: RESPONSE }}
       onClose={onClose}
       onSaved={onSaved}
       {...props}
@@ -104,5 +104,72 @@ describe('ResponseRulesModal', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(updateBin).not.toHaveBeenCalled();
+  });
+
+  it('adds a custom header and turns CORS off on the Headers tab', async () => {
+    updateBin.mockResolvedValue({ bin: { slug: 'abc' } });
+    const { user, onClose } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Headers' }));
+    await user.click(screen.getByRole('button', { name: 'Add header' }));
+    await user.type(screen.getByLabelText('Header 1 name'), 'X-Trace');
+    await user.type(screen.getByLabelText('Header 1 value'), 'abc');
+    await user.click(screen.getByLabelText(/Allow cross-origin requests/));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateBin).toHaveBeenCalledWith(
+      'abc',
+      { response: { cors: false, headers: [{ key: 'X-Trace', value: 'abc' }] } },
+      'tok',
+    );
+  });
+
+  it('rejects a reserved header name next to the row', async () => {
+    const { user } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Headers' }));
+    await user.click(screen.getByRole('button', { name: 'Add header' }));
+    await user.type(screen.getByLabelText('Header 1 name'), 'Content-Length');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/Set by the server/)).toBeInTheDocument();
+    expect(updateBin).not.toHaveBeenCalled();
+  });
+
+  it('removes a header row', async () => {
+    renderModal({ bin: { response: { ...RESPONSE, headers: [{ key: 'X-Old', value: '1' }] } } });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Headers' }));
+    expect(screen.getByLabelText('Header 1 name')).toHaveValue('X-Old');
+    await user.click(screen.getByRole('button', { name: 'Remove header 1' }));
+    expect(screen.queryByLabelText('Header 1 name')).not.toBeInTheDocument();
+  });
+
+  it('saves a delay with jitter on the Delay tab', async () => {
+    updateBin.mockResolvedValue({ bin: { slug: 'abc' } });
+    const { user, onClose } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Delay' }));
+    const delay = screen.getByLabelText('Delay (ms)');
+    await user.clear(delay);
+    await user.type(delay, '2000');
+    const jitter = screen.getByLabelText('Jitter (%)');
+    await user.clear(jitter);
+    await user.type(jitter, '10');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateBin).toHaveBeenCalledWith(
+      'abc',
+      { response: { delayMs: 2000, jitterPct: 10 } },
+      'tok',
+    );
+  });
+
+  it('switches to the tab that has the error when saving fails', async () => {
+    const { user } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Delay' }));
+    const delay = screen.getByLabelText('Delay (ms)');
+    await user.clear(delay);
+    await user.type(delay, '99999');
+    await user.click(screen.getByRole('tab', { name: 'Basic' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('tab', { name: 'Delay' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Delay must be 0 to 30000 ms')).toBeInTheDocument();
   });
 });

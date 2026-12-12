@@ -7,7 +7,7 @@ import {
   validateResponseForm,
 } from './useResponseForm.js';
 
-const valid = { status: '200', contentType: 'application/json', body: '{}' };
+const valid = { ...toFormValues({}), body: '{}' };
 
 describe('validateResponseForm', () => {
   it('accepts valid values', () => {
@@ -37,20 +37,76 @@ describe('validateResponseForm', () => {
 });
 
 describe('changedFields', () => {
-  const saved = { status: 200, contentType: 'application/json', body: '{"ok":true}' };
+  const saved = {
+    response: {
+      status: 200,
+      contentType: 'application/json',
+      body: '{"ok":true}',
+      headers: [{ key: 'X-A', value: '1' }],
+      cors: true,
+      delayMs: 0,
+      jitterPct: 0,
+    },
+  };
 
-  it('returns only what changed, with status as a number', () => {
-    expect(changedFields({ ...toFormValues(saved), status: '500' }, saved)).toEqual({
-      status: 500,
-    });
+  it('returns only what changed, with numbers as numbers', () => {
+    expect(changedFields({ ...toFormValues(saved), status: '500', delayMs: '250' }, saved)).toEqual(
+      {
+        response: { status: 500, delayMs: 250 },
+      },
+    );
   });
 
   it('returns nothing when unchanged', () => {
     expect(changedFields(toFormValues(saved), saved)).toEqual({});
   });
+
+  it('sends the whole header list when it changes, without blank rows', () => {
+    const values = {
+      ...toFormValues(saved),
+      headers: [
+        { key: ' X-A ', value: '2' },
+        { key: '', value: '' },
+      ],
+    };
+    expect(changedFields(values, saved)).toEqual({
+      response: { headers: [{ key: 'X-A', value: '2' }] },
+    });
+  });
+});
+
+describe('validateResponseForm headers and delay', () => {
+  const withHeader = (key, value) => ({ ...valid, headers: [{ key, value }] });
+
+  it.each([
+    ['Bad Name', 'x', 'headers.0.key'],
+    ['Transfer-Encoding', 'chunked', 'headers.0.key'],
+    ['', 'orphan value', 'headers.0.key'],
+    ['X-A', 'a\nb', 'headers.0.value'],
+  ])('flags header %p: %p', (key, value, field) => {
+    expect(validateResponseForm(withHeader(key, value))).toHaveProperty([field]);
+  });
+
+  it('ignores an empty header row', () => {
+    expect(validateResponseForm(withHeader('', ''))).toEqual({});
+  });
+
+  it.each([
+    ['delayMs', '30001'],
+    ['delayMs', '-1'],
+    ['jitterPct', '51'],
+    ['jitterPct', '1.5'],
+  ])('rejects %s = %p', (field, value) => {
+    expect(validateResponseForm({ ...valid, [field]: value })).toHaveProperty([field]);
+  });
 });
 
 describe('mapServerError', () => {
+  it('maps nested header paths onto the row fields', () => {
+    const err = { status: 400, details: [{ path: 'response.headers.0.value', message: 'bad' }] };
+    expect(mapServerError(err).fieldErrors).toEqual({ 'headers.0.value': 'bad' });
+  });
+
   it('maps detail paths onto fields', () => {
     const err = { status: 400, details: [{ path: 'response.status', message: 'too big' }] };
     expect(mapServerError(err)).toEqual({ fieldErrors: { status: 'too big' }, formError: null });
