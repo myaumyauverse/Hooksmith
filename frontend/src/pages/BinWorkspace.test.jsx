@@ -8,6 +8,7 @@ import { STORAGE_KEY } from '../hooks/useLocalBins.js';
 import {
   checkManageToken,
   clearRequests,
+  forwardFromBrowser,
   getBin,
   listRequests,
   sendTestWebhook,
@@ -24,6 +25,7 @@ vi.mock('../api/endpoints.js', () => ({
   sendTestWebhook: vi.fn(),
   clearRequests: vi.fn(),
   updateBin: vi.fn(),
+  forwardFromBrowser: vi.fn(),
 }));
 
 const BIN = { slug: 'abc', hookUrl: 'http://localhost:5000/hook/abc' };
@@ -254,5 +256,71 @@ describe('BinWorkspace: counter and unread', () => {
     await user.click(screen.getByRole('button', { name: 'Mark 1 read' }));
     expect(screen.queryByLabelText('unread')).toBeNull();
     expect(document.title).toBe('abc · Hooksmith');
+  });
+});
+
+describe('BinWorkspace: form builder and browser forwarding', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('links to the form builder for this bin', async () => {
+    renderWorkspace();
+    expect(await screen.findByRole('link', { name: 'Form' })).toHaveAttribute(
+      'href',
+      '/b/abc/form',
+    );
+  });
+
+  it('saves a forward target and shows forwarding as on', async () => {
+    const user = renderWorkspace();
+    expect(await screen.findByTestId('forward-summary')).toHaveTextContent('off');
+    await user.click(screen.getByRole('button', { name: /Forward off/ }));
+    await user.click(screen.getByLabelText('Forward new requests automatically'));
+    await user.type(screen.getByLabelText('Target URL'), 'http://localhost:3000/wh');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByTestId('forward-summary')).toHaveTextContent('on');
+    expect(JSON.parse(localStorage.getItem('hooksmith.forward')).abc).toEqual({
+      enabled: true,
+      url: 'http://localhost:3000/wh',
+    });
+    // The request already in the inbox is not sent.
+    expect(forwardFromBrowser).not.toHaveBeenCalled();
+  });
+
+  it('forwards the selected request on demand and shows the result on the row', async () => {
+    localStorage.setItem(
+      'hooksmith.forward',
+      JSON.stringify({ abc: { enabled: false, url: 'http://localhost:3000/wh' } }),
+    );
+    forwardFromBrowser.mockResolvedValue({ status: 204, latencyMs: 12 });
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: /GET/ }));
+    await user.click(screen.getByRole('button', { name: 'Forward now' }));
+    expect(forwardFromBrowser).toHaveBeenCalledWith(
+      'http://localhost:3000/wh',
+      { method: 'GET', headers: {} },
+      expect.objectContaining({ timeoutMs: 15000 }),
+    );
+    const list = screen.getByRole('list', { name: 'Captured requests' });
+    expect(await within(list).findByText('⇢ 204')).toBeInTheDocument();
+    expect(screen.getByText('12 ms')).toBeInTheDocument();
+  });
+
+  it('shows why a forward failed', async () => {
+    localStorage.setItem(
+      'hooksmith.forward',
+      JSON.stringify({ abc: { enabled: false, url: 'http://localhost:3000/wh' } }),
+    );
+    forwardFromBrowser.mockResolvedValue({ error: 'Blocked or unreachable', latencyMs: 3 });
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: /GET/ }));
+    await user.click(screen.getByRole('button', { name: 'Forward now' }));
+    expect(await screen.findByText('Blocked or unreachable')).toBeInTheDocument();
+    expect(screen.getAllByText('⇢ failed').length).toBeGreaterThan(0);
+  });
+
+  it('disables Forward now until a target is set', async () => {
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: /GET/ }));
+    expect(screen.getByRole('button', { name: 'Forward now' })).toBeDisabled();
   });
 });
