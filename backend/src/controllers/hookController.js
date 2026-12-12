@@ -54,7 +54,8 @@ export async function catchHook(req, res) {
 
   const { seq, chaosHit } = await captureService.nextSeq(bin._id, { chaosHit: true });
   const chaos = chaosService.decide({ hitNumber: chaosHit, chaos: bin.chaos ?? {} });
-  const response = chaos.fail ? chaosResponse(buildResponse(bin), chaos) : buildResponse(bin);
+  const response =
+    chaos.fail && !chaos.drop ? chaosResponse(buildResponse(bin), chaos) : buildResponse(bin);
   const delayMs = computeDelay(bin.response ?? {});
 
   // Only a delayed response holds a socket open, so only those take a slot.
@@ -79,11 +80,18 @@ export async function catchHook(req, res) {
   try {
     // Stored before the delay, so the request shows up in the inbox while the caller is still waiting.
     await captureService.storeRequest(bin, incoming, seq, {
-      responseStatus: response.status,
+      responseStatus: chaos.drop ? null : response.status,
       responseLatencyMs: delayMs,
+      chaosTriggered: chaos.fail,
+      chaosReason: chaos.reason,
     });
     // sleep returns false at once if the caller already hung up; nothing is sent then.
     if (delayMs > 0 && !(await sleep(delayMs, hangUp.signal))) return;
+    if (chaos.drop) {
+      // Simulates a crashed or unreachable receiver: the caller gets a reset, no status, no body.
+      res.socket?.destroy();
+      return;
+    }
     res
       .status(response.status)
       .set(response.headers)

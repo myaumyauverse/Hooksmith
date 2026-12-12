@@ -28,4 +28,15 @@ describe('chaosService.decide', () => {
     });
     expect(decide({ hitNumber: 1, chaos, rng: () => 0.3 })).toEqual(NO_CHAOS);
   });
+
+  it('turns a failure into a drop when dropConnection is on', () => {
+    const chaos = { failFirstN: 1, dropConnection: true, failStatus: 500 };
+    expect(decide({ hitNumber: 1, chaos, rng: never })).toEqual({
+      fail: true,
+      status: null,
+      reason: 'drop',
+      drop: true,
+    });
+    expect(decide({ hitNumber: 2, chaos, rng: never })).toEqual(NO_CHAOS);
+  });
 });

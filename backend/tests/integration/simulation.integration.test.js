@@ -226,3 +226,33 @@ describe('chaos', () => {
     await hit(slug).expect(200);
   });
 });
+
+describe('connection drop and chaos metadata', () => {
+  it('drops the connection and records the drop', async () => {
+    const slug = await configuredBin({ chaos: { failFirstN: 1, dropConnection: true } });
+    await expect(request(app).post(`/hook/${slug}`).send({ a: 1 })).rejects.toThrow(
+      /socket hang up|ECONNRESET/,
+    );
+    const stored = await latest(slug);
+    expect(stored).toMatchObject({
+      chaosTriggered: true,
+      chaosReason: 'drop',
+      responseStatus: null,
+    });
+    // Only the first hit is dropped.
+    await request(app).post(`/hook/${slug}`).expect(200);
+  });
+
+  it('records chaos metadata and returns it from the request list', async () => {
+    const slug = await configuredBin({ chaos: { failFirstN: 1, failStatus: 502 } });
+    await request(app).post(`/hook/${slug}`).expect(502);
+    await request(app).post(`/hook/${slug}`).expect(200);
+    const list = await request(app).get(`/api/bins/${slug}/requests`);
+    expect(list.body.items.map((r) => [r.responseStatus, r.chaosTriggered, r.chaosReason])).toEqual(
+      [
+        [200, false, null],
+        [502, true, 'failFirstN'],
+      ],
+    );
+  });
+});

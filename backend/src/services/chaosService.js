@@ -22,6 +22,8 @@ export function decide({ hitNumber, chaos = {}, rng = Math.random }) {
   else if (ratePct > 0 && rng() * 100 < ratePct) reason = 'failRate';
 
   if (!reason) return NO_CHAOS;
+  // A drop replaces the failure status: the caller sees a reset connection, never a response.
+  if (chaos.dropConnection) return { fail: true, status: null, reason: 'drop', drop: true };
   const status = chaos.failStatus ?? 503;
   return { fail: true, status, reason, drop: false };
 }
