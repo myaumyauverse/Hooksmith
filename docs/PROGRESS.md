@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M11, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M12–M16 next / stretch (see BACKLOG.md).
+**Current scope:** core version, M0–M12, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M13–M16 next / stretch (see BACKLOG.md).
 
 ## Done
 
@@ -29,20 +29,22 @@
 
 - **M11:** Declarative automation rules (`lib/jsonPath.js` own-property lookup + `ruleEngine.js` with `eq/neq/contains/startsWith/exists/gt/lt/in`, no regex/eval), `respond` sync override before response, durable Mongo `Job` queue (`queueService.js` with atomic `findOneAndUpdate` claim, stale-lock recovery, exponential backoff with jitter, per-rule concurrency + token-bucket `ratePerMin`, dead-letter + manual retry), `actionRunner`/`notifyService` (`forward`, `http_request`, Slack/Discord/generic `notify` all via `safeFetch`, `actionResults` + SSE `job` events), `POST /rules/:ruleId/rerun` (cap 200, `rerunKey`), masked `bin.vars` (`{{vars.name}}`), built-in `templates/rules.json`, and `RulesModal` (Rules, Jobs, Variables tabs). Now 722 backend + 371 frontend tests.
 
+- **M12:** Zero-dependency `@hooksmith/cli` workspace (`cli/bin.js`, `cli/src/sseClient.js`, `cli/src/forwarder.js`, `cli/README.md`). `hooksmith listen <slug> --forward <url|:port> [--server] [--path-prefix]` streams SSE via `fetch`, handles split CRLF chunks, reconnects with exponential backoff and `Last-Event-ID`, deduplicates overlapping replayed `request` events, strips hop-by-hop headers (matching `lib/headers.js`) and `expect`, decodes base64 binary payloads, and logs local errors without crashing. Now 722 backend + 371 frontend + 19 CLI tests (`node --test`).
+
 ## In progress
 
 - Nothing. Next Code0 task is Task 4 at M13 (`safeFetch`, `ssrfGuard`, `queueService` review).
 
 ## Next
 
-- M12 (`hooksmith` CLI localhost forwarding), M13 (hardening + Code0 Task 4), M14 (docs).
+- M13 (hardening + Code0 Task 4), M14 (docs).
 
 ## Known limitations
 
 - `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay, curl, diff, signatures and the catcher's response pipeline; the M1/M2 endpoints still need entries.
 - `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
 - Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), and the M11 Rules/Jobs UI were not clicked through in a browser by Claude; covered by component and integration tests.
-- Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the M12 CLI covers the rest).
+- Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the `hooksmith listen` CLI covers the rest).
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
 - No cap yet on open live streams.
 - Redaction applies to requests captured after it is set; body paths cannot apply to bodies that do not parse (or binary ones).

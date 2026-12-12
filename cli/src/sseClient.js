@@ -91,11 +91,17 @@ export function createSseParser(onEvent) {
       let start = 0;
       for (let i = 0; i < buffer.length; i += 1) {
         const ch = buffer[i];
-        if (ch === '\r' || ch === '\n') {
+        if (ch === '\r') {
+          // Wait for the next byte when '\r' lands at the chunk boundary so '\r\n' isn't split into two breaks.
+          if (i + 1 >= buffer.length) break;
           const line = buffer.slice(start, i);
-          if (ch === '\r' && buffer[i + 1] === '\n') {
+          if (buffer[i + 1] === '\n') {
             i += 1;
           }
+          start = i + 1;
+          processLine(line);
+        } else if (ch === '\n') {
+          const line = buffer.slice(start, i);
           start = i + 1;
           processLine(line);
         }
@@ -104,7 +110,8 @@ export function createSseParser(onEvent) {
     },
     flush() {
       if (buffer.length > 0) {
-        processLine(buffer);
+        const line = buffer.endsWith('\r') ? buffer.slice(0, -1) : buffer;
+        processLine(line);
         buffer = '';
       }
       dispatch();
