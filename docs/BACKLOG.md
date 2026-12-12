@@ -9,6 +9,11 @@
 - **M15 Hold & Respond:** keep the caller waiting and answer manually from the UI/API.
 - **M16 Monitors & schedules:** uptime checks with state-change alerts.
 
+## Hardening
+
+- Cap open live streams per bin and overall (like `MAX_HELD_CONNECTIONS`), answering `503` + `Retry-After`.
+- While on the polling fallback, try the live stream again now and then instead of only after a reload.
+
 ## Ideas (PROJECT_SPEC.md §6.4)
 
 - Email hook via `smtp-server`

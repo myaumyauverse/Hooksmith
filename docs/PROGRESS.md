@@ -15,6 +15,7 @@
 - **v0.1.1 (after manual browser test):** M3 click-through done in a real browser on Docker Mongo. Fixes from it: bin page retries after server errors (Retry button + every 5s), plain-language connection banner, one-line request logs with polls hidden, one-line message for a busy port. Now 142 backend + 70 frontend tests.
 - **M4:** `PATCH /api/bins/:slug` (manage token; partial update of name and response status, content type and body via dotted-path `$set`); `responseService.buildResponse` (pure, safe fallback) used by the catcher, which now records the status it actually sent. `ResponseRulesModal` (Basic tab: status with quick picks, content type with suggestions, body as text), browser-side validation matching the server, server field errors shown per field; Response button in the top bar shows the current reply and is disabled without the manage token. Now 175 backend + 96 frontend tests.
 - **M5:** custom response headers (validated against header injection; framing headers refused), CORS toggle with automatic preflight (`204`, captured, no chaos/delay); delay 0–30s with ±jitter, request stored before the wait; held-connection caps per bin and overall with `503` + `Retry-After`, slot released exactly once incl. caller hang-up; pure `chaosService.decide` (fail first N, failure rate, drop connection) with a `chaos.hits` counter that restarts on every chaos save; chaos metadata on requests. UI: Headers, Delay and Chaos tabs in the Response modal; response/chaos badges in the request list. Now 271 backend + 129 frontend tests.
+- **M6:** live inbox over SSE: `GET /api/bins/:slug/stream` (`request` events with `id: seq`, `cleared`, 25s heartbeat, `retry: 3000`); in-memory `eventHub` fed by capture and clear; resume via `Last-Event-ID` header or `?lastEventId=`, replayed from MongoDB in batches, starting 10 seqs early to catch out-of-order saves; live events held during the replay, no duplicates; streams closed on hang-up and at shutdown. UI: `useRequests` loads one page then uses `EventSource`, merges by id; falls back to polling only when the stream never opens or is closed for good; Live/Polling indicator in the top bar. Smoke-tested through the Vite proxy. Now 312 backend + 149 frontend tests.
 
 ## In progress
 
@@ -22,12 +23,12 @@
 
 ## Next
 
-- M6: realtime streaming (SSE with `Last-Event-ID` replay, `useRequests` on `EventSource` with polling fallback).
+- M7: safe response templating (no eval) with a template editor and live preview.
 
 ## Known limitations
 
-- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug` and the catcher's response pipeline; the M1/M2 endpoints still need entries.
-- Polling, not SSE, until M6. Only the newest 50 requests are shown (no "load more" yet).
+- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream and the catcher's response pipeline; the M1/M2 endpoints still need entries.
+- Only the newest 50 requests are shown (no "load more" yet). No cap yet on open live streams.
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
 - `npm run seed` has no script yet (M10). See LIMITATIONS.md for product limitations.

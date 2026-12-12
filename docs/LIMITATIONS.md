@@ -2,7 +2,10 @@
 
 > Why this file exists: honest list of what Hooksmith does not do, and why.
 
-- SSE pub/sub is in-memory, so single-instance only (scale path: Redis pub/sub or Mongo change streams).
+- SSE pub/sub is in-memory, so single-instance only: a request captured by one server process is only pushed to streams open on that process (scale path: Redis pub/sub or Mongo change streams).
+- Live streams have no connection cap yet; each open stream holds one socket and one heartbeat timer. Planned with cross-cutting hardening (rate limits).
+- A reconnecting stream re-sends the last 10 requests before `Last-Event-ID` on purpose (see PROBLEMS_SOLVED.md); clients must drop ids they already have.
+- After falling back to polling (stream never opened, or closed by the browser), the inbox stays on polling until the page is reloaded.
 - Bin ownership is bearer-token based; losing the manage token loses edit rights (by design, no accounts).
 - Free-text search is bounded/approximate for very large inboxes.
 - Replay to private networks is disabled in production mode by SSRF policy.

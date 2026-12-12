@@ -71,3 +71,30 @@ curl -X POST http://localhost:5000/api/bins/my-bin/test-webhook \
 
 `201 { "request": { "id", "seq", "method": "POST", "path": "/github", "headers", "rawBody", "parsedBody", ... } }`
 Errors: `400 VALIDATION_ERROR` (unknown preset), `404 BIN_NOT_FOUND`.
+
+## Live stream (Server-Sent Events)
+
+`GET /api/bins/:slug/stream`. No manage token (like the request list, the slug is the read secret).
+
+Responds `200` with `Content-Type: text/event-stream` and stays open. Unknown or expired bin: `404 BIN_NOT_FOUND` as JSON, before any stream starts.
+
+| Event     | `id`  | `data`                                                   | When                                         |
+| --------- | ----- | -------------------------------------------------------- | -------------------------------------------- |
+| `request` | `seq` | the request, same shape as an item of `GET .../requests` | a request is captured (hook or test webhook) |
+| `cleared` | none  | `{ "deleted": n }`                                       | the inbox was cleared                        |
+| `: ping`  | none  | (comment line)                                           | every `SSE_HEARTBEAT_MS` (25s)               |
+
+The stream starts with `retry: 3000` (reconnect delay for `EventSource`).
+
+Resume: send the last seq you saw as the `Last-Event-ID` header (browsers do this on reconnect) or, for the first connect, as `?lastEventId=` (the header wins). The server replays stored requests oldest first, **starting 10 seqs before that id**, so a request saved out of order is not lost; drop ids you already have. Without an id, only new events are sent.
+
+```bash
+curl -N http://localhost:5000/api/bins/my-bin/stream
+curl -N -H 'Last-Event-ID: 41' http://localhost:5000/api/bins/my-bin/stream
+```
+
+```
+id: 42
+event: request
+data: {"id":"...","seq":42,"method":"POST","path":"/orders",...}
+```
