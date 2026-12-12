@@ -64,13 +64,26 @@ const responseConfigSchema = z
   })
   .partial();
 
+// chaos.hits is not here on purpose: the server resets it, clients never set it.
+const chaosConfigSchema = z
+  .strictObject({
+    failRatePct: z.number().int().min(0).max(100),
+    failStatus: z.number().int().min(400).max(599),
+    failFirstN: z.number().int().min(0).max(50),
+    dropConnection: z.boolean(),
+  })
+  .partial();
+
+const hasKeys = (obj) => Boolean(obj) && Object.keys(obj).length > 0;
+
 // Partial update: only the fields sent are changed, so it must contain at least one.
 export const updateBinSchema = z
   .strictObject({
     name: z.string().trim().max(100).optional(),
     response: responseConfigSchema.optional(),
+    chaos: chaosConfigSchema.optional(),
   })
-  .refine((v) => v.name !== undefined || (v.response && Object.keys(v.response).length > 0), {
+  .refine((v) => v.name !== undefined || hasKeys(v.response) || hasKeys(v.chaos), {
     message: 'Nothing to update',
   });
 

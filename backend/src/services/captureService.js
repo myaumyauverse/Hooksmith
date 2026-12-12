@@ -7,16 +7,23 @@ import { AppError } from '../lib/AppError.js';
 import { parseBody } from '../lib/parseBody.js';
 import { buildResponse } from './responseService.js';
 
-/** Atomic per-bin counter: two simultaneous hits can never get the same seq. */
-export async function nextSeq(binId) {
+/**
+ * Atomic per-bin counters: two simultaneous hits can never get the same seq or chaos hit number.
+ * @param {*} binId
+ * @param {{ chaosHit?: boolean }} [options]  count this hit toward chaos (false for test webhooks and
+ *   CORS preflights, which must not use up a "fail the first N" slot)
+ * @returns {Promise<{ seq: number, chaosHit: number|null }>}
+ */
+export async function nextSeq(binId, { chaosHit = false } = {}) {
+  const inc = chaosHit ? { requestCount: 1, 'chaos.hits': 1 } : { requestCount: 1 };
   const updated = await Bin.findByIdAndUpdate(
     binId,
-    { $inc: { requestCount: 1 } },
-    { returnDocument: 'after', projection: { requestCount: 1 } },
+    { $inc: inc },
+    { returnDocument: 'after', projection: { requestCount: 1, 'chaos.hits': 1 } },
   );
   // The bin was found moments ago, but the TTL sweep or a DELETE may have removed it since.
   if (!updated) throw new AppError(404, 'BIN_NOT_FOUND', 'Bin not found or expired');
-  return updated.requestCount;
+  return { seq: updated.requestCount, chaosHit: chaosHit ? updated.chaos.hits : null };
 }
 
 /**
@@ -103,5 +110,6 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
 
 /** Takes the next seq and stores the hit with the bin's configured response (used by test webhooks). */
 export async function captureRequest(bin, incoming) {
-  return storeRequest(bin, incoming, await nextSeq(bin._id));
+  const { seq } = await nextSeq(bin._id);
+  return storeRequest(bin, incoming, seq);
 }

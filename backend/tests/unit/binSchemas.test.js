@@ -73,3 +73,26 @@ describe('updateBinSchema response headers and cors', () => {
     expect(ok(headers(list(21)))).toBe(false);
   });
 });
+
+describe('updateBinSchema chaos', () => {
+  it('accepts a partial chaos update', () => {
+    expect(ok({ chaos: { failFirstN: 2 } })).toBe(true);
+    expect(ok({ chaos: { failRatePct: 100, failStatus: 400, dropConnection: true } })).toBe(true);
+  });
+
+  it.each([
+    [{ failFirstN: 51 }],
+    [{ failFirstN: -1 }],
+    [{ failRatePct: 101 }],
+    [{ failRatePct: 12.5 }],
+    [{ failStatus: 399 }],
+    [{ failStatus: 600 }],
+    [{ hits: 0 }],
+  ])('rejects chaos %p', (chaos) => {
+    expect(ok({ chaos })).toBe(false);
+  });
+
+  it('rejects an empty chaos object as the only change', () => {
+    expect(ok({ chaos: {} })).toBe(false);
+  });
+});

@@ -1,6 +1,7 @@
 // Why: HTTP glue for the catcher. Takes the hit's seq, stores the request with the outcome, then sends
-// the bin's configured response, after the configured delay. Chaos joins this pipeline later in M5.
+// the bin's configured response (or the chaos failure) after the configured delay.
 import * as captureService from '../services/captureService.js';
+import * as chaosService from '../services/chaosService.js';
 import { computeDelay, sleep } from '../lib/delay.js';
 import { heldConnections } from '../lib/heldConnections.js';
 import { buildPreflightHeaders, buildResponse, isPreflight } from '../services/responseService.js';
@@ -28,22 +29,32 @@ function watchHangUp(res) {
   return { signal: controller.signal, done: () => res.off('close', onClose) };
 }
 
+/** The failure sent instead of the configured response; keeps its headers (CORS, custom). */
+const chaosResponse = (base, chaos) => ({
+  ...base,
+  status: chaos.status,
+  contentType: 'application/json',
+  body: JSON.stringify({ ok: false, chaos: chaos.reason }),
+});
+
 // How long a shed caller should wait before retrying: held responses last at most 30s.
 export const HELD_RETRY_AFTER_S = 5;
 
 export async function catchHook(req, res) {
   const { bin } = res.locals;
   const incoming = toIncoming(req);
-  const seq = await captureService.nextSeq(bin._id);
 
   // Answered at once, without chaos or delay: a browser only sends the real request after this.
   if (isPreflight(bin, req.method, req.headers)) {
+    const { seq } = await captureService.nextSeq(bin._id);
     await captureService.storeRequest(bin, incoming, seq, { responseStatus: 204 });
     res.status(204).set(buildPreflightHeaders(req.headers)).end();
     return;
   }
 
-  const response = buildResponse(bin);
+  const { seq, chaosHit } = await captureService.nextSeq(bin._id, { chaosHit: true });
+  const chaos = chaosService.decide({ hitNumber: chaosHit, chaos: bin.chaos ?? {} });
+  const response = chaos.fail ? chaosResponse(buildResponse(bin), chaos) : buildResponse(bin);
   const delayMs = computeDelay(bin.response ?? {});
 
   // Only a delayed response holds a socket open, so only those take a slot.

@@ -37,6 +37,9 @@ const chaosSchema = new Schema(
     failStatus: { type: Number, min: 400, max: 599, default: 503 },
     failFirstN: { type: Number, min: 0, max: 50, default: 0 },
     dropConnection: { type: Boolean, default: false },
+    // Hits since the chaos settings were last saved (reset to 0 on save, $inc per hit). failFirstN
+    // counts from here, not from requestCount, so "fail the first 2" works on a bin with history.
+    hits: { type: Number, default: 0 },
   },
   { _id: false },
 );

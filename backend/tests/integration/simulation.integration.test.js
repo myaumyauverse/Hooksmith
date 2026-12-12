@@ -7,7 +7,8 @@ import { CapturedRequest } from '../../src/models/CapturedRequest.js';
 import { env } from '../../src/config/env.js';
 import { heldConnections } from '../../src/lib/heldConnections.js';
 import { useTestDB } from '../helpers/testApp.js';
-import { createTestBin } from '../helpers/factories.js';
+import { captureMany, createTestBin } from '../helpers/factories.js';
+import { Bin } from '../../src/models/Bin.js';
 
 useTestDB();
 
@@ -155,5 +156,73 @@ describe('held-connection cap', () => {
     const slug = await configuredBin({ response: { status: 201 } });
     await request(app).post(`/hook/${slug}`).expect(201);
     expect(heldConnections.count(slug)).toEqual({ total: 0, bin: 0 });
+  });
+});
+
+describe('chaos', () => {
+  const patchChaos = (slug, manageToken, chaos) =>
+    request(app).patch(`/api/bins/${slug}`).set('X-Manage-Token', manageToken).send({ chaos });
+  const hit = (slug) => request(app).post(`/hook/${slug}`).send({ n: 1 });
+
+  it('fails the first N hits after saving, even on a bin with history', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await captureMany(slug, 13);
+    await hit(slug).expect(200);
+    await patchChaos(slug, manageToken, { failFirstN: 2 }).expect(200);
+
+    const statuses = [];
+    for (let i = 0; i < 3; i += 1) statuses.push((await hit(slug)).status);
+    expect(statuses).toEqual([503, 503, 200]);
+  });
+
+  it('sends a JSON failure body with the configured status and keeps CORS headers', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await patchChaos(slug, manageToken, { failFirstN: 1, failStatus: 429 }).expect(200);
+    const res = await hit(slug);
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({ ok: false, chaos: 'failFirstN' });
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+  });
+
+  it('restarts the count every time chaos settings are saved', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await patchChaos(slug, manageToken, { failFirstN: 1 }).expect(200);
+    expect((await hit(slug)).status).toBe(503);
+    expect((await hit(slug)).status).toBe(200);
+    await patchChaos(slug, manageToken, { failStatus: 500 }).expect(200);
+    expect((await hit(slug)).status).toBe(500);
+  });
+
+  it('does not restart the count when only the response changes', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await patchChaos(slug, manageToken, { failFirstN: 1 }).expect(200);
+    await hit(slug).expect(503);
+    await request(app)
+      .patch(`/api/bins/${slug}`)
+      .set('X-Manage-Token', manageToken)
+      .send({ response: { body: '{"changed":true}' } })
+      .expect(200);
+    await hit(slug).expect(200);
+  });
+
+  it('does not let test webhooks or preflights use up a fail-first slot', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await patchChaos(slug, manageToken, { failFirstN: 1 }).expect(200);
+    await request(app).post(`/api/bins/${slug}/test-webhook`).send({}).expect(201);
+    await request(app)
+      .options(`/hook/${slug}`)
+      .set('Origin', 'https://a.example')
+      .set('Access-Control-Request-Method', 'POST')
+      .expect(204);
+    expect((await Bin.findOne({ slug })).chaos.hits).toBe(0);
+    await hit(slug).expect(503);
+  });
+
+  it('always fails at 100% and never at 0%', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await patchChaos(slug, manageToken, { failRatePct: 100 }).expect(200);
+    await hit(slug).expect(503);
+    await patchChaos(slug, manageToken, { failRatePct: 0 }).expect(200);
+    await hit(slug).expect(200);
   });
 });
