@@ -11,6 +11,7 @@ import {
   isSafeHeaderValue,
 } from '../lib/headers.js';
 import { MAX_DELAY_MS } from '../lib/delay.js';
+import { ALGOS, ENCODINGS, SCHEMES } from '../services/signatureService.js';
 
 export const createBinSchema = z.strictObject({
   name: z.string().trim().max(100).optional(),
@@ -75,6 +76,27 @@ const chaosConfigSchema = z
   })
   .partial();
 
+// The secret may be sent as '' to clear it; it is never sent back (see toPublicBin).
+const signatureConfigSchema = z
+  .strictObject({
+    enabled: z.boolean(),
+    secret: z.string().max(256, 'must be at most 256 characters'),
+    scheme: z.enum(SCHEMES),
+    header: z
+      .string()
+      .trim()
+      .max(HEADER_NAME_MAX)
+      .refine(
+        (h) => h === '' || isSafeHeaderName(h),
+        'must be a valid header name (letters, digits, -)',
+      )
+      .transform((h) => h.toLowerCase()),
+    algo: z.enum(ALGOS),
+    encoding: z.enum(ENCODINGS),
+    prefix: z.string().max(50).refine(isSafeHeaderValue, 'must not contain line breaks'),
+  })
+  .partial();
+
 const hasKeys = (obj) => Boolean(obj) && Object.keys(obj).length > 0;
 
 // Partial update: only the fields sent are changed, so it must contain at least one.
@@ -83,10 +105,14 @@ export const updateBinSchema = z
     name: z.string().trim().max(100).optional(),
     response: responseConfigSchema.optional(),
     chaos: chaosConfigSchema.optional(),
+    signature: signatureConfigSchema.optional(),
   })
-  .refine((v) => v.name !== undefined || hasKeys(v.response) || hasKeys(v.chaos), {
-    message: 'Nothing to update',
-  });
+  .refine(
+    (v) => v.name !== undefined || hasKeys(v.response) || hasKeys(v.chaos) || hasKeys(v.signature),
+    {
+      message: 'Nothing to update',
+    },
+  );
 
 export const slugParamsSchema = z.object({
   slug: z.string().trim().toLowerCase().min(1).max(64),

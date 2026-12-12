@@ -1,7 +1,13 @@
 // Why: input rules for routes that act on one captured request (replay now; tags, pin and delete later).
 import { z } from 'zod';
-import { HEADER_VALUE_MAX, isSafeHeaderName, isSafeHeaderValue } from '../lib/headers.js';
+import {
+  HEADER_NAME_MAX,
+  HEADER_VALUE_MAX,
+  isSafeHeaderName,
+  isSafeHeaderValue,
+} from '../lib/headers.js';
 import { MAX_URL_LENGTH } from '../lib/ssrfGuard.js';
+import { ALGOS, ENCODINGS, SCHEMES } from '../services/signatureService.js';
 
 export const requestIdParamsSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/i, 'must be a request id'),
@@ -11,6 +17,32 @@ export const requestIdParamsSchema = z.object({
 const binSlug = z.string({ error: 'is required' }).trim().toLowerCase().min(1).max(64);
 
 export const binQuerySchema = z.object({ bin: binSlug });
+
+const objectId = z
+  .string({ error: 'is required' })
+  .regex(/^[a-f0-9]{24}$/i, 'must be a request id');
+
+export const diffQuerySchema = z.object({ bin: binSlug, a: objectId, b: objectId });
+
+// Any field left out falls back to the bin's saved signature settings.
+export const verifySignatureSchema = z
+  .strictObject({
+    secret: z.string().min(1).max(256),
+    scheme: z.enum(SCHEMES),
+    header: z
+      .string()
+      .trim()
+      .max(HEADER_NAME_MAX)
+      .refine(
+        (h) => h === '' || isSafeHeaderName(h),
+        'must be a valid header name (letters, digits, -)',
+      )
+      .transform((h) => h.toLowerCase()),
+    algo: z.enum(ALGOS),
+    encoding: z.enum(ENCODINGS),
+    prefix: z.string().max(50).refine(isSafeHeaderValue, 'must not contain line breaks'),
+  })
+  .partial();
 
 const isHttpUrl = (value) => {
   try {

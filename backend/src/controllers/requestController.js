@@ -19,3 +19,14 @@ export async function replayRequest(req, res) {
 export async function getCurl(req, res) {
   res.json(await requestService.getCurl(req.params.id, req.query.bin));
 }
+
+export async function diffRequests(req, res) {
+  const { bin, a, b } = req.query;
+  res.json(await requestService.diffInBin(bin, a, b));
+}
+
+export async function verifySignature(req, res) {
+  res.json(
+    requestService.verifyStoredSignature(res.locals.capturedRequest, res.locals.bin, req.body),
+  );
+}

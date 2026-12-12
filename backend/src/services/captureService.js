@@ -7,6 +7,7 @@ import { AppError } from '../lib/AppError.js';
 import { parseBody } from '../lib/parseBody.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { buildResponse } from './responseService.js';
+import { verify as verifySignature } from './signatureService.js';
 import { toPublicRequest } from './requestService.js';
 
 /**
@@ -67,6 +68,20 @@ export async function pruneBin(binSlug, maxRequests) {
 }
 
 /**
+ * The signature check for a bin that has it on, run on the exact bytes received (the stored rawBody is
+ * text, so bytes that are not valid UTF-8 would not survive the round trip). verify() never throws.
+ */
+function signatureCheck(bin, headers, body) {
+  const config = bin.signature?.toObject?.() ?? bin.signature;
+  if (!config?.enabled) return undefined;
+  return verifySignature({
+    rawBody: Buffer.isBuffer(body) ? body : Buffer.alloc(0),
+    headers,
+    config,
+  });
+}
+
+/**
  * Stores one hit whose seq was already taken with nextSeq, then prunes the bin if it is over its cap.
  * @param {object} bin  Bin document (already checked to exist and be active)
  * @param {{ method: string, path: string, fullUrl: string, query: object, headers: object,
@@ -97,6 +112,7 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
     responseLatencyMs: outcome.responseLatencyMs ?? 0,
     chaosTriggered: outcome.chaosTriggered ?? false,
     chaosReason: outcome.chaosReason ?? null,
+    signature: signatureCheck(bin, headers, incoming.body),
   });
 
   // After the write, so a stream never shows a request the database does not have. The event id is

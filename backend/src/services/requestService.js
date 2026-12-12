@@ -10,6 +10,8 @@ import { AppError } from '../lib/AppError.js';
 import { buildCurl } from '../lib/curlBuilder.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { findActiveBin } from './binService.js';
+import { diffRequests } from './diffService.js';
+import { storedBodyBytes, verify } from './signatureService.js';
 
 /** Lean document -> API shape: `id` instead of `_id`, no `__v`. */
 export function toPublicRequest({ _id, __v, ...rest }) {
@@ -75,4 +77,24 @@ export async function getRequestInBin(id, slug) {
 export async function getCurl(id, slug) {
   const doc = await getRequestInBin(id, slug);
   return { curl: buildCurl(doc, env.PUBLIC_BASE_URL) };
+}
+
+/** Structural diff of two requests of the same bin: {added, removed, changed, unchanged, headerDiff}. */
+export async function diffInBin(slug, idA, idB) {
+  const [a, b] = await Promise.all([getRequestInBin(idA, slug), getRequestInBin(idB, slug)]);
+  return diffRequests(a, b);
+}
+
+/**
+ * Ad-hoc check with the bin's saved settings, overridden by any sent in `overrides` (e.g. trying a
+ * secret before saving it). Nothing is stored. Uses the stored body, so a body that was not valid
+ * UTF-8 (rare: such bodies are usually stored as binary) can report a mismatch the live check did not.
+ */
+export function verifyStoredSignature(captured, bin, overrides) {
+  const saved = bin.signature?.toObject?.() ?? bin.signature ?? {};
+  return verify({
+    rawBody: storedBodyBytes(captured),
+    headers: captured.headers,
+    config: { ...saved, ...overrides },
+  });
 }

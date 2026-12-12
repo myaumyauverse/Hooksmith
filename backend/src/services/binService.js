@@ -67,7 +67,7 @@ export async function getPublicBin(slug) {
 function toSetPaths(patch) {
   const set = {};
   if (patch.name !== undefined) set.name = patch.name;
-  for (const group of ['response', 'chaos']) {
+  for (const group of ['response', 'chaos', 'signature']) {
     for (const [key, value] of Object.entries(patch[group] ?? {})) set[`${group}.${key}`] = value;
   }
   if (Object.keys(patch.chaos ?? {}).length > 0) set['chaos.hits'] = 0;
@@ -77,7 +77,7 @@ function toSetPaths(patch) {
 /**
  * Applies an already-validated partial config update.
  * @param {string} slug
- * @param {{ name?: string, response?: object, chaos?: object }} patch
+ * @param {{ name?: string, response?: object, chaos?: object, signature?: object }} patch
  * @returns {Promise<object>} the public bin after the update
  */
 export async function updateBin(slug, patch) {

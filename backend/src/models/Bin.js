@@ -63,7 +63,9 @@ const redactionSchema = new Schema(
 const signatureSchema = new Schema(
   {
     enabled: { type: Boolean, default: false },
+    // Write-only: never returned by the API (toPublicBin reports hasSecret instead).
     secret: { type: String, default: '' },
+    scheme: { type: String, enum: ['auto', 'github', 'stripe', 'generic'], default: 'auto' },
     header: { type: String, default: '' },
     algo: { type: String, enum: ['sha1', 'sha256', 'sha512'], default: 'sha256' },
     encoding: { type: String, enum: ['hex', 'base64'], default: 'hex' },

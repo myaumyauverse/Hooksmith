@@ -62,6 +62,7 @@ const capturedRequestSchema = new Schema(
       checked: { type: Boolean, default: false },
       valid: { type: Boolean, default: null },
       reason: { type: String, default: null },
+      scheme: { type: String, default: null },
     },
     actionResults: { type: [actionResultSchema], default: [] },
     replayHistory: { type: [replaySchema], default: [] },

@@ -13,8 +13,10 @@ import {
 } from '../validators/binSchemas.js';
 import {
   binQuerySchema,
+  diffQuerySchema,
   replaySchema,
   requestIdParamsSchema,
+  verifySignatureSchema,
 } from '../validators/requestSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
@@ -88,4 +90,18 @@ apiRoutes.get(
   '/requests/:id/curl',
   validate({ params: requestIdParamsSchema, query: binQuerySchema }),
   asyncHandler(requestController.getCurl),
+);
+
+apiRoutes.get(
+  '/requests/diff',
+  validate({ query: diffQuerySchema }),
+  asyncHandler(requestController.diffRequests),
+);
+
+// Manage token required: it lets the caller test guesses of a secret against a stored request.
+apiRoutes.post(
+  '/requests/:id/verify-signature',
+  validate({ params: requestIdParamsSchema, body: verifySignatureSchema }),
+  requireRequestManageToken,
+  asyncHandler(requestController.verifySignature),
 );
