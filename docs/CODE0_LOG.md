@@ -50,7 +50,7 @@
   - Test gap, not a bug: hop-by-hop headers are stripped twice, in `replayService` and again in `safeFetch.sanitizeHeaders`. The tests only see what reaches the target, so they cannot tell when the service's own stripping is missing. Behaviour stays safe because `safeFetch` is the last layer. Kept both layers on purpose (the M11 actions will call `safeFetch` directly).
   - One test command was refused by Code0's sandbox because it contained `$`. It re-ran the command without it.
   - `format:check` failed on long lines. The plan did not allow `prettier --write`, so it rewrapped the lines by hand, which took two rounds.
-- Final outcome (files, commit hash): `backend/src/services/replayService.js`, `backend/tests/unit/replayService.test.js`, commit f33c9d3
+- Final outcome (files, commit hash): `backend/src/services/replayService.js`, `backend/tests/unit/replayService.test.js`, commit f33c9d3. Plans & Tasks screenshots: `docs/screenshots/code0/plans-tasks-1-plan.png` (the plan), `plans-tasks-2-tasks.png` (the 3-task tree), `plans-tasks-3-done.png` (the report after the run).
 
 ### Task 4: Security/concurrency review of safeFetch/ssrfGuard
 
