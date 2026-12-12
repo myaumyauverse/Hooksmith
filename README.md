@@ -231,22 +231,18 @@ sequenceDiagram
 **4. Signature check on arrival**
 
 ```mermaid
-flowchart TD
-  A[Captured raw bytes + headers] --> B{bin.signature.enabled?}
-  B -- no --> Z["signature.checked = false"]
-  B -- yes --> C{scheme}
-  C -- auto --> D{"stripe-signature?<br/>x-hub-signature-256?<br/>x-razorpay-signature?"}
-  D --> E
-  C -- github / stripe / generic --> E["HMAC(secret, bytes)<br/>Stripe: HMAC(secret, t + '.' + bytes)"]
-  E --> F["decode received signature strictly (hex/base64)"]
-  F -- malformed --> X["valid: false, malformed_header"]
-  F --> G{"same length?"}
-  G -- no --> Y["valid: false, mismatch"]
-  G -- yes --> H["crypto.timingSafeEqual"]
-  H -- equal --> I{"Stripe timestamp within 300 s?"}
-  I -- yes --> OK["valid: true ✔"]
-  I -- no --> ST["valid: false, stale_timestamp"]
-  H -- different --> Y
+flowchart LR
+  A["Raw bytes<br/>+ headers"] --> B{"checks on?"}
+  B -- no --> N["not checked"]
+  B -- yes --> C["pick scheme<br/>auto: Stripe / GitHub /<br/>Razorpay header"]
+  C --> D["HMAC(secret, body)<br/>Stripe: t + '.' + body"]
+  D --> E{"header decodes?<br/>hex / base64"}
+  E -- no --> M1["✘ malformed_header"]
+  E -- yes --> F{"same length +<br/>timingSafeEqual?"}
+  F -- no --> M2["✘ mismatch"]
+  F -- yes --> G{"Stripe: t within<br/>300 s?"}
+  G -- no --> M3["✘ stale_timestamp"]
+  G -- yes --> OK["✔ valid"]
 ```
 
 ### Data model (MongoDB)
@@ -410,12 +406,14 @@ Two AI tools were used. Neither wrote anything I didn't review, run and test.
 
 ## 9. Tasks where Code0 was used
 
-| #   | Task                            | What I asked                                                                                                                                   | How it helped                                                               | What I verified, and how                                                                                                                                                                   | Outcome                                                                                                                                                                                                  |
-| --- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Understand the capture flow** | Explain what happens when `POST /hook/<slug>` arrives, with file:line for each step, as a Mermaid flowchart, plus what can make a capture fail | Step table, flowchart and failure points; **Graph** and **Functions** views | Checked every reference (6 wrong or incomplete). Added a temporary log at each step and ran a test to confirm the real order                                                               | Corrected diagram in [ARCHITECTURE.md](docs/ARCHITECTURE.md). Found a real bug (bin deleted mid-capture → 500 instead of 404): failing test first, fixed in `3f9e44a`, logged in [BUGS.md](docs/BUGS.md) |
-| 2   | **`diffService.js`**            | Recursive diff of two requests with dot paths; handle `null`, type changes, array length changes; no libraries; unit tests                     | A plan, then 24 tests before the code, then the service                     | Rejected its first plan (depth guard could still throw; `__proto__` unhandled). Wrote 6 tests of my own without reading its tests. 4 mutations, each caught only by the tests meant for it | Adopted: `a682486`, my checks `2f8af28`. Dotted keys noted as an accepted limitation                                                                                                                     |
-| 3   | **`replayService.js`**          | Re-send a captured request only through `safeFetch`, strip hop-by-hop headers, never throw, keep history                                       | A 3-task plan, 24 tests (written first), the service                        | Ran it against a dead port (`ECONNREFUSED` in 9 ms) and a 15 s server (`TIMEOUT` at 10 s). 3 mutations: two caught; one exposed a layer with no test of its own                            | Adopted: `f33c9d3`. The untested layer is kept on purpose (`safeFetch` strips the same headers) and recorded                                                                                             |
-| 4   | **Catcher integration tests**   | Scaffold `hook.integration.test.js`: all methods, malformed JSON, empty body, 413, unknown slug, sub-path, seq order, pruning                  | 13 tests, no source changes                                                 | Fixed its errors (see above). `npm test` 115/115. 3 mutations (pruning off, `parseBody` throwing, path hard-coded), each caught by one test                                                | Adopted: `d84545b`. Noted gap: the 404 test checks only the status                                                                                                                                       |
+| #   | Task                                                                               | What Code0 did                                                           | What I verified → outcome                                                                                                                                                                   |
+| --- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Understand the capture flow** (`POST /hook/<slug>`, step by step with file:line) | Step table, flowchart, failure points; **Graph** and **Functions** views | 6 of its references were wrong; confirmed the real order with runtime logs. → Corrected [ARCHITECTURE.md](docs/ARCHITECTURE.md) diagram, and found a real bug (fixed test-first, `3f9e44a`) |
+| 2   | **`diffService.js`** (recursive JSON diff)                                         | Plan, then 24 tests, then the service                                    | Sent back its first plan (crash-prone depth guard, `__proto__`); 6 tests of my own; 4 mutations, all caught. → Adopted, `a682486`                                                           |
+| 3   | **`replayService.js`** (re-send a request safely)                                  | 3-task plan, 24 tests, the service                                       | Dead port and 15 s target checked by hand; 3 mutations, one exposed an untested layer. → Adopted, `f33c9d3`                                                                                 |
+| 4   | **Catcher integration tests**                                                      | 13 tests, after several fix rounds                                       | Fixed its errors; 115/115 pass; 3 mutations, each caught. → Adopted, `d84545b`                                                                                                              |
+
+Full write-ups, including everything Code0 got wrong: [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
 
 ## Security design
 
