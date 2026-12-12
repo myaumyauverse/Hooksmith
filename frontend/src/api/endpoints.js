@@ -78,3 +78,23 @@ export async function submitForm(hookUrl, fields) {
   const res = await fetch(hookUrl, { method: 'POST', body: new URLSearchParams(fields) });
   return res.status;
 }
+
+/**
+ * "Forward from this browser": sends a captured request on to the user's own target with fetch.
+ * Never throws: returns { status, latencyMs } or { error, latencyMs }.
+ */
+export async function forwardFromBrowser(url, init, { timeoutMs, signal, describeError }) {
+  const started = performance.now();
+  const timeout = AbortSignal.timeout(timeoutMs);
+  // AbortSignal.any is recent (Safari 17.4); without it, the timeout alone still bounds the fetch.
+  const combined = signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : timeout;
+  try {
+    const res = await fetch(url, { ...init, signal: combined, redirect: 'follow', mode: 'cors' });
+    return { status: res.status, latencyMs: Math.round(performance.now() - started) };
+  } catch (err) {
+    const why = timeout.aborted
+      ? Object.assign(new Error('timeout'), { name: 'TimeoutError' })
+      : err;
+    return { error: describeError(why), latencyMs: Math.round(performance.now() - started) };
+  }
+}

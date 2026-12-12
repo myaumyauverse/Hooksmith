@@ -4,6 +4,7 @@ import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
 import { useSeen } from '../hooks/useSeen.js';
+import { useBrowserForward } from '../hooks/useBrowserForward.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
 import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
@@ -17,6 +18,7 @@ import SignatureSettingsModal from '../components/config/SignatureSettingsModal.
 import RetentionModal from '../components/config/RetentionModal.jsx';
 import DiffModal from '../components/diff/DiffModal.jsx';
 import ShareModal from '../components/share/ShareModal.jsx';
+import ForwardModal from '../components/forward/ForwardModal.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import InboxPane from '../components/requests/InboxPane.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
@@ -48,6 +50,14 @@ export default function BinWorkspace() {
   const search = useRequestSearch(slug, filters, sort);
   const seen = useSeen(slug, inbox.requests, { ready: Boolean(bin) && !inbox.loading });
   const { markOpened } = seen;
+  const { showToast } = useToast();
+  const [editingForward, setEditingForward] = useState(false);
+  const closeForward = useCallback(() => setEditingForward(false), []);
+  const forward = useBrowserForward(slug, bin?.hookUrl, inbox.requests, {
+    ready: Boolean(bin) && !inbox.loading,
+    onTripped: () =>
+      showToast('Forwarding switched off: more than 60 requests in a minute', 'error'),
+  });
   const select = useCallback(
     (id) => {
       setSelectedId(id);
@@ -65,7 +75,6 @@ export default function BinWorkspace() {
     };
   }, [seen.unreadCount, slug]);
   const closeCompare = useCallback(() => setComparing(null), []);
-  const { showToast } = useToast();
   useShareImport(slug, {
     onImported: (token) => {
       saveToken(slug, token);
@@ -140,6 +149,16 @@ export default function BinWorkspace() {
         >
           Form
         </Link>
+        <Button
+          variant="secondary"
+          onClick={() => setEditingForward(true)}
+          title="Send new requests on from this browser, e.g. to localhost"
+        >
+          Forward{' '}
+          <span data-testid="forward-summary" className="text-xs text-slate-500">
+            {forward.enabled ? 'on' : 'off'}
+          </span>
+        </Button>
         <Button
           variant="secondary"
           onClick={() => setEditingResponse(true)}
@@ -218,6 +237,7 @@ export default function BinWorkspace() {
             max={bin.retention?.maxRequests}
             unreadIds={search.active ? undefined : seen.unreadIds}
             onMarkAllRead={seen.markAllRead}
+            forwarded={forward.results}
           />
         }
         right={
@@ -231,6 +251,11 @@ export default function BinWorkspace() {
               onAnnotated={applyChange}
               onDeleted={applyDelete}
               others={inbox.requests}
+              forward={{
+                target: forward.settings.url,
+                result: forward.results[selected.id],
+                onForward: forward.forwardNow,
+              }}
               onCompare={(otherId) => {
                 const other = inbox.requests.find((r) => r.id === otherId);
                 if (!other) return;
@@ -256,6 +281,14 @@ export default function BinWorkspace() {
         }
       />
       {sharing && <ShareModal slug={slug} manageToken={manageToken} onClose={closeShare} />}
+      {editingForward && (
+        <ForwardModal
+          settings={forward.settings}
+          hookUrl={bin.hookUrl}
+          onSave={forward.setSettings}
+          onClose={closeForward}
+        />
+      )}
       {editingRetention && (
         <RetentionModal
           slug={slug}

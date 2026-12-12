@@ -13,6 +13,7 @@ export default function RequestList({
   mode,
   searching = false,
   unreadIds,
+  forwarded,
   selectedId,
   onSelect,
   hookUrl,
@@ -103,6 +104,7 @@ export default function RequestList({
               now={now}
               selected={r.id === selectedId}
               unread={unreadIds?.has(r.id)}
+              forwarded={forwarded?.[r.id]}
               onSelect={onSelect}
             />
           ))}

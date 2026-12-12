@@ -3,6 +3,7 @@ import { methodColor } from '../../lib/methodColors.js';
 import { formatBytes, formatRelativeTime } from '../../lib/format.js';
 import Badge from '../common/Badge.jsx';
 import SignatureBadge from './SignatureBadge.jsx';
+import ForwardBadge from '../forward/ForwardBadge.jsx';
 
 /** What the catcher answered: a status, a chaos failure, or a dropped connection. */
 export function ResponseBadge({ request }) {
@@ -29,7 +30,14 @@ export function ResponseBadge({ request }) {
   );
 }
 
-export default function RequestRow({ request, now, selected, unread = false, onSelect }) {
+export default function RequestRow({
+  request,
+  now,
+  selected,
+  unread = false,
+  forwarded,
+  onSelect,
+}) {
   const ref = useRef(null);
   // Keep the keyboard selection visible (j/k can move it off screen). jsdom has no scrollIntoView.
   useEffect(() => {
@@ -57,6 +65,7 @@ export default function RequestRow({ request, now, selected, unread = false, onS
           <span className="ml-auto flex items-center gap-2">
             <SignatureBadge signature={request.signature} />
             <ResponseBadge request={request} />
+            <ForwardBadge result={forwarded} />
             <span className="text-xs text-slate-400">#{request.seq}</span>
           </span>
         </span>

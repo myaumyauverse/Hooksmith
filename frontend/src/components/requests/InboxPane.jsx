@@ -22,6 +22,7 @@ export default function InboxPane({
   max,
   unreadIds,
   onMarkAllRead,
+  forwarded,
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const searching = search.active;
@@ -64,6 +65,7 @@ export default function InboxPane({
           mode={inbox.mode}
           searching={searching}
           unreadIds={unreadIds}
+          forwarded={forwarded}
           selectedId={selectedId}
           onSelect={onSelect}
           hookUrl={hookUrl}

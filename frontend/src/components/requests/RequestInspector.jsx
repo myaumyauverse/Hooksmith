@@ -9,6 +9,7 @@ import SignatureBadge from './SignatureBadge.jsx';
 import SignaturePanel from './SignaturePanel.jsx';
 import MetaCard from './MetaCard.jsx';
 import Annotations from './Annotations.jsx';
+import ForwardNow from '../forward/ForwardNow.jsx';
 
 const TABS = ['Body', 'Headers', 'Query', 'Signature', 'Replay'];
 
@@ -42,6 +43,7 @@ export default function RequestInspector({
   onDeleted,
   others = [],
   onCompare,
+  forward,
 }) {
   const [tab, setTab] = useState('Body');
   const headerCount = Object.keys(request.headers ?? {}).length;
@@ -67,6 +69,14 @@ export default function RequestInspector({
           <div className="flex flex-wrap gap-2 pt-2">
             <CopyCurlButton requestId={request.id} slug={slug} />
             <CompareSelect request={request} others={others} onCompare={onCompare} />
+            {forward && (
+              <ForwardNow
+                request={request}
+                target={forward.target}
+                result={forward.result}
+                onForward={forward.onForward}
+              />
+            )}
           </div>
         )}
       </header>
