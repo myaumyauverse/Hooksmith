@@ -86,7 +86,7 @@ only through lib/safeFetch.js, abort after a timeout with AbortController, strip
 throwing. Append the result to replayHistory. Add unit tests.
 ```
 
-Verify yourself: replay to a dead port (`http://127.0.0.1:1`) → structured error, no crash.
+Verify yourself: replay to a dead port (`http://127.0.0.1:59999`; not port 1, which fetch refuses as a "bad port" → `BLOCKED_PORT`) → structured error, no crash.
 Run a slow server (`node -e "require('http').createServer((q,s)=>setTimeout(()=>s.end('ok'),15000)).listen(4001)"`)
 → timeout error. Read every line and be ready to explain it.
 
