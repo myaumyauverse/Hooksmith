@@ -1,10 +1,11 @@
 // Why: "Compare" view: the body and header differences from request A (older) to request B.
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useDiff } from '../../hooks/useDiff.js';
 import { buildDiffTree } from '../../lib/diffTree.js';
 import Button from '../common/Button.jsx';
 import Spinner from '../common/Spinner.jsx';
 import DiffTree from './DiffTree.jsx';
+import { useDialog } from '../../hooks/useDialog.js';
 
 function Counts({ counts }) {
   return (
@@ -40,15 +41,13 @@ export default function DiffModal({ slug, a, b, onClose }) {
   const bodyTree = useMemo(() => diff && buildDiffTree(diff), [diff]);
   const headerTree = useMemo(() => diff && buildDiffTree(diff.headerDiff), [diff]);
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useDialog(onClose);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}

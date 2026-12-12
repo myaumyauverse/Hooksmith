@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
@@ -17,6 +17,7 @@ import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
 import RetentionModal from '../components/config/RetentionModal.jsx';
+import DeleteBinModal from '../components/config/DeleteBinModal.jsx';
 import RulesModal from '../components/rules/RulesModal.jsx';
 import DiffModal from '../components/diff/DiffModal.jsx';
 import ShareModal from '../components/share/ShareModal.jsx';
@@ -38,7 +39,15 @@ export default function BinWorkspace() {
   const [editingRules, setEditingRules] = useState(false);
   const closeRules = useCallback(() => setEditingRules(false), []);
   const rulesState = useRules(slug, manageToken, { active: editingRules });
-  const inbox = useRequests(slug, { enabled: Boolean(bin), onJob: rulesState.applyJobEvent });
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
+  const closeDelete = useCallback(() => setDeleting(false), []);
+  // Another tab (or person with the edit link) deleted the bin: reload it to show "not found".
+  const inbox = useRequests(slug, {
+    enabled: Boolean(bin),
+    onJob: rulesState.applyJobEvent,
+    onBinDeleted: retry,
+  });
   const [selectedId, setSelectedId] = useState(null);
   const [sharing, setSharing] = useState(false);
   const closeShare = useCallback(() => setSharing(false), []);
@@ -228,6 +237,15 @@ export default function BinWorkspace() {
             inbox.refresh();
           }}
         />
+        {manageToken && (
+          <Button
+            variant="danger"
+            onClick={() => setDeleting(true)}
+            title="Delete this bin with all its requests"
+          >
+            Delete bin
+          </Button>
+        )}
       </TopBar>
       <StatusStrip
         mode={inbox.mode}
@@ -295,6 +313,21 @@ export default function BinWorkspace() {
           )
         }
       />
+      {deleting && (
+        <DeleteBinModal
+          slug={slug}
+          manageToken={manageToken}
+          onClose={closeDelete}
+          onDeleted={({ requests }) => {
+            removeBin(slug);
+            showToast(
+              `Deleted ${slug} and ${requests} request${requests === 1 ? '' : 's'}`,
+              'success',
+            );
+            navigate('/');
+          }}
+        />
+      )}
       {sharing && <ShareModal slug={slug} manageToken={manageToken} onClose={closeShare} />}
       {editingForward && (
         <ForwardModal

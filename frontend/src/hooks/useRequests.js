@@ -53,7 +53,7 @@ export function appendOlder(prev, items) {
  *   removeRequest: (id: string) => void, hasOlder: boolean, loadingOlder: boolean,
  *   loadOlder: () => Promise<void> }}
  */
-export function useRequests(slug, { enabled = true, onJob } = {}) {
+export function useRequests(slug, { enabled = true, onJob, onBinDeleted } = {}) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -68,6 +68,8 @@ export function useRequests(slug, { enabled = true, onJob } = {}) {
   requestsRef.current = requests;
   const onJobRef = useRef(onJob);
   onJobRef.current = onJob;
+  const onBinDeletedRef = useRef(onBinDeleted);
+  onBinDeletedRef.current = onBinDeleted;
 
   useEffect(() => {
     let timer = null;
@@ -179,6 +181,11 @@ export function useRequests(slug, { enabled = true, onJob } = {}) {
         } catch {
           // ignore a malformed event
         }
+      });
+      // The bin was deleted (here or in another tab): stop for good instead of reconnecting to a 404.
+      source.addEventListener('bin-deleted', () => {
+        stop();
+        onBinDeletedRef.current?.();
       });
       source.onerror = () => {
         errors += 1;

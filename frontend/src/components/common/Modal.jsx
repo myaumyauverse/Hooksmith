@@ -1,19 +1,18 @@
-// Why: shared dialog shell (backdrop, Escape to close, labelled title) for newer modals.
-import { useEffect, useId } from 'react';
+// Why: shared dialog shell (backdrop, labelled title, keyboard handling from useDialog) for newer modals.
+import { useId } from 'react';
+import { useDialog } from '../../hooks/useDialog.js';
 import Button from './Button.jsx';
 
 export default function Modal({ title, onClose, children, className = 'max-w-lg' }) {
   const id = useId();
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useDialog(onClose);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}

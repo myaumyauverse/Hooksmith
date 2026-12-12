@@ -8,6 +8,7 @@ import { STORAGE_KEY } from '../hooks/useLocalBins.js';
 import {
   checkManageToken,
   clearRequests,
+  deleteBin,
   forwardFromBrowser,
   getBin,
   listRequests,
@@ -25,6 +26,7 @@ vi.mock('../api/endpoints.js', async (importOriginal) => ({
   listRequests: vi.fn(),
   sendTestWebhook: vi.fn(),
   clearRequests: vi.fn(),
+  deleteBin: vi.fn(),
   updateBin: vi.fn(),
   forwardFromBrowser: vi.fn(),
 }));
@@ -61,6 +63,7 @@ function renderWorkspace(url = '/b/abc') {
     <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <Routes>
+          <Route path="/" element={<h1>Home page</h1>} />
           <Route path="/b/:slug" element={<BinWorkspace />} />
         </Routes>
       </ToastProvider>
@@ -139,6 +142,32 @@ describe('BinWorkspace', () => {
     expect(clearRequests).toHaveBeenCalledWith('abc', 'tok');
     expect(await screen.findByText('Waiting for the first request')).toBeInTheDocument();
     expect(screen.getByText('Send your first request')).toBeInTheDocument();
+  });
+
+  it('offers Delete bin only with the manage token', async () => {
+    renderWorkspace();
+    await screen.findByTestId('hook-url');
+    expect(screen.queryByRole('button', { name: 'Delete bin' })).toBeNull();
+  });
+
+  it('deletes the bin after typing its id, forgets it here and goes home', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { slug: 'abc', manageToken: 'tok' },
+        { slug: 'other', manageToken: 't2' },
+      ]),
+    );
+    deleteBin.mockResolvedValue({ deleted: { requests: 1, jobs: 0 } });
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: 'Delete bin' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete this bin' });
+    await user.type(within(dialog).getByLabelText(/to confirm/), 'abc');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete bin' }));
+    expect(deleteBin).toHaveBeenCalledWith('abc', 'tok');
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).map((b) => b.slug)).toEqual(['other']);
+    expect(screen.getByText('Deleted abc and 1 request')).toBeInTheDocument();
   });
 
   it('reads the manage token from storage once, not on every render', async () => {

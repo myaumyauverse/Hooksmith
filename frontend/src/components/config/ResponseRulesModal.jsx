@@ -3,12 +3,13 @@
 // to wait first (Delay), and deliberate failures (Chaos), so a sender's retry logic can be tested.
 // Form logic lives in useResponseForm; this file is layout. The body is edited as plain text in a
 // textarea.
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
 import { RESPONSE_PRESETS } from '../../lib/responsePresets.js';
 import Button from '../common/Button.jsx';
 // The same engine the catcher uses, so the preview matches what senders get.
 import { buildContext, render } from '../../../../backend/src/lib/templating.js';
+import { useDialog } from '../../hooks/useDialog.js';
 
 const QUICK_STATUSES = [200, 400, 404, 500, 503];
 const COMMON_TYPES = [
@@ -368,11 +369,7 @@ export default function ResponseRulesModal({
     },
   });
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useDialog(onClose);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -389,6 +386,8 @@ export default function ResponseRulesModal({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <form
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}

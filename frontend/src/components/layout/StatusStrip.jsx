@@ -1,5 +1,6 @@
 // Why: the bin's current behaviour in one line, so a surprising reply (a 500, a 5s wait) is explained
-// before anyone opens the settings.
+// before anyone opens the settings. Only the connection mode is a live region: making the whole
+// strip one would make a screen reader read every field again each time a webhook arrives.
 const MODE = {
   live: ['bg-emerald-500', 'Live'],
   polling: ['bg-amber-500', 'Polling'],
@@ -28,12 +29,11 @@ export default function StatusStrip({ mode, count, bin, canManage }) {
   const chaos = chaosSummary(bin.chaos);
   const delay = bin.response?.delayMs ?? 0;
   return (
-    <div
-      role="status"
+    <section
       aria-label="Bin status"
       className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs"
     >
-      <span data-testid="status-mode" className="flex items-center gap-1.5">
+      <span data-testid="status-mode" aria-live="polite" className="flex items-center gap-1.5">
         <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
         {label}
       </span>
@@ -50,6 +50,6 @@ export default function StatusStrip({ mode, count, bin, canManage }) {
         {delay > 0 ? `${(delay / 1000).toFixed(delay % 1000 ? 1 : 0)}s` : 'none'}
       </Item>
       {!canManage && <span className="ml-auto text-slate-500">View only</span>}
-    </div>
+    </section>
   );
 }

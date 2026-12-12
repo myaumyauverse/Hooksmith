@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, request } from './client.js';
+import { ApiError, formatWait, request } from './client.js';
 
 const jsonResponse = (status, body) =>
   new Response(body === undefined ? '' : JSON.stringify(body), {
@@ -52,5 +52,50 @@ describe('request', () => {
   it('returns null for an empty success body', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     await expect(request('/x')).resolves.toBeNull();
+  });
+
+  it('on a 429 reads Retry-After and says how long to wait', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'Too many requests' } }),
+        {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
+        },
+      ),
+    );
+    const err = await request('/api/bins/x').catch((e) => e);
+    expect(err).toMatchObject({ status: 429, code: 'RATE_LIMITED', retryAfterSec: 42 });
+    expect(err.message).toBe('Too many requests. Try again in 42 seconds.');
+  });
+
+  it('a 429 without a usable Retry-After keeps the plain message', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(429, { error: { code: 'RATE_LIMITED', message: 'Too many requests' } }),
+    );
+    const err = await request('/x').catch((e) => e);
+    expect(err).toMatchObject({ retryAfterSec: null, message: 'Too many requests' });
+  });
+
+  it('ignores Retry-After on other statuses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: 'X', message: 'busy' } }), {
+        status: 503,
+        headers: { 'Retry-After': '5' },
+      }),
+    );
+    const err = await request('/x').catch((e) => e);
+    expect(err).toMatchObject({ retryAfterSec: null, message: 'busy' });
+  });
+});
+
+describe('formatWait', () => {
+  it('uses the largest sensible unit, rounding up', () => {
+    expect(formatWait(1)).toBe('1 second');
+    expect(formatWait(59)).toBe('59 seconds');
+    expect(formatWait(60)).toBe('a minute');
+    expect(formatWait(61)).toBe('2 minutes');
+    expect(formatWait(3600)).toBe('an hour');
+    expect(formatWait(86_400)).toBe('24 hours');
   });
 });

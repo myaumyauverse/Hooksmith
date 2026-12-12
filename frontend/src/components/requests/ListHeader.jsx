@@ -29,6 +29,12 @@ export default function ListHeader({
             ? `${Math.min(count, max)} / ${max}`
             : `${count} request${count === 1 ? '' : 's'}`}
       </span>
+      {/* Announces new arrivals to screen readers without moving focus or re-reading the list. */}
+      <span className="sr-only" aria-live="polite" data-testid="unread-announcer">
+        {!searching && unreadCount > 0
+          ? `${unreadCount} new request${unreadCount === 1 ? '' : 's'}`
+          : ''}
+      </span>
       {!searching && unreadCount > 0 && (
         <button
           type="button"

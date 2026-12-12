@@ -35,6 +35,10 @@ export const streamUrl = (slug, lastEventId) =>
 export const clearRequests = (slug, manageToken) =>
   request(`/api/bins/${enc(slug)}/requests`, { method: 'DELETE', manageToken });
 
+/** Irreversible: the bin, its requests and its jobs. */
+export const deleteBin = (slug, manageToken) =>
+  request(`/api/bins/${enc(slug)}`, { method: 'DELETE', manageToken });
+
 export const sendTestWebhook = (slug, preset) =>
   request(`/api/bins/${enc(slug)}/test-webhook`, { method: 'POST', body: { preset } });
 

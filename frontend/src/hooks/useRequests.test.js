@@ -258,6 +258,22 @@ describe('useRequests (live over EventSource)', () => {
     expect(result.current.requests).toEqual([]);
   });
 
+  it('on bin-deleted closes the stream for good and tells the page', async () => {
+    const onBinDeleted = vi.fn();
+    listRequests.mockResolvedValue(page(2, 1));
+    renderHook(() => useRequests('abc', { onBinDeleted }));
+    await tick(0);
+    const source = latest();
+    source.open();
+    source.emit('bin-deleted', { slug: 'abc' });
+    expect(source.closed).toBe(true);
+    expect(onBinDeleted).toHaveBeenCalledTimes(1);
+    await tick(POLL_MS * 5);
+    // No reconnect and no polling of a bin that no longer exists.
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(listRequests).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores an event whose data is not JSON', async () => {
     const { result } = await startLive();
     act(() => latest().listeners.request[0]({ data: 'not json' }));

@@ -3,13 +3,29 @@
 import { apiUrl } from './baseUrl.js';
 
 export class ApiError extends Error {
-  constructor(status, code, message, details) {
+  constructor(status, code, message, details, retryAfterSec = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    /** Seconds to wait before trying again (from Retry-After on a 429), else null. */
+    this.retryAfterSec = retryAfterSec;
   }
+}
+
+/** "a minute", "3 minutes", "5 hours": Retry-After can be a full day for the bin-creation limit. */
+export function formatWait(sec) {
+  if (sec < 60) return `${sec} second${sec === 1 ? '' : 's'}`;
+  const min = Math.ceil(sec / 60);
+  if (min < 60) return min === 1 ? 'a minute' : `${min} minutes`;
+  const hours = Math.ceil(min / 60);
+  return hours === 1 ? 'an hour' : `${hours} hours`;
+}
+
+function readRetryAfter(res) {
+  const n = Number(res.headers?.get?.('Retry-After'));
+  return Number.isFinite(n) && n > 0 ? Math.ceil(n) : null;
 }
 
 /**
@@ -47,12 +63,11 @@ export async function request(path, { method = 'GET', body, manageToken, signal 
 
   if (!res.ok) {
     const err = data?.error;
-    throw new ApiError(
-      res.status,
-      err?.code ?? 'HTTP_ERROR',
-      err?.message ?? `Request failed with status ${res.status}`,
-      err?.details,
-    );
+    let message = err?.message ?? `Request failed with status ${res.status}`;
+    const retryAfterSec = res.status === 429 ? readRetryAfter(res) : null;
+    // Every place that shows err.message (toasts, form errors) then says how long to wait.
+    if (retryAfterSec) message = `${message}. Try again in ${formatWait(retryAfterSec)}.`;
+    throw new ApiError(res.status, err?.code ?? 'HTTP_ERROR', message, err?.details, retryAfterSec);
   }
   return data;
 }
