@@ -3,6 +3,7 @@
 // Routes on one captured request (/api/requests/:id/...) check the token of the bin it belongs to.
 import { Bin } from '../models/Bin.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
+import { Job } from '../models/Job.js';
 import { AppError } from '../lib/AppError.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { verifyManageToken } from '../lib/manageToken.js';
@@ -35,5 +36,15 @@ export const requireRequestManageToken = asyncHandler(async (req, res, next) => 
   if (!captured) throw new AppError(404, 'REQUEST_NOT_FOUND', 'Request not found');
   res.locals.bin = await authorizeBin(captured.binSlug, token);
   res.locals.capturedRequest = captured;
+  next();
+});
+
+/** For /jobs/:id routes: loads the job (lean) into res.locals.job. */
+export const requireJobManageToken = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+  const job = await Job.findById(req.params.id).lean();
+  if (!job) throw new AppError(404, 'JOB_NOT_FOUND', 'Job not found');
+  res.locals.bin = await authorizeBin(job.binSlug, token);
+  res.locals.job = job;
   next();
 });

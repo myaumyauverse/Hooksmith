@@ -175,3 +175,12 @@ export const ruleParamsSchema = z.object({
   slug: z.string().trim().toLowerCase().min(1).max(64),
   ruleId: z.string().trim().min(1).max(64),
 });
+
+export const listJobsQuerySchema = z.object({
+  status: z.enum(['pending', 'running', 'done', 'failed', 'dead']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const jobIdParamsSchema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i, 'must be a job id'),
+});

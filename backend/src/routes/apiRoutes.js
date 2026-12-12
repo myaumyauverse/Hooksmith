@@ -3,7 +3,11 @@ import { Router } from 'express';
 import { isDBConnected } from '../config/db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
-import { requireManageToken, requireRequestManageToken } from '../middleware/requireManageToken.js';
+import {
+  requireJobManageToken,
+  requireManageToken,
+  requireRequestManageToken,
+} from '../middleware/requireManageToken.js';
 import {
   createBinSchema,
   exportQuerySchema,
@@ -20,7 +24,13 @@ import {
   updateRequestSchema,
   verifySignatureSchema,
 } from '../validators/requestSchemas.js';
-import { createRuleSchema, ruleParamsSchema, updateRuleSchema } from '../validators/ruleSchemas.js';
+import {
+  createRuleSchema,
+  jobIdParamsSchema,
+  listJobsQuerySchema,
+  ruleParamsSchema,
+  updateRuleSchema,
+} from '../validators/ruleSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
 import * as ruleController from '../controllers/ruleController.js';
@@ -163,4 +173,16 @@ apiRoutes.delete(
   validate({ params: ruleParamsSchema }),
   requireManageToken,
   asyncHandler(ruleController.deleteRule),
+);
+apiRoutes.get(
+  '/bins/:slug/jobs',
+  validate({ params: slugParamsSchema, query: listJobsQuerySchema }),
+  requireManageToken,
+  asyncHandler(ruleController.listJobs),
+);
+apiRoutes.post(
+  '/jobs/:id/retry',
+  validate({ params: jobIdParamsSchema }),
+  requireJobManageToken,
+  asyncHandler(ruleController.retryJob),
 );

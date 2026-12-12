@@ -1,11 +1,80 @@
 // Why: Mongo-backed durable job queue for M11 async rule actions. Uses atomic findOneAndUpdate
-// claims, stale-lock recovery, exponential retry backoff, and clean shutdown draining.
+// claims, stale-lock recovery, exponential retry backoff, per-rule concurrency/rate limits, and
+// clean shutdown draining.
 import { Job } from '../models/Job.js';
 import { logger } from '../config/logger.js';
 import { nextRetryAt } from '../lib/backoff.js';
+import { requestEvents } from '../lib/eventHub.js';
+import { AppError } from '../lib/AppError.js';
 
 export const STALE_LOCK_MS = 60_000;
 export const WORKER_TICK_MS = 1_000;
+
+export function toPublicJob(job) {
+  if (!job) return null;
+  const obj = typeof job.toObject === 'function' ? job.toObject() : job;
+  return {
+    id: String(obj._id),
+    binSlug: obj.binSlug,
+    requestId: String(obj.requestId),
+    ruleId: obj.ruleId,
+    ruleName: obj.ruleName ?? '',
+    actionIndex: obj.actionIndex,
+    actionType: obj.action?.type ?? 'unknown',
+    status: obj.status,
+    attempts: obj.attempts,
+    maxRetries: obj.maxRetries,
+    nextRunAt: obj.nextRunAt,
+    lastError: obj.lastError ?? null,
+    result: obj.result ?? null,
+    createdAt: obj.createdAt,
+    updatedAt: obj.updatedAt,
+  };
+}
+
+function publishJob(job) {
+  if (!job || requestEvents.count(job.binSlug) === 0) return;
+  requestEvents.publish(job.binSlug, { event: 'job', data: toPublicJob(job) });
+}
+
+/** Per-rule token bucket for `ratePerMin` throttling inside a worker process. */
+export class RuleRateLimiter {
+  constructor() {
+    this.buckets = new Map();
+  }
+
+  #refill(ruleId, ratePerMin, nowMs) {
+    const cap = Math.max(1, ratePerMin || 60);
+    let bucket = this.buckets.get(ruleId);
+    if (!bucket || bucket.cap !== cap) {
+      bucket = { tokens: cap, cap, lastMs: nowMs };
+      this.buckets.set(ruleId, bucket);
+      return bucket;
+    }
+    const elapsed = Math.max(0, nowMs - bucket.lastMs);
+    bucket.tokens = Math.min(cap, bucket.tokens + (elapsed * cap) / 60_000);
+    bucket.lastMs = nowMs;
+    return bucket;
+  }
+
+  hasToken(ruleId, ratePerMin, nowMs) {
+    return this.#refill(ruleId, ratePerMin, nowMs).tokens >= 1;
+  }
+
+  tryConsume(ruleId, ratePerMin, nowMs) {
+    const bucket = this.#refill(ruleId, ratePerMin, nowMs);
+    if (bucket.tokens < 1) return false;
+    bucket.tokens -= 1;
+    return true;
+  }
+
+  msUntilNextToken(ruleId, ratePerMin, nowMs) {
+    const bucket = this.#refill(ruleId, ratePerMin, nowMs);
+    if (bucket.tokens >= 1) return 0;
+    const needed = 1 - bucket.tokens;
+    return Math.max(50, Math.ceil((needed * 60_000) / bucket.cap));
+  }
+}
 
 /**
  * Enqueues one durable job per async action (non-`respond`) in `rule.actions`.
@@ -38,11 +107,14 @@ export async function enqueueRuleActions({ binSlug, requestId, rule, rerunKey = 
   if (docs.length === 0) return { enqueued: 0 };
   try {
     const inserted = await Job.insertMany(docs, { ordered: false });
+    inserted.forEach(publishJob);
     return { enqueued: inserted.length };
   } catch (err) {
     // 11000 duplicate key means some or all of these jobs were already enqueued idempotently.
     if (err?.code === 11000 || err?.writeErrors?.every((e) => e.code === 11000)) {
-      return { enqueued: err.insertedDocs?.length ?? 0 };
+      const inserted = err.insertedDocs ?? [];
+      inserted.forEach(publishJob);
+      return { enqueued: inserted.length };
     }
     throw err;
   }
@@ -74,13 +146,22 @@ export async function claimNextJob({ now = new Date(), filter = {} } = {}) {
   );
 }
 
+async function releaseDeferredJob(jobId, nextRunAt) {
+  await Job.findByIdAndUpdate(jobId, {
+    $set: { status: 'pending', lockedAt: null, nextRunAt },
+    $inc: { attempts: -1 },
+  });
+}
+
 /** Marks a claimed job completed with its structured result. */
 export async function completeJob(jobId, result = null) {
-  return Job.findByIdAndUpdate(
+  const updated = await Job.findByIdAndUpdate(
     jobId,
     { $set: { status: 'done', lockedAt: null, lastError: null, result } },
     { returnDocument: 'after', lean: true },
   );
+  publishJob(updated);
+  return updated;
 }
 
 /**
@@ -93,24 +174,57 @@ export async function failJob(job, errMessage, { now = Date.now, rng = Math.rand
   const message = String(errMessage || 'Action failed').slice(0, 1000);
 
   if (attempts > maxRetries) {
-    return Job.findByIdAndUpdate(
+    const dead = await Job.findByIdAndUpdate(
       job._id,
       { $set: { status: 'dead', lockedAt: null, lastError: message } },
       { returnDocument: 'after', lean: true },
     );
+    publishJob(dead);
+    return dead;
   }
 
   const nextRunAt = nextRetryAt(attempts, { now, rng, ...(baseMs ? { baseMs } : {}) });
-  return Job.findByIdAndUpdate(
+  const retried = await Job.findByIdAndUpdate(
     job._id,
     { $set: { status: 'pending', lockedAt: null, nextRunAt, lastError: message } },
     { returnDocument: 'after', lean: true },
   );
+  publishJob(retried);
+  return retried;
+}
+
+export async function listJobs(slug, { status, limit = 50 } = {}) {
+  const query = { binSlug: String(slug).toLowerCase() };
+  if (status) query.status = status;
+  const docs = await Job.find(query).sort({ createdAt: -1 }).limit(limit).lean();
+  return docs.map(toPublicJob);
+}
+
+/** Revives a `dead` or `failed` job back to `pending` with a fresh retry budget. */
+export async function retryJob(job) {
+  const updated = await Job.findOneAndUpdate(
+    { _id: job._id, status: { $in: ['dead', 'failed'] } },
+    {
+      $set: {
+        status: 'pending',
+        attempts: 0,
+        nextRunAt: new Date(),
+        lockedAt: null,
+        lastError: null,
+      },
+    },
+    { returnDocument: 'after', lean: true },
+  );
+  if (!updated) {
+    throw new AppError(409, 'JOB_NOT_RETRYABLE', 'Only dead or failed jobs can be retried');
+  }
+  publishJob(updated);
+  return toPublicJob(updated);
 }
 
 /**
- * Starts a polling worker loop that recovers stale locks, claims due jobs up to `maxConcurrent`,
- * executes them via `execute(job)`, and drains in-flight work on `stop()`.
+ * Starts a polling worker loop that recovers stale locks, respects per-rule concurrency and
+ * ratePerMin caps, claims due jobs up to `maxConcurrent`, executes them, and drains on `stop()`.
  */
 export function createWorker({
   execute,
@@ -120,10 +234,12 @@ export function createWorker({
   rng = Math.random,
   backoffBaseMs,
   claim = claimNextJob,
+  limiter = new RuleRateLimiter(),
 } = {}) {
   const inFlight = new Set();
   let stopped = false;
   let ticking = false;
+  const ruleCaps = new Map();
 
   async function runOne(job) {
     try {
@@ -150,10 +266,48 @@ export function createWorker({
     ticking = true;
     try {
       const ts = now();
+      const nowMs = ts.getTime();
       await recoverStaleLocks({ now: ts });
+
+      const runningAgg = await Job.aggregate([
+        { $match: { status: 'running' } },
+        { $group: { _id: '$ruleId', count: { $sum: 1 } } },
+      ]);
+      const runningByRule = new Map(runningAgg.map((r) => [r._id, r.count]));
+      const blockedRules = new Set();
+
+      for (const [ruleId, caps] of ruleCaps.entries()) {
+        if ((runningByRule.get(ruleId) ?? 0) >= caps.concurrency) blockedRules.add(ruleId);
+        else if (!limiter.hasToken(ruleId, caps.ratePerMin, nowMs)) blockedRules.add(ruleId);
+      }
+
       while (!stopped && inFlight.size < maxConcurrent) {
-        const job = await claim({ now: ts });
+        const filter = blockedRules.size > 0 ? { ruleId: { $nin: [...blockedRules] } } : {};
+        const job = await claim({ now: ts, filter });
         if (!job) break;
+
+        const concurrency = Math.max(1, job.queue?.concurrency ?? 1);
+        const ratePerMin = Math.max(1, job.queue?.ratePerMin ?? 60);
+        ruleCaps.set(job.ruleId, { concurrency, ratePerMin });
+
+        const currentRunning = (runningByRule.get(job.ruleId) ?? 0) + 1;
+        if (currentRunning > concurrency) {
+          await releaseDeferredJob(job._id, new Date(nowMs + Math.min(intervalMs, 1000)));
+          blockedRules.add(job.ruleId);
+          continue;
+        }
+        if (!limiter.tryConsume(job.ruleId, ratePerMin, nowMs)) {
+          const waitMs = limiter.msUntilNextToken(job.ruleId, ratePerMin, nowMs);
+          await releaseDeferredJob(job._id, new Date(nowMs + waitMs));
+          blockedRules.add(job.ruleId);
+          continue;
+        }
+
+        runningByRule.set(job.ruleId, currentRunning);
+        if (currentRunning >= concurrency || !limiter.hasToken(job.ruleId, ratePerMin, nowMs)) {
+          blockedRules.add(job.ruleId);
+        }
+
         const p = runOne(job)
           .catch((err) => logger.error({ err, jobId: job._id }, 'Job status update failed'))
           .finally(() => inFlight.delete(p));

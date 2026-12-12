@@ -1,5 +1,6 @@
-// Why: HTTP glue for managing per-bin automation rules (all routes require manage token).
+// Why: HTTP glue for managing per-bin automation rules and queue jobs (requires manage token).
 import * as ruleService from '../services/ruleService.js';
+import * as queueService from '../services/queueService.js';
 
 export async function listRules(req, res) {
   const rules = await ruleService.listRules(res.locals.bin);
@@ -18,4 +19,14 @@ export async function updateRule(req, res) {
 
 export async function deleteRule(req, res) {
   res.json(await ruleService.deleteRule(res.locals.bin, req.params.ruleId));
+}
+
+export async function listJobs(req, res) {
+  const jobs = await queueService.listJobs(res.locals.bin.slug, req.query);
+  res.json({ jobs });
+}
+
+export async function retryJob(req, res) {
+  const job = await queueService.retryJob(res.locals.job);
+  res.json({ job });
 }
