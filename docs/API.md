@@ -1,14 +1,65 @@
 # API Reference
 
-> Why this file exists: one place listing every endpoint with a curl example.
+> Why this file exists: complete endpoint reference with request shapes, error codes, and curl examples.
 
-_Endpoints are added here as each milestone ships them. See PROJECT_SPEC.md §5 for the planned surface._
+Base URL in local dev: `http://localhost:5000` (interactive OpenAPI UI at `GET /api/docs`, spec at `docs/openapi.yaml`).
 
 Error shape for all API errors:
 
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [] } }
 ```
+
+## Health
+
+`GET /api/health` (unmetered by `RATE_LIMIT_API_PER_MIN`). Returns `200` when MongoDB is connected or `503` when disconnected.
+
+```bash
+curl http://localhost:5000/api/health
+# {"status":"ok","db":"up","uptime":42}
+```
+
+## Create and inspect a bin
+
+`POST /api/bins` (subject to `BIN_CREATE_PER_DAY`, default `20/day/IP`). Optional JSON body: `{ "name"?: string, "alias"?: string }` (`alias`: `3–32` chars of `a-z 0-9 -`, reserved names refused). Returns `201 { "bin": {...}, "manageToken": "<64-hex>" }`. Store `manageToken`: only its SHA-256 hash is kept and it cannot be retrieved again.
+
+```bash
+curl -X POST http://localhost:5000/api/bins \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Stripe staging","alias":"stripe-staging"}'
+```
+
+Errors: `400 VALIDATION_ERROR`, `409 ALIAS_TAKEN`, `429 BIN_CREATE_LIMITED` (`Retry-After`).
+
+`GET /api/bins/:slug` (public: the slug is the read secret). Returns `200 { "bin": { slug, name, hookUrl, response, chaos, signature: { enabled, scheme, ..., hasSecret }, retention, redaction, rulesCount, varKeys, requestCount, createdAt, expiresAt } }`. Never exposes `manageTokenHash`, `signature.secret`, rule URLs, or variable values.
+
+```bash
+curl http://localhost:5000/api/bins/stripe-staging
+```
+
+Errors: `404 BIN_NOT_FOUND`.
+
+## Catch incoming webhooks
+
+`ALL /hook/:slug` and `ALL /hook/:slug/*` (any HTTP method, any content type up to `BODY_LIMIT_BYTES` = 1 MB; subject to per-IP+bin and per-IP total hook limits).
+
+```bash
+curl -X POST 'http://localhost:5000/hook/stripe-staging/webhooks?src=cli' \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"invoice.payment_failed","id":"in_123"}'
+```
+
+Answers with the bin's configured reply (or matching rule's `respond` override, chaos failure/drop, or CORS preflight `204`). Errors: `404 BIN_NOT_FOUND`, `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMITED`, `503 TOO_MANY_HELD_CONNECTIONS` (still captured).
+
+## Clear inbox
+
+`DELETE /api/bins/:slug/requests` with `X-Manage-Token`. Deletes every captured request in the bin (`200 { "deleted": n }`) and pushes `event: cleared` to open live streams.
+
+```bash
+curl -X DELETE http://localhost:5000/api/bins/stripe-staging/requests -H "X-Manage-Token: $TOKEN"
+```
+
+Errors: `401 MANAGE_TOKEN_REQUIRED`, `403 INVALID_MANAGE_TOKEN`, `404 BIN_NOT_FOUND`.
 
 ## List and search requests
 

@@ -1,8 +1,6 @@
 # Architecture
 
-> Why this file exists: explains how Hooksmith is put together (layers, catch pipeline, data flow) so a reader can find their way around the code.
-
-_To be written as milestones land. Final version in M14 (Mermaid sequence diagram of the catch pipeline; Code0 Task 1 feeds into it)._
+> Why this file exists: explains how Hooksmith is put together (layers, catch pipeline, queue lifecycle, CLI, data flow) so a reader can find their way around the code.
 
 ## Layers
 
@@ -45,6 +43,37 @@ Why this order:
 - The record is saved **before** responding, so a sender that gets a response can trust it was stored.
 - If MongoDB is unreachable, the sender gets a 500: the only failure a capture cannot avoid.
 
+```mermaid
+sequenceDiagram
+    participant S as Sender
+    participant R as hookRoutes (raw + loadBin)
+    participant C as hookController
+    participant CAP as captureService
+    participant SIG as signatureService + redact
+    participant ENG as ruleEngine + chaos + delay
+    participant Q as queueService
+    participant DB as MongoDB
+    participant HUB as eventHub (SSE)
+
+    S->>R: ANY /hook/:slug/*
+    R->>DB: findActiveBin(slug)
+    alt missing or expired
+        R-->>S: 404 BIN_NOT_FOUND (body unread)
+    end
+    R->>C: express.raw(Buffer <= 1MB)
+    C->>CAP: prepareIncoming(raw body, headers)
+    CAP->>SIG: verifySignature(rawBytes) -> redactRecord(headers, parsedBody)
+    C->>ENG: matchingRules(bin, prepared) -> reply override?
+    C->>CAP: nextSeq(bin._id) [atomic $inc requestCount + chaos.hits]
+    C->>ENG: decide chaos + computeDelay + acquireHeldSlot
+    C->>CAP: storePrepared(prepared, seq, outcome)
+    CAP->>DB: CapturedRequest.create (retry raw on bad keys) + pruneBin
+    CAP->>HUB: publish("request", seq)
+    C->>Q: enqueueMatchingRules -> Job.insertMany
+    C->>ENG: await delay (abortable on res close)
+    ENG-->>S: chaos drop / chaos status / rule respond / bin response
+```
+
 ## Live updates (SSE)
 
 ```mermaid
@@ -83,6 +112,42 @@ flowchart LR
     W --> A["actionRunner → safeFetch<br/>forward / http_request / notify"]
     A -- "result" --> C["CapturedRequest.actionResults + SSE 'updated'"]
     W -- "job event" --> S["SSE 'job' → Jobs tab"]
+```
+
+```mermaid
+sequenceDiagram
+    participant C as hookController / rerunRule
+    participant DB as MongoDB (jobs)
+    participant W as queueService Worker
+    participant LIM as RuleRateLimiter + Concurrency
+    participant RUN as actionRunner (safeFetch + ssrfGuard)
+    participant T as Target Server
+    participant SSE as eventHub (SSE)
+
+    C->>DB: Job.insertMany(status: pending, nextRunAt: now)
+    loop every tick (1s) / notify
+        W->>DB: recoverStaleLocks (lockedAt older than 60s -> pending)
+        W->>DB: atomic findOneAndUpdate(pending, nextRunAt <= now -> running, lockedAt)
+        W->>LIM: check rule concurrency & token bucket
+        alt limit exceeded
+            W->>DB: releaseDeferredJob(ownedBy) -> pending (short delay)
+        else slot acquired
+            W->>RUN: execute action (pinned DNS lookup, manual redirects <= 3, hop header + 1)
+            RUN->>T: outbound HTTP request
+            alt HTTP response or ok
+                W->>DB: completeJob(ownedBy) -> status: done (+ 7d expiresAt)
+                W->>DB: CapturedRequest.actionResults ($push, $slice -50)
+                W->>SSE: emit "updated" + "job"
+            else network error or 5xx
+                alt attempts < maxRetries
+                    W->>DB: schedule retry with jittered exponential backoff -> pending
+                else attempts exhausted (or request deleted)
+                    W->>DB: status: dead (+ 7d expiresAt)
+                end
+                W->>SSE: emit "job"
+            end
+        end
+    end
 ```
 
 - The catcher never waits on a target: it only inserts jobs, and an enqueue error is logged, not thrown.
