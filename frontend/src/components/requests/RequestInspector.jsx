@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { methodColor } from '../../lib/methodColors.js';
-import { formatBytes } from '../../lib/format.js';
 import Badge from '../common/Badge.jsx';
 import BodyViewer from './BodyViewer.jsx';
 import HeadersTable from './HeadersTable.jsx';
@@ -8,6 +7,7 @@ import ReplayPanel from '../replay/ReplayPanel.jsx';
 import CopyCurlButton from './CopyCurlButton.jsx';
 import SignatureBadge from './SignatureBadge.jsx';
 import SignaturePanel from './SignaturePanel.jsx';
+import MetaCard from './MetaCard.jsx';
 
 const TABS = ['Body', 'Headers', 'Query', 'Signature', 'Replay'];
 
@@ -58,10 +58,7 @@ export default function RequestInspector({
           <SignatureBadge signature={request.signature} />
         </div>
         <p className="text-xs text-slate-500">
-          #{request.seq} · {new Date(request.receivedAt).toLocaleString()} ·{' '}
-          {formatBytes(request.sizeBytes)}
-          {request.contentType ? ` · ${request.contentType}` : ''}
-          {request.ip ? ` · from ${request.ip}` : ''}
+          #{request.seq} · {new Date(request.receivedAt).toLocaleString()}
         </p>
         {slug && (
           <div className="flex flex-wrap gap-2 pt-2">
@@ -70,6 +67,9 @@ export default function RequestInspector({
           </div>
         )}
       </header>
+      <div className="mt-3">
+        <MetaCard request={request} />
+      </div>
 
       <div role="tablist" className="mt-4 flex gap-1 border-b border-slate-200">
         {TABS.map((name) => (
@@ -94,7 +94,7 @@ export default function RequestInspector({
       </div>
 
       <div role="tabpanel" className="mt-4">
-        {tab === 'Body' && <BodyViewer request={request} />}
+        {tab === 'Body' && <BodyViewer request={request} slug={slug} />}
         {tab === 'Headers' && <HeadersTable data={request.headers} emptyText="No headers" />}
         {tab === 'Query' && <HeadersTable data={request.query} emptyText="No query parameters" />}
         {tab === 'Signature' && <SignaturePanel request={request} manageToken={manageToken} />}

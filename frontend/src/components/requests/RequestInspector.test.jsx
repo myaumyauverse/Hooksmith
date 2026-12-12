@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RequestInspector from './RequestInspector.jsx';
+import { getCurl } from '../../api/endpoints.js';
+
+vi.mock('../../api/endpoints.js', async (orig) => ({ ...(await orig()), getCurl: vi.fn() }));
 
 const base = {
   id: '1',
@@ -19,11 +22,57 @@ const base = {
 };
 
 describe('RequestInspector', () => {
-  it('pretty-prints a JSON body by default', () => {
+  it('shows a JSON body as a tree by default, and as received in Raw', async () => {
     render(<RequestInspector request={base} />);
-    expect(screen.getByRole('tabpanel').querySelector('pre').textContent).toBe(
-      '{\n  "amount": 42\n}',
+    const tree = screen.getByRole('list', { name: 'JSON body' });
+    expect(tree).toHaveTextContent('"amount": 42');
+    await userEvent.click(screen.getByRole('button', { name: 'Raw' }));
+    expect(screen.getByRole('tabpanel').querySelector('pre').textContent).toBe('{"amount":42}');
+    expect(screen.queryByRole('list', { name: 'JSON body' })).toBeNull();
+  });
+
+  it('shows the cURL view from the server when a slug is known', async () => {
+    getCurl.mockResolvedValue({ curl: "curl 'http://x/hook/abc/pay'" });
+    render(<RequestInspector request={base} slug="abc" />);
+    await userEvent.click(screen.getByRole('button', { name: 'cURL' }));
+    expect(await screen.findByTestId('curl-view')).toHaveTextContent(
+      "curl 'http://x/hook/abc/pay'",
     );
+    expect(getCurl).toHaveBeenCalledWith('1', 'abc', expect.anything());
+  });
+
+  it('has no cURL view without a slug', () => {
+    render(<RequestInspector request={base} />);
+    expect(screen.queryByRole('button', { name: 'cURL' })).toBeNull();
+  });
+
+  it('shows the metadata card with response and chaos outcome', () => {
+    render(
+      <RequestInspector
+        request={{
+          ...base,
+          ip: '203.0.113.9',
+          responseStatus: 503,
+          responseLatencyMs: 12,
+          chaosTriggered: true,
+          chaosReason: 'failRate',
+        }}
+      />,
+    );
+    const card = screen.getByLabelText('Request details');
+    expect(card).toHaveTextContent('203.0.113.9');
+    expect(card).toHaveTextContent('13 B');
+    expect(card).toHaveTextContent('503 in 12 ms');
+    expect(card).toHaveTextContent('failure rate');
+  });
+
+  it('copies a header value', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    render(<RequestInspector request={base} />);
+    await user.click(screen.getByRole('tab', { name: /Headers/ }));
+    await user.click(screen.getByRole('button', { name: 'Copy x-trace' }));
+    expect(writeText).toHaveBeenCalledWith('abc');
   });
 
   it('switches to headers and query tabs', async () => {
