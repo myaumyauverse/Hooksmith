@@ -116,7 +116,7 @@ describe('BinWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(clearRequests).toHaveBeenCalledWith('abc', 'tok');
     expect(await screen.findByText('Waiting for the first request')).toBeInTheDocument();
-    expect(screen.getByText('Select a request')).toBeInTheDocument();
+    expect(screen.getByText('Send your first request')).toBeInTheDocument();
   });
 
   it('reads the manage token from storage once, not on every render', async () => {

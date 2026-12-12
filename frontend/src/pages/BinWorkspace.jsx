@@ -18,6 +18,7 @@ import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import GettingStarted from '../components/requests/GettingStarted.jsx';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import NotFound from './NotFound.jsx';
@@ -157,6 +158,15 @@ export default function BinWorkspace() {
                 setComparing(
                   other.seq < selected.seq ? { a: other, b: selected } : { a: selected, b: other },
                 );
+              }}
+            />
+          ) : !inbox.loading && inbox.requests.length === 0 ? (
+            <GettingStarted
+              slug={slug}
+              hookUrl={bin.hookUrl}
+              onSent={(request) => {
+                setSelectedId(request.id);
+                inbox.refresh();
               }}
             />
           ) : (

@@ -31,8 +31,8 @@ export default function RequestList({
   if (requests.length === 0) {
     return (
       <EmptyState title="Waiting for the first request">
-        Send anything to <code className="font-mono break-all">{hookUrl}</code> and it shows up
-        here.
+        Send anything to <code className="font-mono break-all">{hookUrl}</code>. Snippets are on the
+        right.
       </EmptyState>
     );
   }
