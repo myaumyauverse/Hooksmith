@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M10, plus M8.5 (hosting). Live: https://hooksmith-black.vercel.app M11–M16 deferred (see BACKLOG.md).
+**Current scope:** core version, M0–M10, plus M8.5 (hosting) and M10.5 (playground UI + share links). Live: https://hooksmith-black.vercel.app M11–M16 deferred (see BACKLOG.md).
 
 ## Done
 
@@ -26,7 +26,7 @@
 
 ## Next
 
-- M9: diff, cURL, signatures (Code0 Task 2 first).
+- M9: diff, cURL, signatures (Code0 Task 2 first). Then M10, M10.5 (playground UI, share links, dark mode), M14 docs.
 
 ## Known limitations
 

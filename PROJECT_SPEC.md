@@ -374,6 +374,19 @@ Each milestone: **Goal → Tasks → Acceptance → Tests → Stop point.** Esti
 - **Redaction:** `lib/redact.js` masks configured headers and JSON body paths as `[REDACTED]` at ingest, *before* persisting or broadcasting (also applied to curl/export). Preset toggle "Redact auth headers".
 - Tests: filters, CSV injection, HAR shape, expiry modes, prune keeps pinned, redaction never leaks to DB/SSE/export.
 
+**M10.5 · Playground UI + share links [3.5h]** (added after M8.5 at the owner's request: the backend is far ahead of the UI)
+- **Goal:** the UI should feel like a full webhook playground, not a basic list. Same stack (Tailwind + small components, no UI kits), same rules (bodies rendered as text, never `dangerouslySetInnerHTML`).
+- **No accounts** (unchanged, §6.3). Collaboration uses **capability links**: a *view link* `/b/<slug>` (live inbox, inspect, copy cURL; works today) and an *edit link* `/b/<slug>#manage=<token>`. On load, the fragment's token is checked against the server (a cheap token check endpoint), saved to `hooksmith.bins`, and removed from the address bar with `history.replaceState`. The fragment is never sent to any server, so the token stays out of logs. A wrong token is refused before it is saved. `ShareModal` shows both links with copy buttons and a warning that the edit link grants full control. Closes the BACKLOG "Show and import manage token" item.
+- **Landing:** hero (what it does in one line), "Create playground" CTA with optional alias, feature grid (live inbox, simulate, chaos, templating, replay, signatures), recent bins from local history.
+- **App shell:** left sidebar with this browser's bins; status strip (live/polling dot, request count, current response status, chaos on/off, delay); TopBar with hook URL, Copy, Share, Response, Send test webhook.
+- **Getting started (empty bin):** hook URL plus copyable snippets (cURL, fetch, Python `requests`) built from the hook URL; one-click sample buttons (Stripe, GitHub, Razorpay).
+- **Request list:** method colour chips, status, size, relative time, client-side quick filter (server filters stay in M10), keyboard navigation (`j`/`k`, `/` focuses the filter).
+- **Inspector:** Pretty / Raw / cURL views; a collapsible JSON tree built from parsed data (text nodes only, depth- and size-capped), copy buttons on values and headers; metadata card (IP, size, content type, response sent, chaos outcome).
+- **Response presets:** one-click presets in the Response modal (Stripe success, 500 flaky via chaos, slow 5s, 429 with `Retry-After`, 204 empty) that fill the existing fields; nothing new on the server.
+- **Polish (moved here from M13):** dark mode (system default, toggle remembered in localStorage), skeletons, empty states, consistent spacing/typography tokens, focus rings and keyboard access.
+- **Tests:** share-link import (valid token saved and stripped from the URL, wrong token refused, malformed fragment ignored), snippet quoting matches `curlBuilder` rules, JSON tree caps and no HTML injection, preset fills, theme toggle, keyboard navigation.
+- **Cut order inside M10.5 if short on time:** keyboard nav → response presets → sidebar → JSON tree (keep Pretty/Raw). Never cut share links, getting started or dark mode.
+
 ### DAY 3: Automation, Reach & Delivery (≈8h, the "beats the paid plan" day)
 
 **M11 · Automation engine: rules, actions, durable queue [3.5h]** (replaces webhook.site's paid Custom Actions + Queue Profiles)
@@ -401,7 +414,7 @@ Each milestone: **Goal → Tasks → Acceptance → Tests → Stop point.** Esti
 
 **M13 · Ownership, hardening, polish, CI, Docker [1.5h]**
 - Ownership matrix tests (public can read/capture; only token holder mutates); rate limits (catcher + API, `429` + `Retry-After`); **stricter bin-creation limiter** (e.g. 20/day/IP, configurable; modelled on webhook.site's free token creation limit); `BLOCKED_IPS` env deny-list; delete bin.
-- Dark mode, error boundary, skeletons, accessibility pass; Vitest + RTL tests for `RequestList`, `ResponseRulesModal` validation, `DiffTree`.
+- Error boundary, accessibility pass (dark mode and skeletons moved to M10.5); Vitest + RTL tests for `RequestList`, `ResponseRulesModal` validation, `DiffTree`.
 - `reviewer` agent security pass (SSRF, ReDoS, prototype pollution, header injection in custom response headers, XSS in body viewer, templating escapes, queue poison jobs).
 - GitHub Actions (lint + backend/frontend/cli tests); `docker-compose.yml` (mongo + backend + frontend); seed script; coverage ≥ 80% on `services/` and `lib/`; fresh-clone test.
 
@@ -511,6 +524,16 @@ feat(backend): add configurable retention with request cap, expiry modes and cle
 feat(backend): add ingest-time redaction for headers and json body paths
 feat(frontend): add filter bar, tags, pin, export menu and retention/privacy settings
 test(backend): add filter, export, retention and redaction tests
+
+# M10.5
+feat(backend): add manage token check endpoint for share links
+feat(frontend): add share modal with view and edit links and token import from the url fragment
+feat(frontend): redesign landing page and add app shell with bins sidebar and status strip
+feat(frontend): add getting started panel with copyable snippets and sample buttons
+feat(frontend): add json tree, raw and curl views to the request inspector
+feat(frontend): add response presets, request list keyboard navigation and quick filter
+feat(frontend): add dark mode, skeletons and design tokens
+test(frontend): add share link, json tree, presets and theme tests
 
 # M11
 feat(backend): add json-path resolver and safe condition evaluator
