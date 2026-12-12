@@ -16,6 +16,7 @@
 - **M4:** `PATCH /api/bins/:slug` (manage token; partial update of name and response status, content type and body via dotted-path `$set`); `responseService.buildResponse` (pure, safe fallback) used by the catcher, which now records the status it actually sent. `ResponseRulesModal` (Basic tab: status with quick picks, content type with suggestions, body as text), browser-side validation matching the server, server field errors shown per field; Response button in the top bar shows the current reply and is disabled without the manage token. Now 175 backend + 96 frontend tests.
 - **M5:** custom response headers (validated against header injection; framing headers refused), CORS toggle with automatic preflight (`204`, captured, no chaos/delay); delay 0–30s with ±jitter, request stored before the wait; held-connection caps per bin and overall with `503` + `Retry-After`, slot released exactly once incl. caller hang-up; pure `chaosService.decide` (fail first N, failure rate, drop connection) with a `chaos.hits` counter that restarts on every chaos save; chaos metadata on requests. UI: Headers, Delay and Chaos tabs in the Response modal; response/chaos badges in the request list. Now 271 backend + 129 frontend tests.
 - **M6:** live inbox over SSE: `GET /api/bins/:slug/stream` (`request` events with `id: seq`, `cleared`, 25s heartbeat, `retry: 3000`); in-memory `eventHub` fed by capture and clear; resume via `Last-Event-ID` header or `?lastEventId=`, replayed from MongoDB in batches, starting 10 seqs early to catch out-of-order saves; live events held during the replay, no duplicates; streams closed on hang-up and at shutdown. UI: `useRequests` loads one page then uses `EventSource`, merges by id; falls back to polling only when the stream never opens or is closed for good; no label while live, a quiet "Updates every few seconds" note in the list when polling. Smoke-tested through the Vite proxy. Now 312 backend + 146 frontend tests.
+- **M7:** safe response templating: `lib/templating.js` (no eval; `{{request.body/headers/query/method/path}}`, `{{hit}}`, `uuid`, `now`, `timestamp`, `random.int [min max]`; own-property lookups only, `__proto__`/`constructor`/`prototype` blocked; output capped at 100KB; never throws). The catcher renders the body from the stored request when `response.templating` is on; chaos bodies are never templated. UI: Template tab with toggle, body editor and live preview of the newest request, using the same engine file. Now 345 backend + 148 frontend tests.
 
 ## In progress
 
@@ -23,7 +24,7 @@
 
 ## Next
 
-- M7: safe response templating (no eval) with a template editor and live preview.
+- M8: replay (Code0 Task 3: `replayService.js` is done by the human first).
 
 ## Known limitations
 

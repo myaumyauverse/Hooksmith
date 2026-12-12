@@ -24,6 +24,7 @@ Body (partial; send only what changes, unknown keys are rejected, at least one f
 | `response.body`        | string, up to 100KB (may be empty)                                                                                                                |
 | `response.headers`     | up to 20 `{ key, value }`; names are HTTP tokens, values have no line breaks; `content-type`, `content-length` and hop-by-hop headers are refused |
 | `response.cors`        | boolean (default `true`): adds `Access-Control-Allow-Origin: *` and answers preflights                                                            |
+| `response.templating`  | boolean (default `false`): fill `{{ }}` placeholders in the body, see below                                                                       |
 | `response.delayMs`     | integer 0–30000: wait this long before answering                                                                                                  |
 | `response.jitterPct`   | integer 0–50: vary each delay by ± this percentage                                                                                                |
 | `chaos.failFirstN`     | integer 0–50: fail the first N hits **after this save**                                                                                           |
@@ -38,7 +39,9 @@ What `/hook/:slug` then does, in order:
 1. A CORS preflight (`OPTIONS` with `Origin` and `Access-Control-Request-Method`) gets `204` at once when `cors` is on. It is captured, and chaos and delay do not apply. A plain `OPTIONS` gets the normal response.
 2. Chaos decides whether this hit fails. A failure answers `failStatus` with `{"ok":false,"chaos":"failFirstN"|"failRate"}`, or drops the connection.
 3. With a delay, the request is stored at once and the answer waits. At most `MAX_HELD_CONNECTIONS_PER_BIN` (default 20) delayed answers per bin and `MAX_HELD_CONNECTIONS` (200) overall are held; beyond that the hit is still captured and gets `503` with `Retry-After: 5` and `{"error":{"code":"TOO_MANY_HELD_CONNECTIONS"}}`.
-4. The configured status, headers, content type and body are sent.
+4. The configured status, headers, content type and body are sent. With `templating` on, the body is rendered first from the stored request (chaos failure bodies are never templated).
+
+Templates: `{{request.body.a.b}}` (parsed JSON or form body, raw text otherwise; array items by index, e.g. `items.0`), `{{request.headers.x-name}}` (lowercase), `{{request.query.x}}`, `{{request.method}}`, `{{request.path}}`, `{{hit}}` (the request's seq), `{{uuid}}`, `{{now}}` (ISO time), `{{timestamp}}` (epoch ms), `{{random.int}}` (0–999999) or `{{random.int 1 100}}`. Objects are inserted as JSON. A missing value, an unknown tag, or a `__proto__`/`constructor`/`prototype` key renders as empty; an unclosed `{{` stays as text. Nothing is ever executed. Output is capped at 100KB.
 
 Each captured request records `responseStatus` (`null` when dropped), `responseLatencyMs` (the delay applied), `chaosTriggered` and `chaosReason` (`failFirstN`, `failRate`, `drop` or `null`).
 
