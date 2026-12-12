@@ -225,7 +225,11 @@ Free webhook.site URLs expire after 1 week and stop at 50 requests. Paid plans (
 | Request history 1k / 10k / 100k | Paid tiers | Per-bin `maxRequests` (default 1000, env-configurable ceiling) | M10 |
 | Custom URLs (`/yourname`) | Paid | Custom alias at bin creation, free | M2 |
 | Non-expiring URLs | Paid | `expiry: never` | M10 |
-| Export to CSV | Paid | JSON + CSV + HAR export (with CSV-injection protection) | M10 |
+| Export to CSV | Paid | **Free** JSON + CSV + HAR export (with CSV-injection protection), whole inbox or the current filter | M10 |
+| Request notes, inbox counter (`0/50`), newest/oldest sort, mark all read | Free UI | Notes on any request (with tags + pin), `N / maxRequests` counter, sort toggle, unread markers + "mark all read" | M10, M10.6 |
+| Copy menu (URL, subdomain URL, email, DNS, ID) | Free UI | Copy menu: hook URL, slug, view link, edit link, sample cURL (subdomain/email/DNS out of scope, see 6.3) | M10.6 |
+| Form Builder (form widget that posts to the URL) | Free UI | **Form builder**: pick fields and a theme, copy escaped HTML, safe live preview; submissions land in the bin | M10.6 |
+| XHR Redirect / Redirect Now (browser re-sends requests to another URL) | Free UI | **Forward from this browser**: the open tab re-sends each new request (or one on demand) to a target such as `localhost`; results shown per request. The CLI (M12) stays the robust path | M10.6 |
 | API access | Paid | Full REST API; manage token acts as the API key | M2–M11 |
 | **Custom Actions** (workflows on each request) | Paid | **Declarative rules engine**: conditions + actions (forward, templated HTTP request, Slack/Discord notify, conditional response) | M11 |
 | Replay workflows over past requests | Paid | **Re-run a rule on past requests** | M11 |
@@ -267,6 +271,7 @@ F32 Monitors / schedules with up→down alerts (M16) · F33 Keyboard shortcuts �
 - **Databases feature, 20+ native integrations:** the generic `http_request` action + Slack/Discord notify covers the 80% case.
 - **User-supplied JavaScript in actions:** safe sandboxing in Node needs isolated VMs (`vm` is not a security boundary). The declarative engine + templating avoids RCE entirely. Documented trade-off.
 - **Email hook / DNS hook:** need SMTP/DNS servers on privileged ports. Backlog (`smtp-server` package is the path).
+- **Subdomain URLs (`<slug>.hooks.example`):** need wildcard DNS and a wildcard TLS certificate. Backlog; path-based hook URLs cover the same use.
 
 ### 6.4 Backlog (docs/BACKLOG.md)
 Email hook via `smtp-server` · request schema inference · JSONPath assertions with alerts · OpenAPI spec · bulk replay · password-protected bins ·
@@ -368,7 +373,8 @@ Each milestone: **Goal → Tasks → Acceptance → Tests → Stop point.** Esti
 - Tests: ≥15 diff cases, curl quoting torture tests (quotes, `$`, newlines, unicode), signature fixtures (valid, tampered, wrong secret, stale timestamp).
 
 **M10 · Search, export, retention & privacy [1.5h]**
-- `q`/`method`/`status` filters server-side (bounded text match, no unindexed regex scans; document approach); also `since`/`until`/`sort=asc|desc` params (mirrors webhook.site's Requests API); `FilterBar`; tags + pin.
+- `q`/`method`/`status` filters server-side (bounded text match, no unindexed regex scans; document approach); also `since`/`until`/`sort=asc|desc` params (mirrors webhook.site's Requests API); `FilterBar` with a newest/oldest toggle; tags + pin + **note** (`PATCH /api/requests/:id` with the manage token: `tags` ≤10 × 32 chars, `pinned`, `note` ≤1000 chars); delete one request.
+- **Export is free** (webhook.site puts CSV behind a paid plan): the export uses the same filters as the list, so "export what I see" works.
 - Export JSON/CSV/HAR (escape CSV formula injection: prefix cells starting with `= + - @` with `'`).
 - **Retention:** per-bin `maxRequests` (10–5000) and `expiry` (`1h|1d|7d|30d|never`); TTL via `expiresAt` (sliding on activity; `never` = no TTL); pinned requests survive pruning; `cleanupService` sweep.
 - **Redaction:** `lib/redact.js` masks configured headers and JSON body paths as `[REDACTED]` at ingest, *before* persisting or broadcasting (also applied to curl/export). Preset toggle "Redact auth headers".
@@ -386,6 +392,15 @@ Each milestone: **Goal → Tasks → Acceptance → Tests → Stop point.** Esti
 - **Polish (moved here from M13):** dark mode (system default, toggle remembered in localStorage), skeletons, empty states, consistent spacing/typography tokens, focus rings and keyboard access.
 - **Tests:** share-link import (valid token saved and stripped from the URL, wrong token refused, malformed fragment ignored), snippet quoting matches `curlBuilder` rules, JSON tree caps and no HTML injection, preset fills, theme toggle, keyboard navigation.
 - **Cut order inside M10.5 if short on time:** keyboard nav → response presets → sidebar → JSON tree (keep Pretty/Raw). Never cut share links, getting started or dark mode.
+
+**M10.6 · Playground extras: copy menu, inbox state, form builder, browser forwarding [2.5h]** (added after M10.5 at the owner's request, after reviewing webhook.site's free UI: take the features, not the look)
+- **Design rule:** Hooksmith keeps its own layout (sidebar, status strip, indigo accent, inspector tabs). Features are matched or beaten; screens are not copied.
+- **Copy menu** in the top bar: hook URL, slug, view link, edit link (only with a token), a ready cURL command. Keyboard accessible (menu button, arrow keys, Escape).
+- **Inbox state:** counter `shown / maxRequests` in the list header; unread markers from a per-bin "last seen seq" in localStorage, "Mark all read", unread count in the sidebar and the tab title.
+- **Form builder** (`/b/:slug/form`, frontend only): add, reorder and remove fields (text, email, number, textarea, select, checkbox, date, hidden), required flag, three own themes (plain, card, dark). Output is HTML with every attribute and text value escaped by one `escapeHtml`, `method="POST"` to the hook URL as `application/x-www-form-urlencoded`. Live preview is rendered as React elements from the same field model (never the HTML string, never `dangerouslySetInnerHTML`). Copy HTML button.
+- **Forward from this browser** (the free answer to "XHR Redirect"): a toggle plus target URL per bin (saved in localStorage). While on, each new request arriving over SSE is re-sent by the browser with `fetch` (same method, body; headers minus the ones browsers forbid and hop-by-hop); a "Forward now" button re-sends the selected request. Status, latency or a plain error (CORS, refused) are shown on the request. Runs in the user's browser, so it never touches `safeFetch` or the server; documented limits: the tab must stay open, the target must allow CORS for non-simple requests, nothing is retried (the CLI in M12 is the robust path).
+- **Tests:** copy menu items and keyboard; unread markers and mark-all-read; form builder escaping (`"`, `<`, `&` in labels, names and options), field model → HTML snapshot, preview never renders raw HTML; forward request builder (forbidden headers dropped, GET/HEAD without body), forwarding only new requests, toggle persistence, error display.
+- **Cut order inside M10.6:** form builder themes → unread in tab title → forward now button. Never cut the copy menu or browser forwarding.
 
 ### DAY 3: Automation, Reach & Delivery (≈8h, the "beats the paid plan" day)
 
@@ -518,7 +533,7 @@ test(backend): add diff, curl quoting and signature fixture tests
 
 # M10
 feat(backend): add search, method and status filters for request listing
-feat(backend): add tags and pin support
+feat(backend): add tags, pin, notes and single request deletion
 feat(backend): add json, csv and har export with csv injection protection
 feat(backend): add configurable retention with request cap, expiry modes and cleanup sweep
 feat(backend): add ingest-time redaction for headers and json body paths
@@ -534,6 +549,13 @@ feat(frontend): add json tree, raw and curl views to the request inspector
 feat(frontend): add response presets, request list keyboard navigation and quick filter
 feat(frontend): add dark mode, skeletons and design tokens
 test(frontend): add share link, json tree, presets and theme tests
+
+# M10.6
+feat(frontend): add copy menu with hook url, slug, share links and curl
+feat(frontend): add inbox counter, unread markers and mark all read
+feat(frontend): add form builder with escaped html output and safe preview
+feat(frontend): add forwarding from the browser with per-request results
+test(frontend): add copy menu, unread, form builder and browser forward tests
 
 # M11
 feat(backend): add json-path resolver and safe condition evaluator

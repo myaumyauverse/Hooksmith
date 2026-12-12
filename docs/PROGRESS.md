@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M10, plus M8.5 (hosting) and M10.5 (playground UI + share links). Live: https://hooksmith-black.vercel.app M11–M16 deferred (see BACKLOG.md).
+**Current scope:** core version, M0–M10, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras). Live: https://hooksmith-black.vercel.app M11–M16 deferred (see BACKLOG.md).
 
 ## Done
 
@@ -29,7 +29,7 @@
 
 ## Next
 
-- M10 (search, export, retention, redaction; redaction must also cover curl/diff and the new cURL view), M14 docs.
+- M10 (search, free export incl. CSV, retention, redaction, notes; redaction must also cover curl/diff and the new cURL view), M10.6 (copy menu, unread markers, form builder, forward from the browser), M14 docs.
 
 ## Known limitations
 
