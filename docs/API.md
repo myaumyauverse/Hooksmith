@@ -10,6 +10,28 @@ Error shape for all API errors:
 { "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [] } }
 ```
 
+## List and search requests
+
+`GET /api/bins/:slug/requests` (public: the slug is the read secret). Newest first.
+
+| Param            | Meaning                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `limit`          | 1–100 (default 50)                                                                                                |
+| `cursor`         | `nextCursor` from the previous page (a seq)                                                                       |
+| `sort`           | `desc` (default) or `asc`                                                                                         |
+| `q`              | literal, case-insensitive text in the path, URL, body, note or tags (≤100 chars; regex syntax is not interpreted) |
+| `method`         | `POST` or `GET,POST`                                                                                              |
+| `status`         | the response sent: `404` or a class like `5xx`                                                                    |
+| `since`, `until` | dates (ISO 8601) on the time received                                                                             |
+| `pinned`         | `true` / `false`                                                                                                  |
+| `tag`            | one tag                                                                                                           |
+
+```bash
+curl "http://localhost:5000/api/bins/my-bin/requests?method=POST&status=5xx&q=payment.failed"
+```
+
+Search is bounded: every query is scoped to one bin (at most 5000 requests), `q` is escaped to a literal, and the query has a 2s time limit (`503 SEARCH_TIMEOUT`).
+
 ## Check a manage token (share links)
 
 `GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.

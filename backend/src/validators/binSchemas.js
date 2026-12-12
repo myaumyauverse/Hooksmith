@@ -11,6 +11,7 @@ import {
   isSafeHeaderValue,
 } from '../lib/headers.js';
 import { MAX_DELAY_MS } from '../lib/delay.js';
+import { Q_MAX, SORTS } from '../lib/requestFilter.js';
 import { ALGOS, ENCODINGS, SCHEMES } from '../services/signatureService.js';
 
 export const createBinSchema = z.strictObject({
@@ -118,10 +119,47 @@ export const slugParamsSchema = z.object({
   slug: z.string().trim().toLowerCase().min(1).max(64),
 });
 
+const METHOD_RE = /^[A-Z][A-Z-]{0,19}$/;
+
+/** Filters shared by the request list and the export (see lib/requestFilter.js). */
+export const requestFilterFields = {
+  q: z.string().trim().max(Q_MAX, `must be at most ${Q_MAX} characters`).optional(),
+  // "POST" or "GET,POST"
+  method: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .transform((v) =>
+      v
+        .split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+    )
+    .refine(
+      (list) => list.length <= 10 && list.every((m) => METHOD_RE.test(m)),
+      'must be HTTP methods',
+    )
+    .optional(),
+  status: z
+    .string()
+    .trim()
+    .regex(/^([1-5]\d\d|[1-5]xx)$/i, 'must be a status code like 404 or a class like 5xx')
+    .optional(),
+  since: z.coerce.date({ error: 'must be a date' }).optional(),
+  until: z.coerce.date({ error: 'must be a date' }).optional(),
+  pinned: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  tag: z.string().trim().min(1).max(32).optional(),
+  sort: z.enum(SORTS).default('desc'),
+};
+
 export const listRequestsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   // seq of the last request on the previous page; omitted for the first page.
   cursor: z.coerce.number().int().positive().optional(),
+  ...requestFilterFields,
 });
 
 // Only a preset name: the target is always the bin itself, never a caller-supplied URL.

@@ -8,6 +8,7 @@ import { env } from '../config/env.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
 import { AppError } from '../lib/AppError.js';
 import { buildCurl } from '../lib/curlBuilder.js';
+import { buildRequestFilter } from '../lib/requestFilter.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { findActiveBin } from './binService.js';
 import { diffRequests } from './diffService.js';
@@ -18,21 +19,37 @@ export function toPublicRequest({ _id, __v, ...rest }) {
   return { id: String(_id), ...rest };
 }
 
+// Bounds a filtered scan (see lib/requestFilter.js); a timeout surfaces as 503 SEARCH_TIMEOUT.
+export const QUERY_MAX_MS = 2000;
+
+export function searchTimeout(err) {
+  if (err?.code === 50 || err?.codeName === 'MaxTimeMSExpired') {
+    return new AppError(503, 'SEARCH_TIMEOUT', 'The search took too long; narrow it down');
+  }
+  return err;
+}
+
 /**
  * @param {string} slug
- * @param {{ limit: number, cursor?: number }} page  cursor = seq of the last item already shown
- * @returns {Promise<{ items: object[], nextCursor: number|null }>} newest first
+ * @param {{ limit: number, cursor?: number, sort?: 'asc'|'desc', q?: string, method?: string[],
+ *           status?: string, since?: Date, until?: Date, pinned?: boolean, tag?: string }} query
+ *   cursor = seq of the last item already shown
+ * @returns {Promise<{ items: object[], nextCursor: number|null }>} newest first unless sort=asc
  */
-export async function listRequests(slug, { limit, cursor }) {
+export async function listRequests(slug, query) {
   const bin = await findActiveBin(slug);
-  const filter = { binSlug: bin.slug };
-  if (cursor !== undefined) filter.seq = { $lt: cursor };
+  const { filter, sort } = buildRequestFilter(bin.slug, query);
+  const { limit } = query;
 
   // Fetch one extra to know whether another page exists without a separate count query.
   const docs = await CapturedRequest.find(filter)
-    .sort({ seq: -1 })
+    .sort(sort)
     .limit(limit + 1)
-    .lean();
+    .maxTimeMS(QUERY_MAX_MS)
+    .lean()
+    .catch((err) => {
+      throw searchTimeout(err);
+    });
   const items = docs.slice(0, limit).map(toPublicRequest);
   const nextCursor = docs.length > limit ? items[items.length - 1].seq : null;
   return { items, nextCursor };
