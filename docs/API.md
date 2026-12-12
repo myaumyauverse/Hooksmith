@@ -16,19 +16,41 @@ Error shape for all API errors:
 
 Body (partial; send only what changes, unknown keys are rejected, at least one field required):
 
-| Field                  | Rule                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `name`                 | string, up to 100 chars                                                            |
-| `response.status`      | integer 200–599                                                                    |
-| `response.contentType` | `type/subtype` with optional `; key=value` params, up to 100 chars, no line breaks |
-| `response.body`        | string, up to 100KB (may be empty)                                                 |
+| Field                  | Rule                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                 | string, up to 100 chars                                                                                                                           |
+| `response.status`      | integer 200–599                                                                                                                                   |
+| `response.contentType` | `type/subtype` with optional `; key=value` params, up to 100 chars, no line breaks                                                                |
+| `response.body`        | string, up to 100KB (may be empty)                                                                                                                |
+| `response.headers`     | up to 20 `{ key, value }`; names are HTTP tokens, values have no line breaks; `content-type`, `content-length` and hop-by-hop headers are refused |
+| `response.cors`        | boolean (default `true`): adds `Access-Control-Allow-Origin: *` and answers preflights                                                            |
+| `response.delayMs`     | integer 0–30000: wait this long before answering                                                                                                  |
+| `response.jitterPct`   | integer 0–50: vary each delay by ± this percentage                                                                                                |
+| `chaos.failFirstN`     | integer 0–50: fail the first N hits **after this save**                                                                                           |
+| `chaos.failRatePct`    | integer 0–100: after the first N, each hit fails with this chance                                                                                 |
+| `chaos.failStatus`     | integer 400–599 (default 503)                                                                                                                     |
+| `chaos.dropConnection` | boolean: failing hits get a reset connection instead of `failStatus`                                                                              |
 
-Fields not sent keep their current values. Every later request to `/hook/:slug` gets this status, content type and body.
+Fields not sent keep their current values. Saving any `chaos` field restarts the chaos hit count (`chaos.hits` in the bin), so "fail the first N" always counts from the save.
+
+What `/hook/:slug` then does, in order:
+
+1. A CORS preflight (`OPTIONS` with `Origin` and `Access-Control-Request-Method`) gets `204` at once when `cors` is on. It is captured, and chaos and delay do not apply. A plain `OPTIONS` gets the normal response.
+2. Chaos decides whether this hit fails. A failure answers `failStatus` with `{"ok":false,"chaos":"failFirstN"|"failRate"}`, or drops the connection.
+3. With a delay, the request is stored at once and the answer waits. At most `MAX_HELD_CONNECTIONS_PER_BIN` (default 20) delayed answers per bin and `MAX_HELD_CONNECTIONS` (200) overall are held; beyond that the hit is still captured and gets `503` with `Retry-After: 5` and `{"error":{"code":"TOO_MANY_HELD_CONNECTIONS"}}`.
+4. The configured status, headers, content type and body are sent.
+
+Each captured request records `responseStatus` (`null` when dropped), `responseLatencyMs` (the delay applied), `chaosTriggered` and `chaosReason` (`failFirstN`, `failRate`, `drop` or `null`).
 
 ```bash
 curl -X PATCH http://localhost:5000/api/bins/my-bin \
   -H 'Content-Type: application/json' -H "X-Manage-Token: $TOKEN" \
   -d '{"response":{"status":500,"contentType":"text/plain","body":"down for testing"}}'
+
+# Fail the next 2 requests with 503, then answer normally, after ~1s (±20%)
+curl -X PATCH http://localhost:5000/api/bins/my-bin \
+  -H 'Content-Type: application/json' -H "X-Manage-Token: $TOKEN" \
+  -d '{"chaos":{"failFirstN":2,"failStatus":503},"response":{"delayMs":1000,"jitterPct":20}}'
 ```
 
 `200 { "bin": { "slug", "name", "response": { "status", "contentType", "body", ... }, "hookUrl", ... } }`

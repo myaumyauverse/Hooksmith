@@ -84,3 +84,27 @@ Entry template:
 - Decision and why: (3). One atomic update, only the sent keys change, and it keeps working as later milestones add fields. The zod schema rejects unknown keys and empty updates, and limits `contentType` to `type/subtype` with optional `; key=value` params. `responseService.buildResponse` also falls back to a safe default for anything invalid already stored, so the catcher never throws while building its reply.
 - Proof: `backend/tests/integration/bins.integration.test.js` ("changes only the fields sent": name, body, content type and `cors` survive a status-only PATCH); `backend/tests/unit/binSchemas.test.js` and `responseService.test.js` (CR/LF content types rejected and ignored).
 - Commit: 2fc80de
+
+### "Fail the first N" on a bin that already has history
+
+- Why it's hard: the spec counts chaos hits with `requestCount`, the bin's lifetime counter. Turning on "fail the first 2" for a bin that already has 13 requests then fails nothing, because hits 1 and 2 happened long ago. The 2-minute demo (503, 503, 200) breaks on any bin that was used before. The count also has to stay exact when many hits arrive at once.
+- Options considered: (1) keep `requestCount` and document "first N of the bin's life" (useless for retry testing); (2) store `baseSeq = requestCount` on save and compute `seq − baseSeq`, which needs a pipeline update to read `requestCount` atomically, and pipeline updates skip Mongoose validators and evaluate `$`-strings in user values as field paths; (3) a separate `chaos.hits` counter, set to 0 in the same `$set` that saves any chaos field and `$inc`'d with `requestCount` in the hit's existing `findByIdAndUpdate`.
+- Decision and why: (3). One atomic `$inc` returns both numbers, so concurrent hits each get a different chaos hit number and no extra query is needed. The reset is a plain `$set`, so validators still run and no user value is interpreted. Test webhooks and CORS preflights do not increment it, so they cannot use up a failure meant for the real sender. Clients cannot set `chaos.hits` (the schema rejects it).
+- Proof: `backend/tests/integration/simulation.integration.test.js` › `fails the first N hits after saving, even on a bin with history` (503, 503, 200 after 14 earlier hits), `restarts the count every time chaos settings are saved`, `does not let test webhooks or preflights use up a fail-first slot`, and `fails exactly N of 20 simultaneous hits`.
+- Commit: e855c3c
+
+### Releasing a held-connection slot exactly once, even when the caller hangs up
+
+- Why it's hard: a delayed response takes one of a limited number of slots, and every way out (normal answer, chaos drop, DB error, caller hang-up) must give it back exactly once, or the bin slowly locks up (leak) or the cap stops working (double release). Detecting the hang-up is a trap: the spec says `req.on('close')`, but since Node 16 `req` emits `close` as soon as the request body has been read, not when the client disconnects. And a listener attached after the DB write misses a hang-up that happens during it.
+- Options considered: (1) release in each branch by hand; (2) a timer per slot as a safety net; (3) `acquire` returns an idempotent `release`, called in one `finally`; the hang-up is watched with `res.on('close')` from before the first `await`, and turned into an `AbortSignal` that cancels the cancellable `sleep` (clearing its timer).
+- Decision and why: (3). One `finally` covers every exit, a second `release` call is a no-op, and an already-aborted signal makes `sleep` return at once, so a caller that left during the DB write is not held for the full delay. Requests over the cap are still captured (the sender did deliver them) and get `503` with `Retry-After`.
+- Proof: `backend/tests/unit/heldConnections.test.js` (caps, double release), `backend/tests/unit/delay.test.js` (abort clears the timer), `simulation.integration.test.js` › `frees the slot as soon as the caller hangs up mid-delay` (slot free within 500 ms of a 5 s delay) and `sheds the request over the per-bin cap` (count back to 0 afterwards).
+- Commit: 5115ff0
+
+### Telling a CORS preflight from a plain OPTIONS request
+
+- Why it's hard: with CORS on, browsers send an `OPTIONS` preflight before the real request, and it must get the CORS answer at once, or the real request is never sent. But `OPTIONS` is also a method people test with (`curl -X OPTIONS`), and M2 promises it is captured and answered like any other method. Chaos or a delay on a preflight would also make the browser fail before the request under test is even sent.
+- Options considered: (1) answer every `OPTIONS` as a preflight (breaks plain `OPTIONS` captures); (2) let preflights through to the normal pipeline (chaos and delays break browser senders); (3) treat only `OPTIONS` with both `Origin` and `Access-Control-Request-Method` as a preflight, as the Fetch standard defines it.
+- Decision and why: (3). Preflights get `204` with allowed methods, `Max-Age`, and the requested headers echoed only when they are a well-formed list of header names. They are still captured, but skip chaos and delay and do not count toward "fail the first N". With `cors` off, a preflight is just another request.
+- Proof: `backend/tests/unit/responseService.test.js` › `preflight`; `simulation.integration.test.js` › `CORS preflight` (204 and captured, normal response when cors is off, plain OPTIONS gets the configured status).
+- Commit: 29b1505
