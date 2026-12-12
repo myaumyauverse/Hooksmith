@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M13, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M14 (docs & submission) and M15–M16 stretch next (see BACKLOG.md).
+**Current scope:** core version, M0–M14, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M15–M16 stretch optional (see BACKLOG.md).
 
 ## Done
 
@@ -35,17 +35,18 @@
 
 - **M13:** Ownership matrix tests, fixed-window rate limits (catcher per-bin + per-IP total, API, strict daily bin-creation limiter, `429` + `Retry-After` CORS headers), `BLOCKED_IPS`, `DELETE /api/bins/:slug` (closing SSE streams), delete-bin modal + `useDialog` focus trap + per-route `ErrorBoundary`, DiffTree/RequestList/ResponseRulesModal component tests, security review fixes (`urlTemplate`, bounded `/hook` keys, `MAX_STREAMS_PER_IP`, rule loop `x-hooksmith-hops` + own-hook guard), GitHub Actions CI + 80% coverage gate (`95%` statements / `87%` branches / `96%` functions / `97%` lines), Code0 Task 4 (DNS IP pinning in `safeFetch` + `ownedBy` check in `releaseDeferredJob`), Docker Compose (`mongo:7`, `backend`, `frontend` nginx proxy with unbuffered SSE), and `npm run seed` (`backend/scripts/seed.js`, blocked when `NODE_ENV=production`). Now 794 backend + 414 frontend + 19 CLI tests.
 
+- **M14:** OpenAPI 3.0.3 spec (`docs/openapi.yaml`) and interactive Swagger UI at `/api/docs` (`swagger-ui-express`, excluded from API metering, covered by `docs.integration.test.js`); completed `docs/API.md` (M1/M2 health, bin create/get, clear, catcher) and Mermaid sequence diagrams in `docs/ARCHITECTURE.md` (catch pipeline & job queue lifecycle); added repo health docs (`CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/{bug,feature,abuse-report}.md`, PR template); rewrote `README.md` with §6.1 gap-analysis table, architecture, Docker quickstart, FAQ/privacy, and Code0 Task 4 gallery; removed temporary `docs/HANDOFF.md`. Now 797 backend + 414 frontend + 19 CLI tests.
+
 ## In progress
 
-- Nothing. Next milestone is M14 (docs, OpenAPI/Swagger, repo health, submission).
+- Nothing. Ready for optional stretch milestones (M15–M16) or tagging `v1.0.0`.
 
 ## Next
 
-- M14 (OpenAPI + Swagger `/api/docs`, README §10 + gap table + AI dev experience section, `ARCHITECTURE.md` diagrams, repo health files, `v1.0.0` tag).
+- Tag `v1.0.0` (when ready) + human final review of README §9/§10 AI reflections & optional demo GIF/Loom; M15 (Hold & Respond) / M16 (Monitors) if desired.
 
 ## Known limitations
 
-- `docs/API.md` covers M4–M11 endpoints and M13 limits (incl. rules, jobs, vars, templates); M1/M2 endpoints (create/get bin, list/clear) still need entries (M14).
 - Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), the M11 Rules/Jobs UI, and the CLI against a hosted server were not clicked through in a browser; covered by component, integration, and Docker Compose smoke tests.
 - Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the `hooksmith listen` CLI covers the rest).
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
