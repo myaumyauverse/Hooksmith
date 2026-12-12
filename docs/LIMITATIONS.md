@@ -6,6 +6,7 @@
 - Live streams have no connection cap yet; each open stream holds one socket and one heartbeat timer. Planned with cross-cutting hardening (rate limits).
 - A reconnecting stream re-sends the last 10 requests before `Last-Event-ID` on purpose (see PROBLEMS_SOLVED.md); clients must drop ids they already have.
 - After falling back to polling (stream never opened, or closed by the browser), the inbox stays on polling until the page is reloaded.
+- A random slug is 8 hex characters (about 4.3 billion values) and is the only read secret for a bin; with no rate limiting yet, it should not be treated as strong protection for sensitive payloads.
 - Bin ownership is bearer-token based; losing the manage token loses edit rights (by design, no accounts).
 - Free-text search is bounded/approximate for very large inboxes.
 - Replay to private networks is disabled in production mode by SSRF policy.
