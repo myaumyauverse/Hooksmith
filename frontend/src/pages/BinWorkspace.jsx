@@ -26,14 +26,14 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import GettingStarted from '../components/requests/GettingStarted.jsx';
 import Button from '../components/common/Button.jsx';
 import { WorkspaceSkeleton } from '../components/common/Skeleton.jsx';
-import NotFound from './NotFound.jsx';
+import MissingBin from '../components/common/MissingBin.jsx';
 
 export default function BinWorkspace() {
   const { slug } = useParams();
   const { bin, loading, error, notFound, retry, setBin } = useBin(slug);
   const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
-  const { bins, saveToken } = useLocalBins();
+  const { bins, removeBin, saveToken } = useLocalBins();
   const manageToken = useMemo(() => bins.find((b) => b.slug === slug)?.manageToken, [bins, slug]);
   const [sharing, setSharing] = useState(false);
   const closeShare = useCallback(() => setSharing(false), []);
@@ -109,7 +109,7 @@ export default function BinWorkspace() {
     [updateRequest],
   );
 
-  if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
+  if (notFound) return <MissingBin slug={slug} bins={bins} onRemove={removeBin} />;
   if (loading) {
     return <WorkspaceSkeleton />;
   }

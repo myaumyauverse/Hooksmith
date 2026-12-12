@@ -128,3 +128,11 @@ Entry template:
 - Fix: `toQueryParams` uses `filters ??= EMPTY_FILTERS`. The workspace test now uses the real `exportUrl`. A new `App.smoke.test.jsx` renders the real app tree with the real API module and only the network faked. An `ErrorBoundary` in `main.jsx` shows the error and a Reload button instead of a blank page.
 - Regression test: `frontend/src/lib/requestFilters.test.js` › `treats null filters (no search yet) as no filters` (failed before the fix); `frontend/src/App.smoke.test.jsx` › `renders the workspace with the real API module`. With the old `requestFilters.js`, 21 workspace and smoke tests fail.
 - Commit: 0846129
+
+### Recent bins led to "Not found" pages
+
+- Found by: the owner, clicking saved bins on the landing page (`hello`, `75e6561f`), which went to "Bin does not exist or has expired".
+- Symptom: the recent-bins list showed bins the server no longer had (expired, or made while the backend used another database, e.g. Docker Mongo in v0.1.1 vs Atlas now), with no way to tell or clean up except one by one with a warning that no longer applied.
+- Root cause: the list lives only in this browser's localStorage and was never checked against the server. Bin expiry itself works as designed (7 days from last activity by default).
+- Fix: `useBinStatus` checks each saved bin (4 at a time; network errors count as unknown, so bins are never hidden when the server is just down). Missing bins are struck through with "expired, or not on this server", have no link, can be forgotten without the token warning, and can all be removed at once. A bin's 404 page offers "Remove from my recent bins" when the bin is in the list.
+- Regression test: `frontend/src/pages/Landing.test.jsx` › `marks saved bins the server no longer has, and removes them on request`, `keeps bins as links when the server cannot be reached`; `frontend/src/pages/BinWorkspace.test.jsx` › `offers to remove a missing bin from the recent list`.

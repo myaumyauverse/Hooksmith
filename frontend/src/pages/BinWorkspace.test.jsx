@@ -80,8 +80,18 @@ describe('BinWorkspace', () => {
   it('shows not found for a missing bin and never polls it', async () => {
     getBin.mockRejectedValue(notFound());
     renderWorkspace();
-    expect(await screen.findByText(/does not exist or has expired/)).toBeInTheDocument();
+    expect(await screen.findByText(/does not exist on this server/)).toBeInTheDocument();
     expect(listRequests).not.toHaveBeenCalled();
+    // Not in this browser's list: nothing to remove.
+    expect(screen.queryByRole('button', { name: 'Remove from my recent bins' })).toBeNull();
+  });
+
+  it('offers to remove a missing bin from the recent list', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ slug: 'abc' }, { slug: 'keep' }]));
+    getBin.mockRejectedValue(notFound());
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: 'Remove from my recent bins' }));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toEqual([{ slug: 'keep' }]);
   });
 
   it('shows an error when the bin cannot be loaded', async () => {

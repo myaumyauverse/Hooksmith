@@ -14,18 +14,18 @@ import Button from '../components/common/Button.jsx';
 import FieldEditor from '../components/form/FieldEditor.jsx';
 import FormPreview from '../components/form/FormPreview.jsx';
 import { WorkspaceSkeleton } from '../components/common/Skeleton.jsx';
-import NotFound from './NotFound.jsx';
+import MissingBin from '../components/common/MissingBin.jsx';
 
 export default function FormBuilder() {
   const { slug } = useParams();
   const { bin, loading, notFound, error, retry } = useBin(slug);
-  const { bins } = useLocalBins();
+  const { bins, removeBin } = useLocalBins();
   const manageToken = bins.find((b) => b.slug === slug)?.manageToken;
   const form = useFormBuilder(bin?.hookUrl ?? '');
   const { copied, copy } = useClipboard();
   const { showToast } = useToast();
 
-  if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
+  if (notFound) return <MissingBin slug={slug} bins={bins} onRemove={removeBin} />;
   if (loading && !bin) return <WorkspaceSkeleton />;
   if (!bin) {
     return (

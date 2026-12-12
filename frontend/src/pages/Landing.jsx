@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createBin } from '../api/endpoints.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
+import { useBinStatus } from '../hooks/useBinStatus.js';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import FeatureGrid from '../components/landing/FeatureGrid.jsx';
@@ -19,6 +20,8 @@ const confirmForget = (slug) =>
 export default function Landing() {
   const navigate = useNavigate();
   const { bins, addBin, removeBin } = useLocalBins();
+  const status = useBinStatus(bins.map((b) => b.slug));
+  const missing = bins.filter((b) => status[b.slug] === 'missing');
   const [alias, setAlias] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
@@ -83,26 +86,53 @@ export default function Landing() {
             Your recent bins
           </h2>
           <ul className="mt-3 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
-            {bins.map((b) => (
-              <li key={b.slug} className="flex items-center justify-between px-4 py-2">
-                <Link to={`/b/${b.slug}`} className="font-mono text-indigo-600 hover:underline">
-                  {b.slug}
-                </Link>
-                <span className="flex items-center gap-3">
-                  {!b.manageToken && <span className="text-xs text-slate-400">view only</span>}
-                  <button
-                    type="button"
-                    onClick={() => confirmForget(b.slug) && removeBin(b.slug)}
-                    className="text-xs text-slate-400 hover:text-red-600"
-                    aria-label={`Forget ${b.slug}`}
-                    title="Remove from this list. This does not delete the bin."
-                  >
-                    Forget
-                  </button>
-                </span>
-              </li>
-            ))}
+            {bins.map((b) => {
+              const gone = status[b.slug] === 'missing';
+              return (
+                <li key={b.slug} className="flex items-center justify-between gap-3 px-4 py-2">
+                  {gone ? (
+                    <span className="min-w-0">
+                      <span className="font-mono text-slate-400 line-through">{b.slug}</span>
+                      <span className="ml-2 text-xs text-slate-500">
+                        expired, or not on this server
+                      </span>
+                    </span>
+                  ) : (
+                    <Link to={`/b/${b.slug}`} className="font-mono text-indigo-600 hover:underline">
+                      {b.slug}
+                    </Link>
+                  )}
+                  <span className="flex shrink-0 items-center gap-3">
+                    {status[b.slug] === 'checking' && (
+                      <span className="text-xs text-slate-400">checking…</span>
+                    )}
+                    {!gone && !b.manageToken && (
+                      <span className="text-xs text-slate-400">view only</span>
+                    )}
+                    <button
+                      type="button"
+                      // A missing bin has nothing left to manage, so no warning is needed.
+                      onClick={() => (gone || confirmForget(b.slug)) && removeBin(b.slug)}
+                      className="text-xs text-slate-400 hover:text-red-600"
+                      aria-label={`Forget ${b.slug}`}
+                      title="Remove from this list. This does not delete the bin."
+                    >
+                      Forget
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
+          {missing.length > 0 && (
+            <button
+              type="button"
+              onClick={() => missing.forEach((b) => removeBin(b.slug))}
+              className="mt-2 text-sm text-indigo-600 hover:underline"
+            >
+              Remove {missing.length} missing bin{missing.length === 1 ? '' : 's'} from this list
+            </button>
+          )}
         </section>
       )}
 

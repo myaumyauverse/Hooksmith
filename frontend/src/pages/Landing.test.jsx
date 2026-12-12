@@ -72,4 +72,38 @@ describe('Landing', () => {
       expect.stringMatching(/does not delete the bin/),
     );
   });
+
+  it('marks saved bins the server no longer has, and removes them on request', async () => {
+    localStorage.setItem(
+      'hooksmith.bins',
+      JSON.stringify([{ slug: 'alive', manageToken: 't' }, { slug: 'gone1' }, { slug: 'gone2' }]),
+    );
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/alive')
+        ? new Response(JSON.stringify({ bin: { slug: 'alive' } }), { status: 200 })
+        : new Response(JSON.stringify({ error: { code: 'BIN_NOT_FOUND', message: 'nope' } }), {
+            status: 404,
+          }),
+    );
+    renderLanding();
+    expect(await screen.findAllByText('expired, or not on this server')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'alive' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'gone1' })).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove 2 missing bins from this list' }),
+    );
+    expect(JSON.parse(localStorage.getItem('hooksmith.bins'))).toEqual([
+      { slug: 'alive', manageToken: 't' },
+    ]);
+  });
+
+  it('keeps bins as links when the server cannot be reached', async () => {
+    localStorage.setItem('hooksmith.bins', JSON.stringify([{ slug: 'maybe' }]));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLanding();
+    expect(await screen.findByRole('link', { name: 'maybe' })).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'maybe' });
+    expect(screen.queryByText('expired, or not on this server')).toBeNull();
+  });
 });
