@@ -1,0 +1,1132 @@
+openapi: 3.0.3
+info:
+  title: Hooksmith API
+  version: 1.0.0
+  description: |
+    Self-hostable webhook inspector, simulator, automation rules engine, and replay API.
+    Public bin read routes use the bin `slug` as a capability secret; mutating and private routes
+    require the bin's `X-Manage-Token` header.
+servers:
+  - url: http://localhost:5000
+    description: Local development backend
+  - url: https://hooksmith-api.onrender.com
+    description: Hosted demo API
+tags:
+  - name: System
+  - name: Bins
+  - name: Catcher
+  - name: Requests
+  - name: Automation
+components:
+  securitySchemes:
+    ManageToken:
+      type: apiKey
+      in: header
+      name: X-Manage-Token
+      description: 64-hex token returned once when creating a bin.
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  message:
+                    type: string
+    PublicBin:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+          nullable: true
+        hookUrl:
+          type: string
+          format: uri
+        response:
+          type: object
+          properties:
+            status:
+              type: integer
+            contentType:
+              type: string
+            body:
+              type: string
+            headers:
+              type: array
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                  value:
+                    type: string
+            cors:
+              type: boolean
+            templating:
+              type: boolean
+            delayMs:
+              type: integer
+            jitterPct:
+              type: integer
+        chaos:
+          type: object
+          properties:
+            failFirstN:
+              type: integer
+            failRatePct:
+              type: integer
+            failStatus:
+              type: integer
+            dropConnection:
+              type: boolean
+            hits:
+              type: integer
+        signature:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            scheme:
+              type: string
+              enum: [auto, github, stripe, generic]
+            header:
+              type: string
+            algo:
+              type: string
+              enum: [sha256, sha1, sha512]
+            encoding:
+              type: string
+              enum: [hex, base64]
+            prefix:
+              type: string
+            hasSecret:
+              type: boolean
+        retention:
+          type: object
+          properties:
+            maxRequests:
+              type: integer
+            expiry:
+              type: string
+              enum: [1h, 1d, 7d, 30d, never]
+        redaction:
+          type: object
+          properties:
+            headers:
+              type: array
+              items:
+                type: string
+            bodyPaths:
+              type: array
+              items:
+                type: string
+        rulesCount:
+          type: integer
+        varKeys:
+          type: array
+          items:
+            type: string
+        requestCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+    CapturedRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        binSlug:
+          type: string
+        seq:
+          type: integer
+        method:
+          type: string
+        path:
+          type: string
+        fullUrl:
+          type: string
+        query:
+          type: object
+          additionalProperties: true
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        contentType:
+          type: string
+          nullable: true
+        rawBody:
+          type: string
+        isBinary:
+          type: boolean
+        parsedBody:
+          nullable: true
+        sizeBytes:
+          type: integer
+        ip:
+          type: string
+        userAgent:
+          type: string
+          nullable: true
+        responseStatus:
+          type: integer
+          nullable: true
+        responseLatencyMs:
+          type: integer
+        chaosTriggered:
+          type: boolean
+        chaosReason:
+          type: string
+          nullable: true
+        pinned:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+        signature:
+          type: object
+          nullable: true
+        replayHistory:
+          type: array
+          items:
+            type: object
+        actionResults:
+          type: array
+          items:
+            type: object
+        receivedAt:
+          type: string
+          format: date-time
+    RuleInput:
+      type: object
+      required: [name, conditions, actions]
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        enabled:
+          type: boolean
+          default: true
+        match:
+          type: string
+          enum: [all, any]
+          default: all
+        conditions:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [path, op]
+            properties:
+              path:
+                type: string
+              op:
+                type: string
+                enum: [eq, neq, contains, startsWith, exists, gt, lt, in]
+              value: {}
+        actions:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+                enum: [respond, forward, http_request, notify]
+        queue:
+          type: object
+          properties:
+            concurrency:
+              type: integer
+              minimum: 1
+              maximum: 10
+            ratePerMin:
+              type: integer
+              minimum: 1
+              maximum: 600
+            maxRetries:
+              type: integer
+              minimum: 0
+              maximum: 5
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        binSlug:
+          type: string
+        ruleId:
+          type: string
+        requestId:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, done, dead]
+        attempts:
+          type: integer
+        maxRetries:
+          type: integer
+        lastError:
+          type: string
+          nullable: true
+        nextRunAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+  responses:
+    ValidationError:
+      description: Request parameters, query, or body failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ManageUnauthorized:
+      description: Missing manage token header
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ManageForbidden:
+      description: Invalid manage token or blocked IP
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: Bin, request, rule, or job not found or expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    RateLimited:
+      description: Rate limit or concurrent stream cap exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds until caller should retry
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
+paths:
+  /api/health:
+    get:
+      tags: [System]
+      summary: Liveness and MongoDB readiness check
+      responses:
+        '200':
+          description: API and database reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  db:
+                    type: string
+                    example: up
+                  uptime:
+                    type: integer
+        '503':
+          description: Database unreachable
+
+  /api/bins:
+    post:
+      tags: [Bins]
+      summary: Create a webhook bin
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                alias:
+                  type: string
+                  pattern: '^[a-z0-9-]{3,32}$'
+      responses:
+        '201':
+          description: Created bin and one-time manage token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bin:
+                    $ref: '#/components/schemas/PublicBin'
+                  manageToken:
+                    type: string
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Alias already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/bins/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Bins]
+      summary: Read public bin settings and summary counts
+      responses:
+        '200':
+          description: Bin metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bin:
+                    $ref: '#/components/schemas/PublicBin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Bins]
+      summary: Update response, chaos, signature, retention, or redaction settings
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                response:
+                  type: object
+                chaos:
+                  type: object
+                signature:
+                  type: object
+                retention:
+                  type: object
+                redaction:
+                  type: object
+      responses:
+        '200':
+          description: Updated public bin settings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bin:
+                    $ref: '#/components/schemas/PublicBin'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Bins]
+      summary: Delete bin, captured requests, and jobs permanently
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Deleted counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: object
+                    properties:
+                      requests:
+                        type: integer
+                      jobs:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/bins/{slug}/manage:
+    get:
+      tags: [Bins]
+      summary: Verify a bin manage token without returning secrets
+      security:
+        - ManageToken: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Manage token is valid (Cache-Control no-store)
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/bins/{slug}/test-webhook:
+    post:
+      tags: [Bins]
+      summary: Capture an internal signed sample webhook
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preset:
+                  type: string
+                  enum: [stripe, github, razorpay]
+                  default: stripe
+      responses:
+        '201':
+          description: Stored test webhook request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request:
+                    $ref: '#/components/schemas/CapturedRequest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/bins/{slug}/requests:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Requests]
+      summary: List and filter captured requests
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          schema:
+            type: integer
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [desc, asc]
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: method
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: pinned
+          in: query
+          schema:
+            type: boolean
+        - name: tag
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated requests and optional total
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CapturedRequest'
+                  nextCursor:
+                    type: integer
+                    nullable: true
+                  total:
+                    type: integer
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Filtered query exceeded 2s budget
+    delete:
+      tags: [Requests]
+      summary: Clear all captured requests in the bin
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Deleted request count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/bins/{slug}/export:
+    get:
+      tags: [Requests]
+      summary: Export captured requests as JSON, CSV, or HAR 1.2
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [json, csv, har]
+      responses:
+        '200':
+          description: Streamed attachment export (up to 10,000 rows)
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/bins/{slug}/stream:
+    get:
+      tags: [Requests]
+      summary: Live SSE stream of requests, updates, clears, deletions, and rule jobs
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lastEventId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Server-Sent Events stream (`text/event-stream`)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/requests/{id}/replay:
+    post:
+      tags: [Requests]
+      summary: Replay a captured request via SSRF-guarded outbound HTTP
+      security:
+        - ManageToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUrl]
+              properties:
+                targetUrl:
+                  type: string
+                  format: uri
+                overrideHeaders:
+                  type: object
+                  additionalProperties:
+                    type: string
+                overrideBody:
+                  type: string
+      responses:
+        '200':
+          description: Replay outcome (target network errors return 200 with error.code)
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/requests/{id}/curl:
+    get:
+      tags: [Requests]
+      summary: Export one captured request as a shell-safe cURL command
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: bin
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Generated cURL command
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  curl:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/requests/diff:
+    get:
+      tags: [Requests]
+      summary: Compute structural diff between two requests in a bin
+      parameters:
+        - name: bin
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: a
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: b
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Body and header diff
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/requests/{id}/verify-signature:
+    post:
+      tags: [Requests]
+      summary: Verify HMAC webhook signature on demand
+      security:
+        - ManageToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                secret:
+                  type: string
+                scheme:
+                  type: string
+                  enum: [auto, github, stripe, generic]
+                header:
+                  type: string
+                algo:
+                  type: string
+                  enum: [sha256, sha1, sha512]
+                encoding:
+                  type: string
+                  enum: [hex, base64]
+                prefix:
+                  type: string
+      responses:
+        '200':
+          description: Verification outcome
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/requests/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Requests]
+      summary: Update request tags, pin state, or note
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tags:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+                pinned:
+                  type: boolean
+                note:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Updated request
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Requests]
+      summary: Delete a single captured request
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Deletion receipt
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/bins/{slug}/rules:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Automation]
+      summary: List automation rules for a bin
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Bin rules list
+    post:
+      tags: [Automation]
+      summary: Create an automation rule (max 10 per bin)
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleInput'
+      responses:
+        '201':
+          description: Created rule
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/bins/{slug}/rules/{ruleId}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Automation]
+      summary: Update an automation rule
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Updated rule
+    delete:
+      tags: [Automation]
+      summary: Delete a rule and cancel pending jobs
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Deletion summary
+
+  /api/bins/{slug}/rules/{ruleId}/rerun:
+    post:
+      tags: [Automation]
+      summary: Re-evaluate a rule against recent stored requests (cap 200)
+      security:
+        - ManageToken: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                all:
+                  type: boolean
+                requestIds:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Enqueue summary
+
+  /api/bins/{slug}/jobs:
+    get:
+      tags: [Automation]
+      summary: List queued/completed/dead jobs for a bin
+      security:
+        - ManageToken: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, running, done, dead]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Job list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Job'
+
+  /api/jobs/{id}/retry:
+    post:
+      tags: [Automation]
+      summary: Revive a dead-letter job for fresh execution
+      security:
+        - ManageToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Re-queued job
+        '409':
+          description: Job is not dead (`JOB_NOT_RETRYABLE`)
+
+  /api/bins/{slug}/vars:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Automation]
+      summary: List masked variable keys for a bin
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Masked variables
+    patch:
+      tags: [Automation]
+      summary: Set or unset bin variables (max 20 per bin)
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                set:
+                  type: object
+                  additionalProperties:
+                    type: string
+                unset:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Updated masked variables
+
+  /api/rule-templates:
+    get:
+      tags: [Automation]
+      summary: List built-in starter rule templates
+      responses:
+        '200':
+          description: Built-in starter rules
+
+  /hook/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Catcher]
+      summary: Capture any incoming HTTP webhook (any method and sub-path supported)
+      requestBody:
+        required: false
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Configured bin or rule reply (default status 200)
+        '204':
+          description: CORS preflight reply (when response.cors is true)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Payload exceeded BODY_LIMIT_BYTES (1 MB)
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: Chaos failure or held-connection cap exceeded
+    get:
+      tags: [Catcher]
+      summary: Capture GET webhook request
+      responses:
+        '200':
+          description: Configured bin or rule reply

@@ -1,5 +1,8 @@
-// Why: the JSON management API under /api, plus the live stream of a bin and request replay.
+// Why: the JSON management API under /api, plus the live stream of a bin, replay, and Swagger UI.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
+import swaggerUi from 'swagger-ui-express';
 import { isDBConnected } from '../config/db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
@@ -39,6 +42,21 @@ import * as ruleController from '../controllers/ruleController.js';
 import * as streamController from '../controllers/streamController.js';
 
 export const apiRoutes = Router();
+
+const openapiPath = fileURLToPath(new URL('../../../docs/openapi.yaml', import.meta.url));
+const openapiYaml = readFileSync(openapiPath, 'utf8');
+
+apiRoutes.get('/docs/openapi.yaml', (req, res) => {
+  res.type('application/yaml; charset=utf-8').send(openapiYaml);
+});
+apiRoutes.use(
+  '/docs',
+  swaggerUi.serveWithOptions({ redirect: false }),
+  swaggerUi.setup(null, {
+    swaggerUrl: '/api/docs/openapi.yaml',
+    customSiteTitle: 'Hooksmith API Docs',
+  }),
+);
 
 // Liveness + readiness in one: 200 only when the database is reachable, so a load balancer or
 // docker healthcheck stops routing traffic to an instance that cannot store webhooks.

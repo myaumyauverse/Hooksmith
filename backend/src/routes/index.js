@@ -16,7 +16,10 @@ const DAY = 24 * 60 * MINUTE;
 // Load balancer probes and long-lived live streams are not "calls"; preflights would only double
 // every count (and a 429 on a preflight shows up in the browser as an opaque CORS failure).
 const isStream = (req) => req.method === 'GET' && req.path.endsWith('/stream');
-const isUnmetered = (req) => req.method === 'OPTIONS' || req.path === '/health' || isStream(req);
+const isDocs = (req) =>
+  req.method === 'GET' && (req.path === '/docs' || req.path.startsWith('/docs/'));
+const isUnmetered = (req) =>
+  req.method === 'OPTIONS' || req.path === '/health' || isStream(req) || isDocs(req);
 
 // Express matches routes case-insensitively and with an optional trailing slash, so the check
 // must too: "/bins/" and "/BINS" reach createBin as well.

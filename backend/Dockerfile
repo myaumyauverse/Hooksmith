@@ -11,6 +11,7 @@ RUN npm ci --omit=dev -w backend && npm cache clean --force
 
 COPY backend/src ./backend/src
 COPY backend/scripts ./backend/scripts
+COPY docs/openapi.yaml ./docs/openapi.yaml
 
 WORKDIR /app/backend
 
