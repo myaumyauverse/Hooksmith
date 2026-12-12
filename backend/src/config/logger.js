@@ -5,7 +5,16 @@ import { env } from './env.js';
 
 const options = { level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL };
 
-if (env.NODE_ENV === 'development') {
+function hasPrettyTransport() {
+  try {
+    import.meta.resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+if (env.NODE_ENV === 'development' && hasPrettyTransport()) {
   options.transport = {
     target: 'pino-pretty',
     options: {
