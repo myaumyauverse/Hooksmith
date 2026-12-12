@@ -21,6 +21,10 @@ export async function deleteRule(req, res) {
   res.json(await ruleService.deleteRule(res.locals.bin, req.params.ruleId));
 }
 
+export async function rerunRule(req, res) {
+  res.json(await ruleService.rerunRule(res.locals.bin, req.params.ruleId, req.body));
+}
+
 export async function listJobs(req, res) {
   const jobs = await queueService.listJobs(res.locals.bin.slug, req.query);
   res.json({ jobs });

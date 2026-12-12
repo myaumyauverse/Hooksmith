@@ -1,8 +1,11 @@
-// Why: manages per-bin automation rules (list, create, update, delete) in MongoDB.
+// Why: manages per-bin automation rules (list, create, update, delete, rerun) in MongoDB.
 import crypto from 'node:crypto';
 import { Bin } from '../models/Bin.js';
+import { CapturedRequest } from '../models/CapturedRequest.js';
 import { AppError } from '../lib/AppError.js';
-import { MAX_RULES_PER_BIN } from '../validators/ruleSchemas.js';
+import { MAX_RULES_PER_BIN, RERUN_MAX } from '../validators/ruleSchemas.js';
+import { matchesRule } from './ruleEngine.js';
+import { enqueueRuleActions } from './queueService.js';
 
 function cleanRule(rule) {
   if (!rule) return rule;
@@ -74,4 +77,43 @@ export async function deleteRule(bin, ruleId) {
 
   await Bin.updateOne({ slug: bin.slug }, { $pull: { rules: { id: ruleId } } });
   return { deleted: 1, id: ruleId };
+}
+
+/**
+ * Re-evaluates a rule on past requests (up to RERUN_MAX) and enqueues jobs for matches under a
+ * fresh rerunKey so intentional reruns do not collide with capture-time jobs.
+ */
+export async function rerunRule(bin, ruleId, { requestIds, all } = {}) {
+  const rawRule = (bin.rules ?? []).find((r) => r.id === ruleId);
+  if (!rawRule) throw new AppError(404, 'RULE_NOT_FOUND', 'Rule not found');
+  const rule = cleanRule(rawRule);
+
+  const docs = all
+    ? await CapturedRequest.find({ binSlug: bin.slug }).sort({ seq: -1 }).limit(RERUN_MAX).lean()
+    : await CapturedRequest.find({
+        _id: { $in: [...new Set(requestIds)] },
+        binSlug: bin.slug,
+      })
+        .sort({ seq: -1 })
+        .limit(RERUN_MAX)
+        .lean();
+
+  const rerunKey = crypto.randomUUID();
+  const evalRule = { ...rule, enabled: true };
+  let matched = 0;
+  let enqueued = 0;
+
+  for (const doc of docs) {
+    if (!matchesRule(evalRule, doc)) continue;
+    matched += 1;
+    const res = await enqueueRuleActions({
+      binSlug: bin.slug,
+      requestId: doc._id,
+      rule,
+      rerunKey,
+    });
+    enqueued += res.enqueued;
+  }
+
+  return { rerunKey, scanned: docs.length, matched, enqueued };
 }

@@ -184,3 +184,18 @@ export const listJobsQuerySchema = z.object({
 export const jobIdParamsSchema = z.object({
   id: z.string().regex(/^[a-f\d]{24}$/i, 'must be a job id'),
 });
+
+export const RERUN_MAX = 200;
+
+export const rerunRuleSchema = z
+  .strictObject({
+    requestIds: z
+      .array(z.string().regex(/^[a-f\d]{24}$/i, 'must be a request id'))
+      .min(1)
+      .max(RERUN_MAX)
+      .optional(),
+    all: z.boolean().optional(),
+  })
+  .refine((v) => v.all === true || (Array.isArray(v.requestIds) && v.requestIds.length > 0), {
+    message: 'Specify requestIds or all: true',
+  });

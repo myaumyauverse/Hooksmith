@@ -28,6 +28,7 @@ import {
   createRuleSchema,
   jobIdParamsSchema,
   listJobsQuerySchema,
+  rerunRuleSchema,
   ruleParamsSchema,
   updateRuleSchema,
 } from '../validators/ruleSchemas.js';
@@ -173,6 +174,12 @@ apiRoutes.delete(
   validate({ params: ruleParamsSchema }),
   requireManageToken,
   asyncHandler(ruleController.deleteRule),
+);
+apiRoutes.post(
+  '/bins/:slug/rules/:ruleId/rerun',
+  validate({ params: ruleParamsSchema, body: rerunRuleSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.rerunRule),
 );
 apiRoutes.get(
   '/bins/:slug/jobs',
