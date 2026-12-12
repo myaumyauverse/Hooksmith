@@ -36,7 +36,10 @@ describe('RequestList', () => {
 
   it('warns when polling fails while requests are already shown', () => {
     render(<RequestList requests={reqs} error={new Error('down')} onSelect={() => {}} />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/Connection lost/);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Connection lost, retrying…');
+    // The technical reason stays available on hover for debugging.
+    expect(alert).toHaveAttribute('title', 'down');
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 

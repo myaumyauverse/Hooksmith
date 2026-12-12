@@ -33,11 +33,12 @@ export default function RequestList({ requests, loading, error, selectedId, onSe
       {error && (
         <p
           role="alert"
+          title={error.message}
           className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
         >
           {error.status === 404
             ? 'This bin no longer exists. Updates have stopped.'
-            : `Connection lost, retrying… (${error.message})`}
+            : 'Connection lost, retrying…'}
         </p>
       )}
       <ul aria-label="Captured requests" className="divide-y divide-slate-100">
