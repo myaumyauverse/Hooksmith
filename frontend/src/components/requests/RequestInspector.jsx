@@ -5,10 +5,41 @@ import Badge from '../common/Badge.jsx';
 import BodyViewer from './BodyViewer.jsx';
 import HeadersTable from './HeadersTable.jsx';
 import ReplayPanel from '../replay/ReplayPanel.jsx';
+import CopyCurlButton from './CopyCurlButton.jsx';
+import SignatureBadge from './SignatureBadge.jsx';
+import SignaturePanel from './SignaturePanel.jsx';
 
-const TABS = ['Body', 'Headers', 'Query', 'Replay'];
+const TABS = ['Body', 'Headers', 'Query', 'Signature', 'Replay'];
 
-export default function RequestInspector({ request, slug, manageToken, onReplayed }) {
+/** Picks another request to diff against; the older of the two is always shown as "from". */
+function CompareSelect({ request, others, onCompare }) {
+  const choices = others.filter((r) => r.id !== request.id);
+  if (!onCompare || choices.length === 0) return null;
+  return (
+    <select
+      aria-label="Compare with another request"
+      value=""
+      onChange={(e) => e.target.value && onCompare(e.target.value)}
+      className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700"
+    >
+      <option value="">Compare with…</option>
+      {choices.map((r) => (
+        <option key={r.id} value={r.id}>
+          #{r.seq} {r.method} {r.path}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export default function RequestInspector({
+  request,
+  slug,
+  manageToken,
+  onReplayed,
+  others = [],
+  onCompare,
+}) {
   const [tab, setTab] = useState('Body');
   const headerCount = Object.keys(request.headers ?? {}).length;
   const queryCount = Object.keys(request.query ?? {}).length;
@@ -24,6 +55,7 @@ export default function RequestInspector({ request, slug, manageToken, onReplaye
         <div className="flex items-center gap-2">
           <Badge className={methodColor(request.method)}>{request.method}</Badge>
           <span className="font-mono text-sm break-all">{request.fullUrl ?? request.path}</span>
+          <SignatureBadge signature={request.signature} />
         </div>
         <p className="text-xs text-slate-500">
           #{request.seq} · {new Date(request.receivedAt).toLocaleString()} ·{' '}
@@ -31,6 +63,12 @@ export default function RequestInspector({ request, slug, manageToken, onReplaye
           {request.contentType ? ` · ${request.contentType}` : ''}
           {request.ip ? ` · from ${request.ip}` : ''}
         </p>
+        {slug && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            <CopyCurlButton requestId={request.id} slug={slug} />
+            <CompareSelect request={request} others={others} onCompare={onCompare} />
+          </div>
+        )}
       </header>
 
       <div role="tablist" className="mt-4 flex gap-1 border-b border-slate-200">
@@ -59,6 +97,7 @@ export default function RequestInspector({ request, slug, manageToken, onReplaye
         {tab === 'Body' && <BodyViewer request={request} />}
         {tab === 'Headers' && <HeadersTable data={request.headers} emptyText="No headers" />}
         {tab === 'Query' && <HeadersTable data={request.query} emptyText="No query parameters" />}
+        {tab === 'Signature' && <SignaturePanel request={request} manageToken={manageToken} />}
         {tab === 'Replay' && (
           <ReplayPanel
             request={request}

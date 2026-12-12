@@ -1,6 +1,7 @@
 import { methodColor } from '../../lib/methodColors.js';
 import { formatBytes, formatRelativeTime } from '../../lib/format.js';
 import Badge from '../common/Badge.jsx';
+import SignatureBadge from './SignatureBadge.jsx';
 
 /** What the catcher answered: a status, a chaos failure, or a dropped connection. */
 export function ResponseBadge({ request }) {
@@ -42,6 +43,7 @@ export default function RequestRow({ request, now, selected, onSelect }) {
           <Badge className={methodColor(request.method)}>{request.method}</Badge>
           <span className="truncate font-mono text-sm">{request.path}</span>
           <span className="ml-auto flex items-center gap-2">
+            <SignatureBadge signature={request.signature} />
             <ResponseBadge request={request} />
             <span className="text-xs text-slate-400">#{request.seq}</span>
           </span>

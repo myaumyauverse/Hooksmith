@@ -39,3 +39,19 @@ export const replayRequest = (id, payload, manageToken, opts) =>
     manageToken,
     ...opts,
   });
+
+/** → { curl }. slug is required: the server only returns a request that belongs to that bin. */
+export const getCurl = (id, slug, opts) =>
+  request(`/api/requests/${enc(id)}/curl?bin=${enc(slug)}`, opts);
+
+/** → { added, removed, changed, unchanged, headerDiff }, from request a to request b. */
+export const diffRequests = (slug, a, b, opts) =>
+  request(`/api/requests/diff?bin=${enc(slug)}&a=${enc(a)}&b=${enc(b)}`, opts);
+
+/** overrides: { secret?, scheme?, header?, algo?, encoding?, prefix? }; nothing is saved. */
+export const verifySignature = (id, overrides, manageToken) =>
+  request(`/api/requests/${enc(id)}/verify-signature`, {
+    method: 'POST',
+    body: overrides,
+    manageToken,
+  });

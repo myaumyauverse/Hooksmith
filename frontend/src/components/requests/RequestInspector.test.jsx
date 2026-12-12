@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RequestInspector from './RequestInspector.jsx';
@@ -78,5 +78,32 @@ describe('RequestInspector', () => {
     await userEvent.click(tab);
     expect(screen.getByRole('button', { name: 'Replay' })).toBeEnabled();
     expect(screen.getByRole('list', { name: 'Replay history' })).toHaveTextContent('http://t/');
+  });
+});
+
+describe('RequestInspector: compare and signature', () => {
+  it('offers the other requests to compare with, and reports the choice', async () => {
+    const onCompare = vi.fn();
+    const others = [base, { ...base, id: '2', seq: 3, path: '/old' }];
+    const user = userEvent.setup();
+    render(<RequestInspector request={base} slug="abc" others={others} onCompare={onCompare} />);
+
+    const select = screen.getByLabelText('Compare with another request');
+    expect(select.querySelectorAll('option')).toHaveLength(2);
+    await user.selectOptions(select, '2');
+
+    expect(onCompare).toHaveBeenCalledWith('2');
+  });
+
+  it('shows the signature badge and a Signature tab', async () => {
+    const user = userEvent.setup();
+    render(
+      <RequestInspector
+        request={{ ...base, signature: { checked: true, valid: true, scheme: 'github' } }}
+      />,
+    );
+    expect(screen.getByText('✔ sig')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Signature/ }));
+    expect(screen.getByText('Checked on arrival')).toBeInTheDocument();
   });
 });

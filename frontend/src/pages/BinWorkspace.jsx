@@ -8,6 +8,8 @@ import { HISTORY_MAX } from '../hooks/useReplay.js';
 import TopBar from '../components/layout/TopBar.jsx';
 import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
+import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
+import DiffModal from '../components/diff/DiffModal.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
@@ -25,6 +27,11 @@ export default function BinWorkspace() {
   const manageToken = useMemo(() => findLocalBin(slug)?.manageToken, [slug]);
   const [editingResponse, setEditingResponse] = useState(false);
   const closeResponse = useCallback(() => setEditingResponse(false), []);
+  const [editingSignature, setEditingSignature] = useState(false);
+  const closeSignature = useCallback(() => setEditingSignature(false), []);
+  // The two requests being compared, older first: { a, b } or null.
+  const [comparing, setComparing] = useState(null);
+  const closeCompare = useCallback(() => setComparing(null), []);
   const { showToast } = useToast();
   const { updateRequest } = inbox;
   const addReplay = useCallback(
@@ -76,6 +83,21 @@ export default function BinWorkspace() {
             → {bin.response?.status ?? 200} {bin.response?.contentType ?? 'application/json'}
           </span>
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => setEditingSignature(true)}
+          disabled={!manageToken}
+          title={
+            manageToken
+              ? 'Check HMAC signatures on incoming webhooks'
+              : 'Only the browser that created this bin can change signature settings'
+          }
+        >
+          Signatures{' '}
+          <span data-testid="signature-summary" className="text-xs text-slate-500">
+            {bin.signature?.enabled ? 'on' : 'off'}
+          </span>
+        </Button>
         <InboxActions
           slug={slug}
           manageToken={manageToken}
@@ -106,6 +128,14 @@ export default function BinWorkspace() {
               slug={slug}
               manageToken={manageToken}
               onReplayed={(entry) => addReplay(selected.id, entry)}
+              others={inbox.requests}
+              onCompare={(otherId) => {
+                const other = inbox.requests.find((r) => r.id === otherId);
+                if (!other) return;
+                setComparing(
+                  other.seq < selected.seq ? { a: other, b: selected } : { a: selected, b: other },
+                );
+              }}
             />
           ) : (
             <EmptyState title="Select a request">
@@ -114,6 +144,21 @@ export default function BinWorkspace() {
           )
         }
       />
+      {comparing && (
+        <DiffModal slug={slug} a={comparing.a} b={comparing.b} onClose={closeCompare} />
+      )}
+      {editingSignature && (
+        <SignatureSettingsModal
+          slug={slug}
+          manageToken={manageToken}
+          bin={bin}
+          onClose={closeSignature}
+          onSaved={(updated) => {
+            setBin(updated);
+            showToast('Signature settings saved', 'success');
+          }}
+        />
+      )}
       {editingResponse && (
         <ResponseRulesModal
           slug={slug}
