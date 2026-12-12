@@ -351,6 +351,15 @@ Each milestone: **Goal → Tasks → Acceptance → Tests → Stop point.** Esti
 - UI: `ReplayPanel` + `ReplayHistory`.
 - Tests: header stripping, timeout (slow local server), dead port, blocked IP, redirect-to-private blocked, capped response read.
 
+**M8.5 · Hosting: frontend on Vercel, backend on Render [1h]** (added after M8 at the owner's request)
+- **Why split:** Vercel runs backend code as short-lived serverless functions. Hooksmith's backend needs one long-running process: SSE streams with an in-memory `eventHub`, held connections (delay, Hold & Respond) counted in memory, and the M11 queue worker loop. On serverless, each instance has its own memory, so live updates and caps would break. The static React build is a perfect fit for Vercel, and the Express server goes to a host that runs a normal Node process (Render web service, free tier). The database is MongoDB Atlas (free cluster).
+- **Frontend (Vercel):** `frontend/vercel.json` with an SPA fallback (`/(.*)` → `/index.html`) and security headers. `VITE_API_BASE_URL` (build-time) is used by `api/client.js` and `streamUrl`. When it is empty, relative URLs are used as today (the Vite proxy in dev). The browser talks to the backend directly, cross-origin. Live streams are not proxied through Vercel rewrites, because proxied requests are cut off after a time limit.
+- **Backend (Render):** a `render.yaml` blueprint: Node 20, `npm ci`, start `npm start -w backend`, health check `/api/health`. Env: `NODE_ENV=production`, `MONGODB_URI` (Atlas, set in the dashboard, never committed), `CORS_ORIGIN` (the Vercel URL), `PUBLIC_BASE_URL` (the Render URL, so hook URLs point at the backend), `ALLOW_PRIVATE_TARGETS=false`. A new `TRUST_PROXY` env var (zod-validated, default off) sets Express `trust proxy`, so `req.ip` is the real sender behind Render's proxy. The M13 rate limits depend on this.
+- **Atlas:** a free cluster and a dedicated database user with a strong password. Network access is `0.0.0.0/0`, because Render's free tier has no fixed outbound IP; this is documented as a limitation.
+- **Production behaviour to verify:** replay to a public URL works; replay to `127.0.0.1` or `localhost` returns `BLOCKED_TARGET` (the M12 CLI is the hosted answer for localhost); the hook URL shown in the UI is the Render URL; SSE live updates work cross-origin.
+- **Docs:** `docs/DEPLOY.md` (step by step: Atlas → Render → Vercel, with every env var), a README "Live demo" link, and LIMITATIONS: Render free sleeps after ~15 minutes idle (the first webhook after that waits ~30–60s, and the sender may time out), single instance only, Vercel preview URLs are not in `CORS_ORIGIN`.
+- Tests: `client.js` builds URLs from `VITE_API_BASE_URL`, with and without a trailing slash; `streamUrl` with a base; `env.test.js` for `TRUST_PROXY` parsing and production defaults (`ALLOW_PRIVATE_TARGETS` false). Manual smoke checklist in `DEPLOY.md`.
+
 **M9 · Diff + cURL + Signature [1.5h]**
 - `diffService.diff(a, b)` pure recursive (objects, arrays by index, primitives, null vs undefined vs `{}`/`[]`, type changes, key order ignored) returning path-based lists, e.g. `changed: [{path:"data.object.amount", from:999, to:1099}]`. Plus header diff.
 - `curlBuilder`: correct shell-quoting (single quotes with `'\''` escape), skips hop-by-hop headers, handles binary/base64 (`--data-binary @-` hint), method flags.
@@ -480,6 +489,12 @@ feat(backend): implement replay service with timeout, header sanitization and hi
 feat(backend): extract safeFetch for guarded outbound requests
 feat(frontend): add replay panel and replay history
 test(backend): add replay, safeFetch and ssrf guard tests
+
+# M8.5
+feat(frontend): support a separate api base url for hosted builds
+feat(backend): add trust proxy setting for hosted deployments
+chore: add vercel config for the frontend and render blueprint for the backend
+docs: add deployment guide and hosted limitations
 
 # M9
 feat(backend): implement recursive json diff service with path-based output
