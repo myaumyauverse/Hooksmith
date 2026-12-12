@@ -36,6 +36,11 @@ describe('render paths', () => {
     expect(render('{{request.body}}', buildContext({ rawBody: 'plain text' }))).toBe('plain text');
   });
 
+  it('renders a binary body as empty, not as its base64 copy', () => {
+    const binary = buildContext({ rawBody: 'AAEC', isBinary: true });
+    expect(render('[{{request.body}}]', binary)).toBe('[]');
+  });
+
   it('leaves text, unclosed tags and stray braces alone', () => {
     expect(r('{"a": 1} {{hit')).toBe('{"a": 1} {{hit');
     expect(r('}} {{hit}} }}')).toBe('}} 7 }}');

@@ -11,7 +11,7 @@ const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /**
  * The only data a template can see. Takes a stored request (backend document or the API's JSON).
  * @param {{ method?: string, path?: string, headers?: object, query?: object, parsedBody?: unknown,
- *           rawBody?: string, seq?: number }} [request]
+ *           rawBody?: string, isBinary?: boolean, seq?: number }} [request]
  */
 export function buildContext(request = {}) {
   return {
@@ -20,7 +20,8 @@ export function buildContext(request = {}) {
       path: request.path ?? '',
       headers: request.headers ?? {},
       query: request.query ?? {},
-      body: request.parsedBody ?? request.rawBody ?? '',
+      // A binary body is stored as base64, which is not what a template author means by the body.
+      body: request.isBinary ? '' : (request.parsedBody ?? request.rawBody ?? ''),
     },
     hit: request.seq ?? 0,
   };
