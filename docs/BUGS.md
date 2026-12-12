@@ -136,3 +136,31 @@ Entry template:
 - Root cause: the list lives only in this browser's localStorage and was never checked against the server. Bin expiry itself works as designed (7 days from last activity by default).
 - Fix: `useBinStatus` checks each saved bin (4 at a time; network errors count as unknown, so bins are never hidden when the server is just down). Missing bins are struck through with "expired, or not on this server", have no link, can be forgotten without the token warning, and can all be removed at once. A bin's 404 page offers "Remove from my recent bins" when the bin is in the list.
 - Regression test: `frontend/src/pages/Landing.test.jsx` › `marks saved bins the server no longer has, and removes them on request`, `keeps bins as links when the server cannot be reached`; `frontend/src/pages/BinWorkspace.test.jsx` › `offers to remove a missing bin from the recent list`.
+- Commit: b740d42
+
+### M11/M12 review: four queue and catcher bugs
+
+- Found by: the code review of M11/M12 on 2026-12-13, before the M13 hardening.
+- Symptoms and root causes:
+  1. **Late result overwrote a newer run.** `completeJob`/`failJob` updated by `_id` only. After a stale lock was recovered and the job claimed again, the first worker's late answer could overwrite the second run's state.
+  2. **Retrying jobs whose request was gone.** A job whose captured request had been cleared or deleted retried `maxRetries` times (up to 8 backoffs) before `dead`, although no retry could succeed.
+  3. **Jobs kept forever.** `done`/`dead` jobs had no expiry, so the collection only grew. Pending jobs of a deleted rule also still ran.
+  4. **Rules silently skipped.** Rules did not run for test webhooks, although `testWebhookService` was written to "pick them up for free". They also did not run for hits answered `503` when no held-connection slot was free, although those requests are stored.
+- Fix: finishing a job now requires `{status: 'running', lockedAt}` of the claim. A deleted request returns `terminal: true` and the job goes straight to `dead`. Finished jobs get `expiresAt` (+7 days, TTL index), cleared on retry. `DELETE …/rules/:ruleId` cancels the rule's pending jobs and returns `cancelledJobs`. One `ruleService.enqueueMatchingRules` (never throws) now serves the catcher, the 503 path and test webhooks.
+- Regression test: `backend/tests/integration/m11Hardening.integration.test.js` (6 tests; the suite fails against the old code).
+- Commit: 21ef14e
+
+### Rule editor dropped action headers on save
+
+- Found by: the M11 review.
+- Symptom: a rule whose `respond` or `http_request` action had headers (from a template or the API) lost them when saved from the UI. Also: Re-run, toggle and delete failures did nothing visible, delete had no confirmation, and live job events ignored the Jobs tab's status filter.
+- Root cause: the editor rebuilt each action by hand and never included `headers`, with no header fields at all. Row actions called async functions from `onClick` without handling the rejection.
+- Fix: `lib/ruleForm.js` converts rule ↔ form state in both directions (headers as `Name: value` lines, malformed lines named), the editor gains header fields and an edit mode, and row actions report errors through a toast.
+- Regression test: `frontend/src/lib/ruleForm.test.js` › `keeps every field, including action headers, through edit and save`; `RulesModal.test.jsx` › `edits an existing rule…`, `reports a failed re-run…`, `asks before deleting a rule`; `useRules.test.js` › `keeps the list consistent with an active status filter`.
+- Commit: af368bc
+
+### CLI printed a wrong hook URL
+
+- Found by: the M12 review. `hooksmith listen` printed `Listening to <server>/h/<slug>`, but hook URLs are `/hook/<slug>`. The integration test asserted the wrong text, so it kept the bug in place.
+- Fix: print `/hook/<slug>`, correct the README example and the test.
+- Commit: 182cf8c

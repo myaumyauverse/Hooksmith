@@ -2,14 +2,17 @@
 
 > Why this file exists: ideas and features that are not being built right now. Nothing here goes into code until it is pulled into a milestone.
 
-## Deferred by owner (core version first: M0–M10)
+## Deferred by owner (stretch)
 
-- **M11 Automation engine:** rules (conditions → actions), `respond` action, durable Mongo job queue with retry/backoff, rate limit, dead-letter, re-run on past requests, global variables, rule templates.
-- **M12 `hooksmith` CLI:** zero-dependency `listen <slug> --forward` localhost forwarding over SSE.
+M11 (automation) and M12 (CLI) are done; see PROGRESS.md.
+
 - **M15 Hold & Respond:** keep the caller waiting and answer manually from the UI/API.
 - **M16 Monitors & schedules:** uptime checks with state-change alerts.
 
 ## Hardening
+
+- Exactly-once rule actions are not possible with external targets; send an `Idempotency-Key` header (job id) on `forward`/`http_request` so targets can de-duplicate the rare repeat after lock recovery.
+- The `failed` job status is in the schema (spec §4) but never set: failures go back to `pending` or to `dead`. Drop it or use it for "failed, retry scheduled" in the UI.
 
 - Cap open live streams per bin and overall (like `MAX_HELD_CONNECTIONS`), answering `503` + `Retry-After`.
 - While on the polling fallback, try the live stream again now and then instead of only after a reload.

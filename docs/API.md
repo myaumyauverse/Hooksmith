@@ -294,3 +294,62 @@ curl -X POST http://localhost:5000/api/requests/66a1f0c2e4b0a1b2c3d4e5f6/verify-
 ```
 
 `200 { "checked": true, "valid": true, "reason": null, "scheme": "github" }`
+
+## Automation rules, jobs and variables (M11)
+
+Every endpoint here needs `X-Manage-Token`, except the template list. Rule targets and variable values are never returned by the public `GET /api/bins/:slug`; it only shows `rulesCount` and variable names.
+
+### Rules
+
+- `GET /api/bins/:slug/rules` → `{ rules }`
+- `POST /api/bins/:slug/rules` → `201 { rule }` (at most 10 per bin, `400 RULE_LIMIT_REACHED`)
+- `PATCH /api/bins/:slug/rules/:ruleId` → `{ rule }`. Any subset of the fields below; `queue` merges.
+- `DELETE /api/bins/:slug/rules/:ruleId` → `{ deleted: 1, id, cancelledJobs }`. Jobs of the rule that have not started are cancelled; running ones finish.
+
+```json
+{
+  "name": "Stripe failed payment → Discord",
+  "enabled": true,
+  "match": "all",
+  "conditions": [{ "path": "body.type", "op": "eq", "value": "payment_intent.payment_failed" }],
+  "actions": [
+    {
+      "type": "notify",
+      "provider": "discord",
+      "webhookUrl": "{{vars.discord_webhook}}",
+      "message": "Payment failed: {{request.body.data.object.id}}"
+    }
+  ],
+  "queue": { "concurrency": 1, "ratePerMin": 60, "maxRetries": 3 }
+}
+```
+
+- **Conditions** (1–20): `path` is `method`, `path`, `headers.<name>` (case-insensitive), `query.<key>` or `body.<dotted.path>` (array indexes as numbers). `op` is one of `eq neq contains startsWith exists gt lt in`. No regex and no code: `gt`/`lt` compare numbers, `in` takes an array or `"a, b, c"`, `exists` takes no value (or `false` for "missing").
+- **Actions** (1–10):
+  - `respond` `{status, contentType, body, headers:[{key,value}]}`: the first matching rule's reply replaces the bin's response, rendered as a template. A chaos failure still wins.
+  - `forward` `{targetUrl}`: re-sends the original method, headers and body.
+  - `http_request` `{method, url, headers, body}`: all templated.
+  - `notify` `{provider: slack|discord|generic, webhookUrl, message}`.
+- Async actions (`forward`, `http_request`, `notify`) run as durable jobs, always through `safeFetch` (SSRF guard, 10s timeout). URLs must be `http(s)` or start with `{{vars.name}}`.
+- Rules run for every stored request: real hits, test webhooks, and hits answered `503` because no held-connection slot was free.
+
+### Re-run on past requests
+
+`POST /api/bins/:slug/rules/:ruleId/rerun` `{ "all": true }` or `{ "requestIds": ["…"] }` (at most 200) → `{ rerunKey, scanned, matched, enqueued }`. The rule is evaluated even when disabled. Each call gets a new `rerunKey`, so a re-run is never mistaken for a duplicate.
+
+### Jobs
+
+- `GET /api/bins/:slug/jobs?status=pending|running|done|dead&limit=50` → `{ jobs }`, newest first.
+- `POST /api/jobs/:id/retry` → `{ job }` for a `dead` job (fresh retry budget), else `409 JOB_NOT_RETRYABLE`.
+- Lifecycle: `pending → running → done`, or back to `pending` with exponential backoff and jitter after a failure, and `dead` after `maxRetries` retries. A job whose request was deleted goes straight to `dead`. Finished jobs are kept 7 days.
+- The live stream sends `event: job` with the job on every change, and `event: updated` when a request gains an action result (`actionResults`).
+
+### Variables
+
+- `GET /api/bins/:slug/vars` → `{ vars: [{ key, masked: "••••" }] }`. Values are write-only.
+- `PATCH /api/bins/:slug/vars` `{ "set": { "discord_webhook": "https://…" }, "unset": ["old"] }` → `{ vars }`. Names: `[A-Za-z_][A-Za-z0-9_]{0,39}`, values up to 2000 characters, at most 20 per bin.
+- Use them in templates and action fields as `{{vars.name}}`.
+
+### Templates
+
+`GET /api/rule-templates` → `{ templates: [{ id, title, rule }] }`. These are built-in starter rules (Stripe failed payment → Discord, GitHub push → forward, high amount → 402, error payload → Slack) that the UI uses to pre-fill the rule form.

@@ -31,6 +31,8 @@
 
 - **M12:** Zero-dependency `@hooksmith/cli` workspace (`cli/bin.js`, `cli/src/sseClient.js`, `cli/src/forwarder.js`, `cli/README.md`). `hooksmith listen <slug> --forward <url|:port> [--server] [--path-prefix]` streams SSE via `fetch`, handles split CRLF chunks, reconnects with exponential backoff and `Last-Event-ID`, deduplicates overlapping replayed `request` events, strips hop-by-hop headers (matching `lib/headers.js`) and `expect`, decodes base64 binary payloads, and logs local errors without crashing. Now 722 backend + 371 frontend + 19 CLI tests (`node --test`).
 
+- **M11/M12 review (2026-12-13):** queue fixes (lock-guarded completion, deleted request → `dead` at once, finished jobs expire after 7 days, deleting a rule cancels its pending jobs); rules now also run for test webhooks and `503`-shed hits; rule editor gains Edit, header fields and visible errors (`lib/ruleForm.js`); CLI prints the real `/hook/` URL; unused exports removed; M11 endpoints documented in `docs/API.md`, automation and CLI in `ARCHITECTURE.md`. Now 728 backend + 381 frontend + 19 CLI tests.
+
 ## In progress
 
 - Nothing. Next Code0 task is Task 4 at M13 (`safeFetch`, `ssrfGuard`, `queueService` review).
@@ -41,9 +43,9 @@
 
 ## Known limitations
 
-- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay, curl, diff, signatures and the catcher's response pipeline; the M1/M2 endpoints still need entries.
+- `docs/API.md` covers M4–M11 endpoints (incl. rules, jobs, vars, templates); the M1/M2 endpoints (create/get bin, list/clear) still need entries (M14).
 - `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
-- Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), and the M11 Rules/Jobs UI were not clicked through in a browser by Claude; covered by component and integration tests.
+- Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), the M11 Rules/Jobs UI (incl. the new rule editing) and the CLI against a hosted server were not clicked through in a browser by Claude; covered by component and integration tests.
 - Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the `hooksmith listen` CLI covers the rest).
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
 - No cap yet on open live streams.

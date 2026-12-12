@@ -28,4 +28,7 @@
 - Single instance only: the live stream hub and held-connection caps live in one process's memory (see above). Scaling out needs Redis pub/sub and a shared counter.
 - Only the production Vercel URL is in `CORS_ORIGIN`; Vercel preview deployments cannot call the API.
 - Atlas allows connections from any IP (`0.0.0.0/0`) because Render's free tier has no fixed outbound IP; access relies on the dedicated database user's strong password.
-- Hosted replay cannot reach `localhost` or private networks (`ALLOW_PRIVATE_TARGETS=false`). Forwarding to your own machine is the job of the planned CLI (M12); until then, run Hooksmith locally for that.
+- Hosted replay cannot reach `localhost` or private networks (`ALLOW_PRIVATE_TARGETS=false`). Forwarding to your own machine is the job of the CLI (`hooksmith listen <slug> --forward :3000`, see `cli/README.md`), or of "Forward from this browser" while the tab is open.
+- Automation: at most 10 rules and 20 variables per bin; a re-run covers at most the 200 newest matching requests. Async actions run at least once: a worker that dies mid-request can cause one repeat after its lock is recovered (60s), so targets should be idempotent.
+- The job queue and the live stream run in one backend process (in-memory event hub and rate buckets). Several instances would need Redis or similar (see BACKLOG).
+- Finished jobs are kept 7 days; a job's history is lost after that, though the request keeps its `actionResults` (last 50).

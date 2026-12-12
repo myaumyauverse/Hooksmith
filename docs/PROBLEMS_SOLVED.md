@@ -252,3 +252,11 @@ Entry template:
 - Decision and why: (2). `claimNextJob` atomically transitions one due `pending` job to `running` and increments `attempts`. Each tick first recovers `running` locks older than `STALE_LOCK_MS` (60s), tracks per-rule running counts + a token-bucket `RuleRateLimiter`, and excludes throttled `ruleId`s via `{ ruleId: { $nin: [...] } }` so other rules keep moving. A unique `{ requestId, ruleId, actionIndex, rerunKey }` index keeps capture enqueueing idempotent while `rerunKey` enables intentional re-runs. Failures schedule `nextRetryAt` with jittered exponential backoff until `attempts > maxRetries` moves the job to `dead`, where `POST /api/jobs/:id/retry` resets its retry budget.
 - Proof: `backend/tests/unit/queueService.test.js` › `never double-claims a job across concurrent workers`, `recovers stale locks past STALE_LOCK_MS`, `retries with backoff up to maxRetries and then marks dead`; `backend/tests/unit/queueLimiter.test.js` › `caps concurrent runs per rule while letting another rule proceed`; `backend/tests/integration/m11Acceptance.integration.test.js`.
 - Commit: 31f70fc / cc1d5df
+
+### A worker must not finish a job it no longer owns
+
+- Why it's hard: stale-lock recovery is what makes the queue survive a crashed worker, but it also means a slow worker can come back after its job was handed to someone else. Updating by `_id` alone let the slow worker's late result overwrite the new run, so a job could show `done` while it was being retried, or the reverse.
+- Options considered: (1) a long lock timeout (only makes the window rarer); (2) a separate lease/version field; (3) use the claim's own `lockedAt` as the lease: finish only with `{_id, status: 'running', lockedAt}`.
+- Decision and why: (3). The claim already writes `lockedAt`, so it doubles as a fencing token with no schema change. A late finisher matches nothing, gets `null` and logs "Job lock lost" instead of writing. The same review made deleted requests terminal (no pointless retries) and gave finished jobs a 7-day TTL.
+- Proof: `backend/tests/integration/m11Hardening.integration.test.js` › `a worker whose lock was taken over cannot finish the job`.
+- Commit: 21ef14e
