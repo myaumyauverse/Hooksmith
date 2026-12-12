@@ -1,0 +1,62 @@
+# Lint, format check, tests with coverage, and a frontend build on every push and pull request.
+# Two jobs: the full check on Node 22 (Vitest needs >= 22.12), and the backend + CLI tests on Node 20,
+# the version Render runs in production (render.yaml).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, test and build (Node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # mongodb-memory-server downloads a real mongod on first use; keep it between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongod-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Backend tests with coverage (80% gate on services/ and lib/)
+        run: npm run test:coverage -w backend
+      - name: Frontend tests
+        run: npm test -w frontend
+      - name: CLI tests
+        run: npm test -w cli
+      - name: Frontend production build
+        run: npm run build -w frontend
+
+  backend-node20:
+    name: Backend and CLI tests (Node 20, as on Render)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongod-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm test -w backend
+      - run: npm test -w cli
