@@ -23,7 +23,7 @@
 
 ## In progress
 
-- Code0 Task 2 wrap-up (human): own diff tests, `CODE0_LOG.md` entry, playbook tick, Git Workspace screenshot.
+- Nothing. Code0 Task 2 is logged (independent checks + mutation table in `CODE0_LOG.md`). No Code0 task is due at M10; next is Task 4 at M13.
 
 ## Next
 
