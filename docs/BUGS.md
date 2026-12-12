@@ -182,3 +182,24 @@ Entry template:
 - Fix: regenerate the lock with `npm install`; CI now runs `npm ci`, so a lock out of step fails the build at once.
 - Regression check: `npm ci --dry-run` succeeds; the CI workflow runs `npm ci` on every push.
 - Commit: `fix(build): add the cli workspace to package-lock.json`
+
+### Job TTL index check raced Mongoose background index creation
+
+- Found by: running the test suite during M13 hardening (`m11Hardening.integration.test.js` failed intermittently).
+- Symptom: `m11Hardening.integration.test.js` › `sets expiresAt on done and dead jobs…` occasionally failed asserting that the `expiresAt` TTL index existed on `Job.collection`.
+- Root cause: `useTestDB()` clears collections between tests, and Mongoose creates schema indexes asynchronously in the background unless `await Job.init()` is awaited before inspecting `Job.collection.indexes()`.
+- Fix: `await Job.init()` before `Job.collection.indexes()` in the test.
+- Regression test: `backend/tests/integration/m11Hardening.integration.test.js` › `sets expiresAt on done and dead jobs, and clears it on retry`.
+- Commit: `fix: address issues found in security review (see docs/BUGS.md)`
+
+### M13 security review (reviewer agent)
+
+- Found by: `.claude/agents/reviewer.md` security review of M13 hardening and M11 rule actions.
+- Symptoms, root causes, fixes, and regression tests:
+  1. **F1 — Unbounded hook limiter keys and no cross-bin IP cap:** `req.path` was used raw in the `/hook` limiter key, so flooding long random slugs grew memory and bypassed per-bin limits by rotating slugs. Fixed with `hookSlugKey()` (decodes, lowercases, maps non-slugs to one `'?'` bucket) and a per-IP total cap (`10×` `RATE_LIMIT_HOOK_PER_MIN`) in `backend/src/routes/index.js`. Proof: `backend/tests/integration/securityReview.integration.test.js` › `finding 1: hook limiter keys are bounded`.
+  2. **F2 — Uncapped live SSE streams per IP and unbuffered replay backpressure:** one IP could hold unlimited SSE connections, and `streamService.openStream` replayed batches without waiting for socket `drain`. Fixed with `capConcurrent` (`MAX_STREAMS_PER_IP`, default `10`, returning `429 TOO_MANY_STREAMS`) and `sink.drain()` between replay batches in `streamService.js` / `streamController.js`. Proof: `backend/tests/integration/securityReview.integration.test.js` › `finding 2: live streams are capped per IP and respect backpressure`.
+  3. **F3 — Bin-creation rate limit bypassed via trailing slash or casing:** `isBinCreate` checked exact `/bins`, missing `/api/bins/` and `/api/BINS`. Fixed by normalising `req.path.replace(/\/+$/, '').toLowerCase() === '/bins'`. Proof: `backend/tests/integration/securityReview.integration.test.js` › `finding 3: the bin-creation limit has no path-spelling bypass`.
+  4. **F4 — Percent-encoded hook slugs got separate rate-limit windows:** `/hook/%61bc` was counted separately from `/hook/abc`. Fixed in `hookSlugKey()` by percent-decoding before lowercasing. Proof: `backend/tests/integration/securityReview.integration.test.js` › `finding 4: the hook limiter has no percent-encoding bypass`.
+  5. **F5 — Rule actions could loop back into Hooksmith:** rules could target `PUBLIC_BASE_URL/hook/...` or bounce through an external domain/proxy back into Hooksmith. Fixed with `isOwnHookUrl()` in `ruleSchemas.js` and `HOP_HEADER` (`x-hooksmith-hops`, `MAX_RULE_HOPS = 3`) propagated by `actionRunner.js` and checked by `ruleService.enqueueMatchingRules` (unreadable/redacted hop headers count as the max). Proof: `backend/tests/integration/securityReview.integration.test.js` › `finding 5: rule actions cannot loop through Hooksmith`.
+  6. **F6 — Request values in URL templates could alter the target hostname:** `encodeURIComponent` leaves `.` unencoded, so `https://api.x.com{{request.query.p}}` with `p=.evil.com/` resolved to `api.x.com.evil.com`, and stored rules lacked a runtime host guard. Fixed with `isFixedHostUrlTemplate()` in `backend/src/lib/urlTemplate.js` enforced in both `ruleSchemas.js` and `actionRunner.renderUrl` (returning `''` at runtime if invalid so `safeFetch` fails the job visibly). Proof: `backend/tests/unit/urlTemplate.test.js` and `backend/tests/integration/securityReview.integration.test.js` › `finding 6: values put into URL templates cannot change the host`.
+- Commit: `fix: address issues found in security review (see docs/BUGS.md)`

@@ -6,7 +6,7 @@ import express from 'express';
 import cors from 'cors';
 import { env } from '../config/env.js';
 import { normalizeIp } from '../lib/rateLimiter.js';
-import { blockIps, rateLimit } from '../middleware/abuse.js';
+import { blockIps, capConcurrent, rateLimit } from '../middleware/abuse.js';
 import { apiRoutes } from './apiRoutes.js';
 import { hookRoutes } from './hookRoutes.js';
 
@@ -15,16 +15,38 @@ const DAY = 24 * 60 * MINUTE;
 
 // Load balancer probes and long-lived live streams are not "calls"; preflights would only double
 // every count (and a 429 on a preflight shows up in the browser as an opaque CORS failure).
-const isUnmetered = (req) =>
-  req.method === 'OPTIONS' ||
-  (req.method === 'GET' && (req.path === '/health' || req.path.endsWith('/stream')));
+const isStream = (req) => req.method === 'GET' && req.path.endsWith('/stream');
+const isUnmetered = (req) => req.method === 'OPTIONS' || req.path === '/health' || isStream(req);
 
-/** First path segment under /hook, i.e. the bin slug (lowercased like the lookup). */
-const hookSlug = (req) => (req.path.split('/')[1] ?? '').toLowerCase();
+// Express matches routes case-insensitively and with an optional trailing slash, so the check
+// must too: "/bins/" and "/BINS" reach createBin as well.
+const isBinCreate = (req) =>
+  req.method === 'POST' && req.path.replace(/\/+$/, '').toLowerCase() === '/bins';
+
+const SLUG_KEY = /^[a-z0-9-]{1,64}$/;
+/**
+ * The bin slug a /hook path will be looked up as: percent-decoded and lowercased like Express and
+ * findActiveBin do, so "/hook/%61bc" and "/hook/ABC" share the window of "/hook/abc". Anything that
+ * cannot be a slug shares one bucket, so random long paths cannot create big or many keys.
+ */
+export function hookSlugKey(path) {
+  let segment = path.split('/')[1] ?? '';
+  try {
+    segment = decodeURIComponent(segment);
+  } catch {
+    return '?';
+  }
+  segment = segment.toLowerCase();
+  return SLUG_KEY.test(segment) ? segment : '?';
+}
+
+/** How many times the per-bin hook limit one IP may send in total across all bins. */
+const HOOK_IP_FACTOR = 10;
 
 /**
- * @param {{ limits?: { hookPerMin?: number, apiPerMin?: number, binCreatePerDay?: number },
- *           blockedIps?: string[], now?: () => number }} [options]  limits of 0 are off
+ * @param {{ limits?: { hookPerMin?: number, apiPerMin?: number, binCreatePerDay?: number,
+ *           streamsPerIp?: number }, blockedIps?: string[], now?: () => number }} [options]
+ *   limits of 0 are off
  */
 export function createRoutes({ limits = {}, blockedIps = [], now } = {}) {
   const routes = Router();
@@ -42,9 +64,18 @@ export function createRoutes({ limits = {}, blockedIps = [], now } = {}) {
   const hookLimit = rateLimit({
     limit: limits.hookPerMin ?? 0,
     windowMs: MINUTE,
-    key: (req) => `${normalizeIp(req.ip)}|${hookSlug(req)}`,
+    key: (req) => `${normalizeIp(req.ip)}|${hookSlugKey(req.path)}`,
     now,
   });
+  // And per IP across all bins, so cycling through slugs (each a database lookup) is bounded too.
+  const hookIpLimit = rateLimit({
+    limit: (limits.hookPerMin ?? 0) * HOOK_IP_FACTOR,
+    windowMs: MINUTE,
+    now,
+  });
+  // Open live streams per IP. Streams are not counted by the API limit (one stream is one long
+  // call), so this is what stops one client from holding hundreds of them.
+  const streamCap = capConcurrent({ limit: limits.streamsPerIp ?? 0 });
 
   routes.use(blockIps(blockedIps));
 
@@ -55,12 +86,14 @@ export function createRoutes({ limits = {}, blockedIps = [], now } = {}) {
     '/api',
     cors({ origin: env.CORS_ORIGIN, exposedHeaders: ['Retry-After'] }),
     (req, res, next) => (isUnmetered(req) ? next() : apiLimit(req, res, next)),
-    (req, res, next) =>
-      req.method === 'POST' && req.path === '/bins' ? binCreateLimit(req, res, next) : next(),
+    (req, res, next) => (isStream(req) ? streamCap(req, res, next) : next()),
+    (req, res, next) => (isBinCreate(req) ? binCreateLimit(req, res, next) : next()),
     express.json({ limit: '256kb' }),
     apiRoutes,
   );
-  routes.use('/hook', hookLimit, hookRoutes);
+  routes.use('/hook', hookIpLimit, hookLimit, hookRoutes);
+  // For tests and diagnostics: how many windows each hook limiter holds.
+  routes.hookLimiters = [hookLimit.limiter, hookIpLimit.limiter];
   return routes;
 }
 
@@ -70,6 +103,7 @@ export const envGuards = () => ({
     hookPerMin: env.RATE_LIMIT_HOOK_PER_MIN,
     apiPerMin: env.RATE_LIMIT_API_PER_MIN,
     binCreatePerDay: env.BIN_CREATE_PER_DAY,
+    streamsPerIp: env.MAX_STREAMS_PER_IP,
   },
   blockedIps: env.BLOCKED_IPS,
 });

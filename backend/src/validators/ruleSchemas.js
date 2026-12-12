@@ -9,6 +9,8 @@ import {
   isSafeHeaderValue,
 } from '../lib/headers.js';
 import { RULE_OPS } from '../services/ruleEngine.js';
+import { env } from '../config/env.js';
+import { isFixedHostUrlTemplate } from '../lib/urlTemplate.js';
 
 export const MAX_RULES_PER_BIN = 10;
 export const MAX_VARS_PER_BIN = 20;
@@ -39,13 +41,40 @@ function isHttpUrl(val) {
   }
 }
 
+// A templated URL must have a fixed host (no templates in the authority; {{vars.name}} may only
+// appear at the very start followed by /, ?, # or end). Request values are URL-encoded at runtime.
 function isTemplatedOrHttpUrl(val) {
   if (!val || /[\r\n\s]/.test(val)) return false;
   if (val.includes('{{') && val.includes('}}')) {
-    return /^(https?:\/\/|\{\{)/i.test(val);
+    return isFixedHostUrlTemplate(val);
   }
   return isHttpUrl(val);
 }
+
+/**
+ * True for a URL that points at this server's own catcher (/hook/...). A rule action sent there
+ * would be captured, match again and run again: a loop. Path compared decoded and lowercased, the
+ * way Express routes it. (Other domains for the same server are stopped by the hop header.)
+ */
+export function isOwnHookUrl(val) {
+  let u;
+  try {
+    u = new URL(val);
+  } catch {
+    return false;
+  }
+  if (u.origin !== new URL(env.PUBLIC_BASE_URL).origin) return false;
+  let path = u.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // keep the raw path
+  }
+  path = path.toLowerCase();
+  return path === '/hook' || path.startsWith('/hook/');
+}
+const OWN_HOOK_MESSAGE = 'must not be a Hooksmith hook URL on this server (it would loop)';
+const notOwnHook = (val) => !isOwnHookUrl(val);
 
 const responseHeaderSchema = z.strictObject({
   key: z
@@ -103,8 +132,16 @@ const respondActionSchema = z.strictObject({
 
 const forwardActionSchema = z.strictObject({
   type: z.literal('forward'),
-  targetUrl: z.string().trim().max(2048).refine(isHttpUrl, 'must be a valid http or https URL'),
+  targetUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine(isHttpUrl, 'must be a valid http or https URL')
+    .refine(notOwnHook, OWN_HOOK_MESSAGE),
 });
+
+const FIXED_HOST_MESSAGE =
+  'must be an http(s) URL with a fixed host (no templates before /, ?, or #; {{vars.name}} only at start)';
 
 const httpRequestActionSchema = z.strictObject({
   type: z.literal('http_request'),
@@ -112,7 +149,8 @@ const httpRequestActionSchema = z.strictObject({
     .string()
     .trim()
     .max(2048)
-    .refine(isTemplatedOrHttpUrl, 'must be an http(s) URL or start with {{vars.name}}'),
+    .refine(isTemplatedOrHttpUrl, FIXED_HOST_MESSAGE)
+    .refine(notOwnHook, OWN_HOOK_MESSAGE),
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('POST'),
   headers: z.array(outboundHeaderSchema).max(20, 'at most 20 headers').default([]),
   body: z.string().max(BODY_MAX, 'must be at most 100KB').default(''),
@@ -125,7 +163,8 @@ const notifyActionSchema = z.strictObject({
     .string()
     .trim()
     .max(2048)
-    .refine(isTemplatedOrHttpUrl, 'must be an http(s) URL or start with {{vars.name}}'),
+    .refine(isTemplatedOrHttpUrl, FIXED_HOST_MESSAGE)
+    .refine(notOwnHook, OWN_HOOK_MESSAGE),
   message: z.string().trim().min(1, 'message is required').max(4000),
 });
 

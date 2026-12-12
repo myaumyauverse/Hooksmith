@@ -21,7 +21,9 @@ export function createApp(guards = envGuards()) {
   if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(createHttpLogger(logger));
-  app.use(createRoutes(guards));
+  const routes = createRoutes(guards);
+  app.locals.hookLimiters = routes.hookLimiters;
+  app.use(routes);
   app.use(notFound);
   app.use(errorHandler);
   return app;

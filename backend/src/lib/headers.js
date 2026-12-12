@@ -39,3 +39,20 @@ const RESERVED_RESPONSE_HEADERS = new Set([
 
 export const isReservedResponseHeader = (name) =>
   RESERVED_RESPONSE_HEADERS.has(String(name).toLowerCase());
+
+// Rule actions (forward, http_request, notify) add this header with the hop count + 1, and rules do
+// not run async actions on a request that already went through MAX_RULE_HOPS hops. This stops a rule
+// that forwards into a Hooksmith bin (directly or through another domain or proxy) from looping.
+export const HOP_HEADER = 'x-hooksmith-hops';
+export const MAX_RULE_HOPS = 3;
+
+/**
+ * Hop count of a captured request: 0 when the header is absent. A present but unreadable value
+ * (garbage, or masked by redaction) counts as the maximum, so an unknown request never loops.
+ */
+export function readHops(headers) {
+  const raw = headers?.[HOP_HEADER];
+  if (raw === undefined || raw === null) return 0;
+  const n = Number(Array.isArray(raw) ? raw[0] : raw);
+  return Number.isInteger(n) && n >= 0 ? n : MAX_RULE_HOPS;
+}

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRuleSchema, updateRuleSchema } from '../../src/validators/ruleSchemas.js';
 
 const validRule = {
@@ -85,5 +86,15 @@ describe('ruleSchemas', () => {
   it('requires at least one field on updateRuleSchema', () => {
     expect(() => updateRuleSchema.parse({})).toThrow();
     expect(updateRuleSchema.parse({ enabled: false })).toEqual({ enabled: false });
+  });
+
+  it('validates all built-in rule templates against createRuleSchema', () => {
+    const templates = JSON.parse(
+      readFileSync(new URL('../../src/templates/rules.json', import.meta.url), 'utf8'),
+    );
+    expect(templates.length).toBeGreaterThanOrEqual(4);
+    for (const tpl of templates) {
+      expect(() => createRuleSchema.parse(tpl.rule)).not.toThrow();
+    }
   });
 });

@@ -16,6 +16,37 @@ export function blockIps(ips = []) {
 }
 
 /**
+ * Caps how many requests one key (the IP) may hold open at once, e.g. live streams. The slot is
+ * released exactly once, when the response closes (finished or caller hung up).
+ * @param {{ limit: number, key?: (req) => string, retryAfterSec?: number }} options  limit 0 = off
+ */
+export function capConcurrent({ limit, key = (req) => normalizeIp(req.ip), retryAfterSec = 30 }) {
+  /** @type {Map<string, number>} only keys with at least one open response */
+  const open = new Map();
+  function capConcurrentMiddleware(req, res, next) {
+    if (!limit) return next();
+    const k = key(req);
+    const count = open.get(k) ?? 0;
+    if (count >= limit) {
+      res.set('Retry-After', String(retryAfterSec));
+      return next(new AppError(429, 'TOO_MANY_STREAMS', 'Too many open live streams, close some'));
+    }
+    open.set(k, count + 1);
+    let released = false;
+    res.on('close', () => {
+      if (released) return;
+      released = true;
+      const left = (open.get(k) ?? 1) - 1;
+      if (left > 0) open.set(k, left);
+      else open.delete(k);
+    });
+    return next();
+  }
+  capConcurrentMiddleware.size = () => open.size;
+  return capConcurrentMiddleware;
+}
+
+/**
  * @param {{ limit: number, windowMs: number, key?: (req) => string, code?: string,
  *           message?: string, now?: () => number }} options  limit 0 = off (passes everything)
  */

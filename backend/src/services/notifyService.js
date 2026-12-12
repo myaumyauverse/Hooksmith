@@ -14,13 +14,13 @@ export function buildNotifyPayload(provider, message) {
 }
 
 export async function sendNotification(
-  { webhookUrl, provider = 'slack', message },
+  { webhookUrl, provider = 'slack', message, headers = {} },
   safeFetchOpts = {},
 ) {
   const payload = buildNotifyPayload(provider, message);
   const res = await safeFetch(webhookUrl, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify(payload),
     ...safeFetchOpts,
   });

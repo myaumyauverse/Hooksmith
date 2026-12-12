@@ -6,6 +6,7 @@ import { CapturedRequest } from '../models/CapturedRequest.js';
 import { AppError } from '../lib/AppError.js';
 import { MAX_RULES_PER_BIN, MAX_VARS_PER_BIN, RERUN_MAX } from '../validators/ruleSchemas.js';
 import { logger } from '../config/logger.js';
+import { MAX_RULE_HOPS, readHops } from '../lib/headers.js';
 import { matchesRule, matchingRules } from './ruleEngine.js';
 import { cancelPendingJobs, enqueueRuleActions } from './queueService.js';
 
@@ -21,6 +22,11 @@ const RULE_TEMPLATES = JSON.parse(
  * @param {object[]} [matched]  rules already matched by the caller, to avoid evaluating twice
  */
 export async function enqueueMatchingRules(bin, record, matched) {
+  // Sent by a rule action that already went through enough Hooksmith bins: store it, act no more.
+  if (readHops(record.headers) >= MAX_RULE_HOPS) {
+    logger.warn({ binSlug: bin.slug }, 'Rule actions skipped: hop limit reached (possible loop)');
+    return;
+  }
   let rules = matched;
   try {
     rules ??= matchingRules(bin.rules, record);

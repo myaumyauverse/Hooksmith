@@ -55,6 +55,8 @@ const schema = z.object({
   RATE_LIMIT_API_PER_MIN: z.coerce.number().int().min(0).optional(),
   // New bins per day; stricter, because bins are the expensive thing to create in bulk.
   BIN_CREATE_PER_DAY: z.coerce.number().int().min(0).optional(),
+  // Live streams one IP may hold open at once (each is one socket and one timer).
+  MAX_STREAMS_PER_IP: z.coerce.number().int().min(0).optional(),
   // Comma-separated exact IPs refused everywhere with 403 (IPv4-mapped IPv6 is unwrapped).
   BLOCKED_IPS: z
     .string()
@@ -72,6 +74,7 @@ const RATE_LIMIT_DEFAULTS = {
   RATE_LIMIT_HOOK_PER_MIN: 120,
   RATE_LIMIT_API_PER_MIN: 300,
   BIN_CREATE_PER_DAY: 20,
+  MAX_STREAMS_PER_IP: 10,
 };
 
 /**

@@ -88,11 +88,23 @@ function evaluate(expr, ctx, env) {
   }
 }
 
+/** Applies options.encode; a value it cannot encode (a lone surrogate) becomes '', never a throw. */
+function encodeValue(env, value, info) {
+  if (!env.encode) return value;
+  try {
+    return String(env.encode(value, info));
+  } catch {
+    return '';
+  }
+}
+
 /**
  * @param {string} template
  * @param {object} ctx  from buildContext
- * @param {{ maxLength?: number, now?: () => number, uuid?: () => string, rng?: () => number }} [options]
- *   now, uuid and rng are injectable for tests
+ * @param {{ maxLength?: number, now?: () => number, uuid?: () => string, rng?: () => number,
+ *           encode?: (value: string, info: { expr: string, atStart: boolean }) => string }} [options]
+ *   now, uuid and rng are injectable for tests; encode transforms each inserted value (URL-encoding
+ *   for URL templates), never the template's own text
  * @returns {string} at most maxLength characters
  */
 export function render(template, ctx, options = {}) {
@@ -114,7 +126,9 @@ export function render(template, ctx, options = {}) {
       out += template.slice(i);
       break;
     }
-    out += template.slice(i, open) + evaluate(template.slice(open + 2, close), ctx, env);
+    const expr = template.slice(open + 2, close);
+    const value = evaluate(expr, ctx, env);
+    out += template.slice(i, open) + encodeValue(env, value, { expr, atStart: open === 0 });
     i = close + 2;
   }
   return out.slice(0, env.maxLength);

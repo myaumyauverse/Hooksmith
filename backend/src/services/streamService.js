@@ -27,7 +27,10 @@ function textOf(message) {
 
 /**
  * @param {string} slug
- * @param {{ write: (text: string) => void, end: () => void }} sink
+ * @param {{ write: (text: string) => boolean|void, end: () => void,
+ *           drain?: () => Promise<void> }} sink  write returns false when the client's buffer is
+ *   full; drain then resolves once it has room (or the stream closed). Replay waits for it between
+ *   batches, so a client that does not read cannot make the server buffer a whole bin.
  * @param {{ lastEventId?: number|null, heartbeatMs?: number }} [options]
  * @returns {{ close: () => void, ready: Promise<void> }} close is idempotent; ready settles once the
  *   replay is done and the stream is live (for tests)
@@ -38,8 +41,10 @@ export function openStream(slug, sink, { lastEventId = null, heartbeatMs } = {})
   let held = [];
   const replayed = new Set();
 
+  let full = false;
   const write = (text) => {
-    if (!closed) sink.write(text);
+    if (closed) return;
+    if (sink.write(text) === false) full = true;
   };
 
   const unsubscribe = requestEvents.subscribe(slug, {
@@ -74,6 +79,11 @@ export function openStream(slug, sink, { lastEventId = null, heartbeatMs } = {})
           replayed.add(item.seq);
         }
         if (items.length < REPLAY_BATCH) break;
+        if (full && sink.drain) {
+          await sink.drain();
+          full = false;
+          if (closed) return;
+        }
         after = items[items.length - 1].seq;
       }
     }

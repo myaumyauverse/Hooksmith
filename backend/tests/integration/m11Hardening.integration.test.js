@@ -81,6 +81,7 @@ describe('queue: finished jobs expire', () => {
     ).catch(() => null);
     expect(pending).toBeNull(); // not running any more: nothing to do
 
+    await Job.init();
     const indexes = await Job.collection.indexes();
     expect(indexes.some((i) => i.key.expiresAt === 1 && i.expireAfterSeconds === 0)).toBe(true);
   });

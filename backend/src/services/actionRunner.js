@@ -6,6 +6,8 @@ import { logger } from '../config/logger.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { safeFetch } from '../lib/safeFetch.js';
 import { buildContext, render } from '../lib/templating.js';
+import { HOP_HEADER, readHops } from '../lib/headers.js';
+import { isFixedHostUrlTemplate } from '../lib/urlTemplate.js';
 import { sendNotification } from './notifyService.js';
 import { toPublicRequest } from './requestService.js';
 
@@ -16,13 +18,28 @@ function bodyFromRequest(request) {
   return request.isBinary ? Buffer.from(request.rawBody, 'base64') : request.rawBody;
 }
 
-function forwardHeaders(rawHeaders) {
+function forwardHeaders(rawHeaders, hop) {
   const out = {};
   for (const [k, v] of Object.entries(rawHeaders ?? {})) {
-    if (String(k).toLowerCase() === 'expect') continue;
+    const name = String(k).toLowerCase();
+    if (name === 'expect' || name === HOP_HEADER) continue;
     out[k] = v;
   }
+  out[HOP_HEADER] = hop;
   return out;
+}
+
+/**
+ * Renders a URL template so request data cannot change where the request goes: rejects templates
+ * whose host is not fixed (returning '' so safeFetch fails the job), and URL-encodes every value
+ * except a {{vars.x}} at the very start, which is how an owner supplies a base URL.
+ */
+export function renderUrl(template, ctx) {
+  if (!isFixedHostUrlTemplate(template)) return '';
+  return render(template, ctx, {
+    encode: (value, { atStart, expr }) =>
+      atStart && expr.trim().startsWith('vars.') ? value : encodeURIComponent(value),
+  });
 }
 
 function renderHeaders(headerList, ctx) {
@@ -102,29 +119,31 @@ export async function runAction(job, { safeFetchOpts = {} } = {}) {
 
   const action = job.action ?? {};
   const ctx = buildContext(captured, bin);
+  // Next hop count, sent with every action so a chain through Hooksmith bins ends (see headers.js).
+  const hop = String(readHops(captured.headers) + 1);
   let outcome;
 
   if (action.type === 'forward') {
     const res = await safeFetch(action.targetUrl, {
       method: captured.method,
-      headers: forwardHeaders(captured.headers),
+      headers: forwardHeaders(captured.headers, hop),
       body: bodyFromRequest(captured),
       ...safeFetchOpts,
     });
     outcome = toOutcome(res);
   } else if (action.type === 'http_request') {
-    const url = render(String(action.url ?? ''), ctx);
-    const headers = renderHeaders(action.headers, ctx);
+    const url = renderUrl(String(action.url ?? ''), ctx);
+    const headers = { ...renderHeaders(action.headers, ctx), [HOP_HEADER]: hop };
     const method = String(action.method ?? 'POST').toUpperCase();
     const body =
       method === 'GET' || method === 'HEAD' ? undefined : render(String(action.body ?? ''), ctx);
     const res = await safeFetch(url, { method, headers, body, ...safeFetchOpts });
     outcome = toOutcome(res);
   } else if (action.type === 'notify') {
-    const webhookUrl = render(String(action.webhookUrl ?? ''), ctx);
+    const webhookUrl = renderUrl(String(action.webhookUrl ?? ''), ctx);
     const message = render(String(action.message ?? ''), ctx);
     outcome = await sendNotification(
-      { webhookUrl, provider: action.provider, message },
+      { webhookUrl, provider: action.provider, message, headers: { [HOP_HEADER]: hop } },
       safeFetchOpts,
     );
   } else {

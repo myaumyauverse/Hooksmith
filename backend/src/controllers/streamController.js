@@ -20,7 +20,21 @@ export async function streamRequests(req, res) {
 
   const stream = streamService.openStream(
     bin.slug,
-    { write: (text) => res.write(text), end: () => res.end() },
+    {
+      write: (text) => res.write(text),
+      end: () => res.end(),
+      // Resolves when the socket can take more, or when the caller hung up (so replay stops).
+      drain: () =>
+        new Promise((resolve) => {
+          const done = () => {
+            res.off('drain', done);
+            res.off('close', done);
+            resolve();
+          };
+          res.on('drain', done);
+          res.on('close', done);
+        }),
+    },
     { lastEventId },
   );
   // res 'close' fires when the caller hangs up (or after end); this releases the listener and timer.

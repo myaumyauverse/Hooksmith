@@ -82,13 +82,15 @@ Part of `PATCH /api/bins/:slug` (manage token): `{ "redaction": { "headers": ["a
 
 Counted per client IP (`req.ip`, so `TRUST_PROXY` must be right when hosted), in memory per process:
 
-| Scope                                                    | Default      | Env                       | Code                 |
-| -------------------------------------------------------- | ------------ | ------------------------- | -------------------- |
-| `/hook/:slug`, per IP **and bin**                        | 120 / minute | `RATE_LIMIT_HOOK_PER_MIN` | `RATE_LIMITED`       |
-| `/api/*` (not `/api/health`, live streams or preflights) | 300 / minute | `RATE_LIMIT_API_PER_MIN`  | `RATE_LIMITED`       |
-| `POST /api/bins`                                         | 20 / day     | `BIN_CREATE_PER_DAY`      | `BIN_CREATE_LIMITED` |
+| Scope                                                    | Default                | Env                       | Code                 |
+| -------------------------------------------------------- | ---------------------- | ------------------------- | -------------------- |
+| `/hook/:slug`, per IP **and bin**                        | 120 / minute           | `RATE_LIMIT_HOOK_PER_MIN` | `RATE_LIMITED`       |
+| `/hook/*`, per IP total across all bins                  | 10× per-bin (1200/min) | `RATE_LIMIT_HOOK_PER_MIN` | `RATE_LIMITED`       |
+| `/api/*` (not `/api/health`, live streams or preflights) | 300 / minute           | `RATE_LIMIT_API_PER_MIN`  | `RATE_LIMITED`       |
+| `POST /api/bins`                                         | 20 / day               | `BIN_CREATE_PER_DAY`      | `BIN_CREATE_LIMITED` |
+| `GET /api/bins/:slug/stream` (concurrent per IP)         | 10 open streams        | `MAX_STREAMS_PER_IP`      | `TOO_MANY_STREAMS`   |
 
-A refused call gets `429` with `Retry-After` (seconds; exposed to the browser through CORS) (no `details`: that field is only ever a list of field errors). A webhook refused this way is **not stored**. `0` turns a limit off.
+A refused call gets `429` with `Retry-After` (seconds; exposed to the browser through CORS) (no `details`: that field is only ever a list of field errors). A webhook refused this way is **not stored**. Exceeding `MAX_STREAMS_PER_IP` returns `429 TOO_MANY_STREAMS` (`Retry-After: 30`); closing a stream frees its slot immediately. `0` turns any limit off.
 
 Addresses in `BLOCKED_IPS` get `403 BLOCKED_IP` on every route, before any body is read.
 
@@ -363,7 +365,8 @@ Every endpoint here needs `X-Manage-Token`, except the template list. Rule targe
   - `forward` `{targetUrl}`: re-sends the original method, headers and body.
   - `http_request` `{method, url, headers, body}`: all templated.
   - `notify` `{provider: slack|discord|generic, webhookUrl, message}`.
-- Async actions (`forward`, `http_request`, `notify`) run as durable jobs, always through `safeFetch` (SSRF guard, 10s timeout). URLs must be `http(s)` or start with `{{vars.name}}`.
+- Async actions (`forward`, `http_request`, `notify`) run as durable jobs, always through `safeFetch` (SSRF guard, 10s timeout).
+- **URL templates & loop protection:** templated URLs in `http_request` and `notify` must keep a fixed host (no `{{...}}` in the authority before `/`, `?`, or `#`; `{{vars.name}}` is allowed only at the start followed by `/`, `?`, `#`, or end of string), and request values are URL-encoded. Rules refuse `/hook/...` targets on `PUBLIC_BASE_URL`, and every outbound rule action sends `x-hooksmith-hops` (`+1` per hop); async rule actions stop once a request reaches `MAX_RULE_HOPS` (`3`) hops (an unreadable hop header counts as `3`).
 - Rules run for every stored request: real hits, test webhooks, and hits answered `503` because no held-connection slot was free.
 
 ### Re-run on past requests
