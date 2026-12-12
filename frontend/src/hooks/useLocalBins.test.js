@@ -22,6 +22,16 @@ describe('useLocalBins', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toHaveLength(2);
   });
 
+  it('saveToken imports a token, keeping the saved name and moving the bin to the top', () => {
+    const { result } = renderHook(() => useLocalBins());
+    act(() => result.current.addBin({ slug: 'a', manageToken: undefined, name: 'Mine' }));
+    act(() => result.current.addBin({ slug: 'b', manageToken: 't2' }));
+    act(() => result.current.saveToken('a', 't9'));
+    expect(result.current.bins[0]).toMatchObject({ slug: 'a', manageToken: 't9', name: 'Mine' });
+    act(() => result.current.saveToken('new', 't7'));
+    expect(findLocalBin('new').manageToken).toBe('t7');
+  });
+
   it('removes a bin', () => {
     const { result } = renderHook(() => useLocalBins());
     act(() => result.current.addBin({ slug: 'a', manageToken: 't' }));

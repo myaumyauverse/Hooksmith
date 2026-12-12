@@ -55,3 +55,7 @@ export const verifySignature = (id, overrides, manageToken) =>
     body: overrides,
     manageToken,
   });
+
+/** Resolves (204) when the token manages this bin; rejects with ApiError 401/403/404 otherwise. */
+export const checkManageToken = (slug, manageToken, opts) =>
+  request(`/api/bins/${enc(slug)}/manage`, { manageToken, ...opts });

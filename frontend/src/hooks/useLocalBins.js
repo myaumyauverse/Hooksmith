@@ -38,11 +38,26 @@ export function useLocalBins() {
     setBins(next);
   }, []);
 
+  // Import from an edit link: keeps the saved name and moves the bin to the top.
+  const saveToken = useCallback((slug, manageToken) => {
+    const saved = loadBins();
+    const old = saved.find((b) => b.slug === slug);
+    const entry = {
+      ...old,
+      slug,
+      manageToken,
+      createdAt: old?.createdAt ?? new Date().toISOString(),
+    };
+    const next = [entry, ...saved.filter((b) => b.slug !== slug)].slice(0, MAX_BINS);
+    persist(next);
+    setBins(next);
+  }, []);
+
   const removeBin = useCallback((slug) => {
     const next = loadBins().filter((b) => b.slug !== slug);
     persist(next);
     setBins(next);
   }, []);
 
-  return { bins, addBin, removeBin };
+  return { bins, addBin, saveToken, removeBin };
 }

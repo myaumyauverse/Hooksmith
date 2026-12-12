@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
-import { findLocalBin } from '../hooks/useLocalBins.js';
+import { useLocalBins } from '../hooks/useLocalBins.js';
+import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
 import { HISTORY_MAX } from '../hooks/useReplay.js';
 import TopBar from '../components/layout/TopBar.jsx';
@@ -10,6 +11,7 @@ import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
 import DiffModal from '../components/diff/DiffModal.jsx';
+import ShareModal from '../components/share/ShareModal.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
@@ -23,8 +25,10 @@ export default function BinWorkspace() {
   const { bin, loading, error, notFound, retry, setBin } = useBin(slug);
   const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
-  // Read once per bin, not on every render (new requests re-render the page).
-  const manageToken = useMemo(() => findLocalBin(slug)?.manageToken, [slug]);
+  const { bins, saveToken } = useLocalBins();
+  const manageToken = useMemo(() => bins.find((b) => b.slug === slug)?.manageToken, [bins, slug]);
+  const [sharing, setSharing] = useState(false);
+  const closeShare = useCallback(() => setSharing(false), []);
   const [editingResponse, setEditingResponse] = useState(false);
   const closeResponse = useCallback(() => setEditingResponse(false), []);
   const [editingSignature, setEditingSignature] = useState(false);
@@ -33,6 +37,13 @@ export default function BinWorkspace() {
   const [comparing, setComparing] = useState(null);
   const closeCompare = useCallback(() => setComparing(null), []);
   const { showToast } = useToast();
+  useShareImport(slug, {
+    onImported: (token) => {
+      saveToken(slug, token);
+      showToast('Edit link accepted: this browser can now manage the bin', 'success');
+    },
+    onRefused: (reason) => showToast(reason, 'error'),
+  });
   const { updateRequest } = inbox;
   const addReplay = useCallback(
     (id, entry) =>
@@ -68,6 +79,9 @@ export default function BinWorkspace() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar hookUrl={bin.hookUrl}>
+        <Button variant="secondary" onClick={() => setSharing(true)}>
+          Share
+        </Button>
         <Button
           variant="secondary"
           onClick={() => setEditingResponse(true)}
@@ -144,6 +158,7 @@ export default function BinWorkspace() {
           )
         }
       />
+      {sharing && <ShareModal slug={slug} manageToken={manageToken} onClose={closeShare} />}
       {comparing && (
         <DiffModal slug={slug} a={comparing.a} b={comparing.b} onClose={closeCompare} />
       )}
