@@ -230,3 +230,25 @@ Entry template:
 - Decision and why: (2). `redactRecord` copies only the containers on the way to a match. It masks headers, `parsedBody` and `rawBody`: JSON is written back compactly, forms are rebuilt. Path segments are validated on save, `*` matches one level, arrays take only numeric indexes, and keys are written with `defineProperty` so `__proto__` stays data. Because every view reads the stored document, none of them needs its own masking.
 - Proof: `backend/tests/integration/redaction.integration.test.js` › `never lets a secret reach the database, the live stream, export, curl or diff`, `checks the signature on the original bytes`; `m10Edges` › `a templated reply cannot echo a redacted header`; `backend/tests/unit/redact.test.js` › `never follows or writes prototypes`.
 - Commit: f5ea276
+
+### A form builder whose output is pasted into other people's sites
+
+- Why it's hard: every label, name, placeholder, option and hidden value is typed by the user, and the output is HTML that ends up on a real page. A label like `"><script>` must stay text in both the copied HTML and the live preview, and the preview must not look different from what gets pasted.
+- Options considered: (1) build the HTML string and show it in the preview with `dangerouslySetInnerHTML` or an iframe `srcdoc`; (2) build the HTML from a fixed template where every value goes through one `escapeHtml`, and render the preview separately as React elements from the same field model.
+- Decision and why: (2). CLAUDE.md bans `dangerouslySetInnerHTML`, and one model behind two renderers keeps them in step without ever parsing user text as markup. `escapeHtml` covers `& < > " '`, all attributes are double-quoted, field names must match `^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`, and Copy/Send stay disabled while anything is invalid. Preview colours are inline styles, not Tailwind classes, because dark mode remaps the palette and the preview must look like the pasted form. Submitting the preview sends a real urlencoded POST to the bin.
+- Proof: `frontend/src/lib/formBuilder.test.js` › `escapes every user value, so nothing can break out into markup` (parsed with `DOMParser`: no `<script>`, values intact); `frontend/src/pages/FormBuilder.test.jsx` › `shows user text as text in the preview, never as markup`.
+- Commit: f881756
+
+### Forwarding to localhost without opening an SSRF hole
+
+- Why it's hard: people want captured webhooks delivered to `http://localhost:3000` on their own machine. The server cannot reach that, and must not: its outbound HTTP goes through `safeFetch`, which blocks private addresses on purpose. Forwarding from the browser solves reachability, but brings new risks. A target that is itself a bin creates an endless loop. A burst of webhooks can hammer the target. Loading older pages or switching forwarding on must not re-send history.
+- Options considered: (1) server-side forwarding with an exception for private targets (re-opens SSRF on a public server); (2) wait for the M12 CLI; (3) browser-side `fetch` with guards.
+- Decision and why: (3), with M12's CLI still the answer for when the tab is closed. Each new request is sent with its method, headers and body. Headers the browser forbids or controls are dropped, as are hop-by-hop and proxy headers. GET and HEAD go without a body, and binary bodies are base64-decoded. Guards:
+  - **Loops:** any URL on the API origin under `/hook/` is refused.
+  - **History:** only requests with a seq above a baseline are sent. The baseline moves up while forwarding is off, so "Load older" and switching on never re-send history.
+  - **Load:** at most 4 requests in flight. More than 60 in a minute switches forwarding off and says so.
+  - **Timeouts and cleanup:** each fetch has a 15s timeout, and in-flight fetches abort on unmount or a bin change.
+  - **CORS:** CORS failures are reported plainly ("blocked or unreachable"), because the browser hides the reason on purpose.
+- Also found while writing it: a second effect that reset the baseline when forwarding was switched on ran after the forwarding effect, so the first new request became the baseline and was silently skipped. That effect was removed. Test: `switching on starts from now: the first new arrival is sent, nothing earlier`.
+- Proof: `frontend/src/hooks/useBrowserForward.test.js` (backlog never sent, older pages never sent, concurrency cap, flood trip, abort on unmount); `frontend/src/lib/browserForward.test.js` › `refuses any Hooksmith hook URL, so forwarding cannot loop`.
+- Commit: f730297
