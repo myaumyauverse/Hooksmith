@@ -10,6 +10,7 @@ import {
   isSafeHeaderName,
   isSafeHeaderValue,
 } from '../lib/headers.js';
+import { MAX_DELAY_MS } from '../lib/delay.js';
 
 export const createBinSchema = z.strictObject({
   name: z.string().trim().max(100).optional(),
@@ -58,6 +59,8 @@ const responseConfigSchema = z
     body: z.string().max(RESPONSE_BODY_MAX, 'must be at most 100KB'),
     headers: z.array(responseHeaderSchema).max(20, 'at most 20 headers'),
     cors: z.boolean(),
+    delayMs: z.number().int().min(0).max(MAX_DELAY_MS),
+    jitterPct: z.number().int().min(0).max(50),
   })
   .partial();
 

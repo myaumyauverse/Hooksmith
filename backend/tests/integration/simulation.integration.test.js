@@ -77,3 +77,36 @@ describe('CORS preflight', () => {
     expect((await request(app).options(`/hook/${slug}`)).status).toBe(202);
   });
 });
+
+describe('response delay', () => {
+  it('holds the response for the configured delay and records it', async () => {
+    const slug = await configuredBin({ response: { delayMs: 150 } });
+    const started = performance.now();
+    const res = await request(app).post(`/hook/${slug}`).send({});
+    expect(res.status).toBe(200);
+    expect(performance.now() - started).toBeGreaterThanOrEqual(140);
+    expect((await latest(slug)).responseLatencyMs).toBe(150);
+  });
+
+  it('stores the request before the delay ends', async () => {
+    const slug = await configuredBin({ response: { delayMs: 400 } });
+    const pending = request(app).post(`/hook/${slug}`).send({ early: true });
+    const done = pending.then((r) => r);
+    let stored = null;
+    for (let i = 0; i < 30 && !stored; i += 1) {
+      await new Promise((r) => setTimeout(r, 10));
+      stored = await latest(slug);
+    }
+    expect(stored?.parsedBody).toEqual({ early: true });
+    expect((await done).status).toBe(200);
+  });
+
+  it('rejects delays over 30s and jitter over 50%', async () => {
+    const { slug, manageToken } = await createTestBin();
+    const patch = (body) =>
+      request(app).patch(`/api/bins/${slug}`).set('X-Manage-Token', manageToken).send(body);
+    expect((await patch({ response: { delayMs: 30_001 } })).status).toBe(400);
+    expect((await patch({ response: { jitterPct: 51 } })).status).toBe(400);
+    expect((await patch({ response: { delayMs: 30_000, jitterPct: 50 } })).status).toBe(200);
+  });
+});
