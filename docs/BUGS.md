@@ -93,3 +93,12 @@ Entry template:
 - Fix: `lib/listen.js` wraps `app.listen` in a promise; `EADDRINUSE` becomes one `PORT_IN_USE` error, and `server.js` logs it as a single line ("Port 5000 is already in use. Stop the other process using it … or set PORT in .env.") and exits 1.
 - Regression test: `backend/tests/unit/listen.test.js` › `turns a busy port into one clear error instead of a crash`.
 - Commit: 113972d
+
+### Forget silently threw away a bin's only manage token
+
+- Found by: manual browser test after M4. An alias was "already in use", but the bin was missing from "Your recent bins": it had been forgotten, and with it the only way to manage it.
+- Symptom: one click on **Forget** removed the bin from the Landing list with no warning. The bin stayed live on the server, but this browser could no longer change its response or clear its requests, and its alias stayed taken until it expired. The label suggested a harmless or a deleting action; it was neither.
+- Root cause: the local list is the only copy of each manage token (the server stores just its hash and shows the token once), but `Landing.jsx` called `removeBin` directly on click, without explaining what is lost.
+- Fix: `confirmForget` asks first, saying the bin stays live and that it can no longer be changed from this browser; cancelling keeps the entry. The button's tooltip says it does not delete the bin. A real Delete stays planned for M13.
+- Regression test: `frontend/src/pages/Landing.test.jsx` › `warns before forgetting and keeps the bin when cancelled` and `explains on hover that Forget does not delete the bin` (both failed before the fix), plus `forgets the bin once confirmed`.
+- Commit: 8a7ef24
