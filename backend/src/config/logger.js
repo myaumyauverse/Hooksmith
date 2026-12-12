@@ -8,7 +8,12 @@ const options = { level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL };
 if (env.NODE_ENV === 'development') {
   options.transport = {
     target: 'pino-pretty',
-    options: { colorize: true, translateTime: 'HH:MM:ss' },
+    options: {
+      colorize: true,
+      translateTime: 'HH:MM:ss',
+      // Request lines already say "GET /path 200 3ms"; the structured fields stay in JSON logs.
+      ignore: 'pid,hostname,req,res,responseTime',
+    },
   };
 }
 
