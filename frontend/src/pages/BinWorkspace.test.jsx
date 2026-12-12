@@ -6,6 +6,7 @@ import BinWorkspace from './BinWorkspace.jsx';
 import { ToastProvider } from '../components/common/Toast.jsx';
 import { STORAGE_KEY } from '../hooks/useLocalBins.js';
 import {
+  checkManageToken,
   clearRequests,
   getBin,
   listRequests,
@@ -14,6 +15,7 @@ import {
 } from '../api/endpoints.js';
 
 vi.mock('../api/endpoints.js', () => ({
+  checkManageToken: vi.fn(),
   getBin: vi.fn(),
   listRequests: vi.fn(),
   sendTestWebhook: vi.fn(),
@@ -43,10 +45,10 @@ beforeEach(() => {
   listRequests.mockImplementation(async () => ({ items: [...stored], nextCursor: null }));
 });
 
-function renderWorkspace() {
+function renderWorkspace(url = '/b/abc') {
   const user = userEvent.setup();
   render(
-    <MemoryRouter initialEntries={['/b/abc']}>
+    <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <Routes>
           <Route path="/b/:slug" element={<BinWorkspace />} />
@@ -153,5 +155,40 @@ describe('BinWorkspace', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('Response saved')).toBeInTheDocument();
     expect(getBin).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('BinWorkspace: share links', () => {
+  const TOKEN = 'd4'.repeat(32);
+
+  it('imports a valid edit link: saves the token and unlocks the manage actions', async () => {
+    checkManageToken.mockResolvedValue(null);
+    renderWorkspace(`/b/abc#manage=${TOKEN}`);
+    expect(await screen.findByText(/Edit link accepted/)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))[0]).toMatchObject({
+      slug: 'abc',
+      manageToken: TOKEN,
+    });
+    expect(await screen.findByRole('button', { name: 'Clear' })).toBeInTheDocument();
+    expect(screen.queryByText('View only')).toBeNull();
+  });
+
+  it('refuses a wrong edit link and saves nothing', async () => {
+    checkManageToken.mockRejectedValue(Object.assign(new Error('bad'), { status: 403 }));
+    renderWorkspace(`/b/abc#manage=${TOKEN}`);
+    expect(await screen.findByText(/not valid for this bin/)).toBeInTheDocument();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(screen.getByText('View only')).toBeInTheDocument();
+  });
+
+  it('opens the share modal from the top bar', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ slug: 'abc', manageToken: TOKEN }]));
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    expect(screen.getByRole('dialog', { name: 'Share this bin' })).toBeInTheDocument();
+    expect(screen.getByTestId('share-edit')).toHaveValue(
+      `${window.location.origin}/b/abc#manage=${TOKEN}`,
+    );
   });
 });
