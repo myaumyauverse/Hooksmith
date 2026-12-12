@@ -48,6 +48,7 @@ function makeState(overrides = {}) {
     refreshJobs: vi.fn(),
     addRule: vi.fn(async () => ({})),
     toggleRule: vi.fn(async () => ({})),
+    saveRule: vi.fn(async () => ({})),
     removeRule: vi.fn(async () => ({})),
     rerun: vi.fn(async () => ({ matched: 2, enqueued: 2 })),
     retry: vi.fn(async () => ({})),
@@ -113,5 +114,93 @@ describe('RulesModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(state.removeVar).toHaveBeenCalledWith('discord_webhook');
+  });
+
+  it('edits an existing rule, keeping its fields and saving new headers', async () => {
+    const user = userEvent.setup();
+    const state = makeState({
+      rules: [
+        {
+          id: 'r1',
+          name: 'Call API',
+          enabled: true,
+          match: 'all',
+          conditions: [{ path: 'method', op: 'eq', value: 'POST' }],
+          actions: [
+            {
+              type: 'http_request',
+              method: 'POST',
+              url: '{{vars.api}}',
+              headers: [{ key: 'X-Key', value: '{{vars.key}}' }],
+              body: '{}',
+            },
+          ],
+          queue: { concurrency: 2, ratePerMin: 30, maxRetries: 0 },
+        },
+      ],
+    });
+    const onNotice = vi.fn();
+    render(<RulesModal rulesState={state} onClose={vi.fn()} onNotice={onNotice} />);
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const headers = screen.getByLabelText('Request headers');
+    expect(headers).toHaveValue('X-Key: {{vars.key}}');
+    await user.type(headers, '\nX-Env: test');
+    await user.click(screen.getByRole('button', { name: 'Save rule' }));
+    expect(state.saveRule).toHaveBeenCalledWith('r1', {
+      name: 'Call API',
+      match: 'all',
+      conditions: [{ path: 'method', op: 'eq', value: 'POST' }],
+      actions: [
+        {
+          type: 'http_request',
+          method: 'POST',
+          url: '{{vars.api}}',
+          headers: [
+            { key: 'X-Key', value: '{{vars.key}}' },
+            { key: 'X-Env', value: 'test' },
+          ],
+          body: '{}',
+        },
+      ],
+      queue: { concurrency: 2, ratePerMin: 30, maxRetries: 0 },
+    });
+    expect(onNotice).toHaveBeenCalledWith('Rule saved');
+  });
+
+  it('shows a malformed header line instead of saving', async () => {
+    const user = userEvent.setup();
+    const state = makeState();
+    render(<RulesModal rulesState={state} onClose={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'New rule' }));
+    await user.type(screen.getByLabelText('Rule name'), 'x');
+    await user.selectOptions(screen.getByLabelText('Action 1 type'), 'http_request');
+    await user.type(screen.getByLabelText('Request headers'), 'no colon here');
+    await user.click(screen.getByRole('button', { name: 'Save rule' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Header line 1');
+    expect(state.addRule).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed re-run instead of failing silently', async () => {
+    const user = userEvent.setup();
+    const state = makeState({ rerun: vi.fn(async () => Promise.reject(new Error('Server down'))) });
+    const onNotice = vi.fn();
+    render(<RulesModal rulesState={state} onClose={vi.fn()} onNotice={onNotice} />);
+    await user.click(screen.getByRole('button', { name: 'Re-run' }));
+    expect(onNotice).toHaveBeenCalledWith('Server down', 'error');
+  });
+
+  it('asks before deleting a rule', async () => {
+    const user = userEvent.setup();
+    const state = makeState();
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    render(<RulesModal rulesState={state} onClose={vi.fn()} onNotice={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(state.removeRule).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(state.removeRule).toHaveBeenCalledWith('r1');
+    confirm.mockRestore();
   });
 });

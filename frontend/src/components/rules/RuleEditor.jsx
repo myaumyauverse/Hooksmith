@@ -1,124 +1,211 @@
-// Why: form to author a new M11 automation rule or pre-fill from a built-in template.
+// Why: form to create or edit one M11 automation rule, optionally pre-filled from a built-in
+// template. State conversion lives in lib/ruleForm.js so no field (e.g. headers) is lost on save.
 import { useState } from 'react';
 import Button from '../common/Button.jsx';
-
-const OPS = ['eq', 'neq', 'contains', 'startsWith', 'exists', 'gt', 'lt', 'in'];
-const ACTION_TYPES = [
-  ['respond', 'Respond (sync override)'],
-  ['forward', 'Forward (passthrough)'],
-  ['http_request', 'HTTP request (templated)'],
-  ['notify', 'Notify (Slack / Discord / Generic)'],
-];
-
-const EMPTY_COND = { path: 'body.type', op: 'eq', value: '' };
-const defaultAction = (type) => {
-  switch (type) {
-    case 'respond':
-      return { type: 'respond', status: 200, contentType: 'application/json', body: '{"ok":true}' };
-    case 'forward':
-      return { type: 'forward', targetUrl: 'http://localhost:3000/webhook' };
-    case 'http_request':
-      return {
-        type: 'http_request',
-        method: 'POST',
-        url: 'https://example.com/hook',
-        body: '{"event":"{{request.body.type}}"}',
-      };
-    case 'notify':
-      return {
-        type: 'notify',
-        provider: 'discord',
-        webhookUrl: '{{vars.discord_webhook}}',
-        message: 'Webhook received on {{request.path}}',
-      };
-    default:
-      return { type: 'forward', targetUrl: '' };
-  }
-};
+import {
+  ACTION_TYPES,
+  HTTP_METHODS,
+  OPS,
+  defaultAction,
+  emptyCondition,
+  formToRule,
+  ruleToForm,
+} from '../../lib/ruleForm.js';
 
 const field =
   'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm focus:border-indigo-500 focus:outline-none';
 
-export default function RuleEditor({ templates = [], onCreate, onCancel }) {
-  const [name, setName] = useState('');
-  const [match, setMatch] = useState('all');
-  const [conditions, setConditions] = useState([{ ...EMPTY_COND }]);
-  const [actions, setActions] = useState([defaultAction('forward')]);
-  const [concurrency, setConcurrency] = useState('1');
-  const [ratePerMin, setRatePerMin] = useState('60');
-  const [maxRetries, setMaxRetries] = useState('3');
+function HeadersField({ label, value, onChange }) {
+  return (
+    <textarea
+      aria-label={label}
+      rows={2}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={'Header-Name: value (one per line, templates allowed)'}
+      className={`${field} font-mono`}
+    />
+  );
+}
+
+function ActionFields({ action: a, onChange }) {
+  const set = (key) => (e) => onChange({ [key]: e.target.value });
+  switch (a.type) {
+    case 'respond':
+      return (
+        <div className="grid grid-cols-3 gap-2">
+          <input
+            aria-label="Response status"
+            type="number"
+            min={200}
+            max={599}
+            value={a.status}
+            onChange={set('status')}
+            className={field}
+          />
+          <input
+            aria-label="Response content type"
+            value={a.contentType}
+            onChange={set('contentType')}
+            className={`${field} col-span-2 font-mono`}
+          />
+          <textarea
+            aria-label="Response body"
+            rows={2}
+            value={a.body}
+            onChange={set('body')}
+            className={`${field} col-span-3 font-mono`}
+          />
+          <div className="col-span-3">
+            <HeadersField
+              label="Response headers"
+              value={a.headersText}
+              onChange={(headersText) => onChange({ headersText })}
+            />
+          </div>
+        </div>
+      );
+    case 'forward':
+      return (
+        <input
+          aria-label="Forward target URL"
+          type="url"
+          value={a.targetUrl}
+          onChange={set('targetUrl')}
+          placeholder="http://localhost:3000/webhook"
+          className={`${field} font-mono`}
+        />
+      );
+    case 'http_request':
+      return (
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-4 gap-1.5">
+            <select
+              aria-label="HTTP method"
+              value={a.method}
+              onChange={set('method')}
+              className={field}
+            >
+              {HTTP_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Request URL"
+              value={a.url}
+              onChange={set('url')}
+              placeholder="https://example.com/hook or {{vars.url}}"
+              className={`${field} col-span-3 font-mono`}
+            />
+          </div>
+          <HeadersField
+            label="Request headers"
+            value={a.headersText}
+            onChange={(headersText) => onChange({ headersText })}
+          />
+          <textarea
+            aria-label="Request body"
+            rows={2}
+            value={a.body}
+            onChange={set('body')}
+            className={`${field} font-mono`}
+          />
+        </div>
+      );
+    default:
+      return (
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
+            <select
+              aria-label="Notify provider"
+              value={a.provider}
+              onChange={set('provider')}
+              className={field}
+            >
+              <option value="discord">Discord</option>
+              <option value="slack">Slack</option>
+              <option value="generic">Generic JSON</option>
+            </select>
+            <input
+              aria-label="Webhook URL"
+              value={a.webhookUrl}
+              onChange={set('webhookUrl')}
+              placeholder="{{vars.discord_webhook}}"
+              className={`${field} col-span-2 font-mono`}
+            />
+          </div>
+          <input
+            aria-label="Notification message"
+            value={a.message}
+            onChange={set('message')}
+            placeholder="Alert: {{request.body.type}}"
+            className={field}
+          />
+        </div>
+      );
+  }
+}
+
+/**
+ * @param {{ templates?: object[], initial?: object|null, onSave: (input: object) => Promise<void>,
+ *           onCancel: () => void }} props  `initial` is an existing rule when editing.
+ */
+export default function RuleEditor({ templates = [], initial = null, onSave, onCancel }) {
+  const [form, setForm] = useState(() =>
+    initial ? ruleToForm(initial) : ruleToForm({ name: '', conditions: [], actions: [] }),
+  );
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState(null);
+
+  const patch = (changes) => setForm((f) => ({ ...f, ...changes }));
+  const setCondition = (idx, changes) =>
+    setForm((f) => ({
+      ...f,
+      conditions: f.conditions.map((c, i) => (i === idx ? { ...c, ...changes } : c)),
+    }));
+  const setAction = (idx, changes) =>
+    setForm((f) => ({
+      ...f,
+      actions: f.actions.map((a, i) => (i === idx ? { ...a, ...changes } : a)),
+    }));
 
   function applyTemplate(tplId) {
     const tpl = templates.find((t) => t.id === tplId);
     if (!tpl) return;
-    const r = tpl.rule;
-    setName(r.name ?? tpl.title);
-    setMatch(r.match ?? 'all');
-    setConditions((r.conditions ?? [EMPTY_COND]).map((c) => ({ ...c, value: c.value ?? '' })));
-    setActions((r.actions ?? []).map((a) => ({ ...a })));
-    setConcurrency(String(r.queue?.concurrency ?? 1));
-    setRatePerMin(String(r.queue?.ratePerMin ?? 60));
-    setMaxRetries(String(r.queue?.maxRetries ?? 3));
+    const next = ruleToForm(tpl.rule);
+    setForm({ ...next, name: next.name || tpl.title });
     setErr(null);
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setSaving(true);
     setErr(null);
+    let input;
     try {
-      await onCreate({
-        name: name.trim(),
-        match,
-        conditions: conditions.map((c) => ({
-          path: c.path.trim(),
-          op: c.op,
-          ...(c.op === 'exists' ? {} : { value: c.value }),
-        })),
-        actions: actions.map((a) => {
-          if (a.type === 'respond') {
-            return {
-              type: 'respond',
-              status: Number(a.status) || 200,
-              contentType: a.contentType || 'application/json',
-              body: a.body ?? '',
-            };
-          }
-          if (a.type === 'forward') {
-            return { type: 'forward', targetUrl: a.targetUrl.trim() };
-          }
-          if (a.type === 'http_request') {
-            return {
-              type: 'http_request',
-              method: a.method || 'POST',
-              url: a.url.trim(),
-              body: a.body ?? '',
-            };
-          }
-          return {
-            type: 'notify',
-            provider: a.provider || 'slack',
-            webhookUrl: a.webhookUrl.trim(),
-            message: a.message.trim(),
-          };
-        }),
-        queue: {
-          concurrency: Number(concurrency) || 1,
-          ratePerMin: Number(ratePerMin) || 60,
-          maxRetries: Number(maxRetries) || 0,
-        },
-      });
+      input = formToRule(form);
+    } catch (error) {
+      setErr(error.message);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(input);
     } catch (error) {
       setErr(error.message || 'Could not save rule');
+    } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-md border border-slate-200 p-3">
-      {templates.length > 0 && (
+    <form
+      onSubmit={handleSubmit}
+      aria-label={initial ? `Edit ${initial.name}` : 'New rule'}
+      className="space-y-4 rounded-md border border-slate-200 p-3"
+    >
+      {!initial && templates.length > 0 && (
         <label className="block text-xs font-medium text-slate-600">
           Use template
           <select
@@ -142,8 +229,9 @@ export default function RuleEditor({ templates = [], onCreate, onCancel }) {
           Rule name
           <input
             required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+            value={form.name}
+            onChange={(e) => patch({ name: e.target.value })}
             placeholder="Alert on failed payment"
             className={`${field} mt-1`}
           />
@@ -151,8 +239,8 @@ export default function RuleEditor({ templates = [], onCreate, onCancel }) {
         <label className="text-xs font-medium text-slate-600">
           Match
           <select
-            value={match}
-            onChange={(e) => setMatch(e.target.value)}
+            value={form.match}
+            onChange={(e) => patch({ match: e.target.value })}
             className={`${field} mt-1`}
           >
             <option value="all">All conditions</option>
@@ -166,33 +254,26 @@ export default function RuleEditor({ templates = [], onCreate, onCancel }) {
           <span className="text-xs font-semibold text-slate-600 uppercase">Conditions</span>
           <button
             type="button"
-            onClick={() => setConditions((c) => [...c, { ...EMPTY_COND }])}
-            className="text-xs text-indigo-600 hover:underline"
+            disabled={form.conditions.length >= 20}
+            onClick={() => patch({ conditions: [...form.conditions, emptyCondition()] })}
+            className="text-xs text-indigo-600 hover:underline disabled:opacity-40"
           >
             + Condition
           </button>
         </div>
-        {conditions.map((c, idx) => (
+        {form.conditions.map((c, idx) => (
           <div key={idx} className="grid grid-cols-12 gap-1.5">
             <input
               aria-label={`Condition ${idx + 1} path`}
               value={c.path}
-              onChange={(e) =>
-                setConditions((prev) =>
-                  prev.map((row, i) => (i === idx ? { ...row, path: e.target.value } : row)),
-                )
-              }
+              onChange={(e) => setCondition(idx, { path: e.target.value })}
               placeholder="body.type"
               className={`${field} col-span-5 font-mono`}
             />
             <select
               aria-label={`Condition ${idx + 1} operator`}
               value={c.op}
-              onChange={(e) =>
-                setConditions((prev) =>
-                  prev.map((row, i) => (i === idx ? { ...row, op: e.target.value } : row)),
-                )
-              }
+              onChange={(e) => setCondition(idx, { op: e.target.value })}
               className={`${field} col-span-3`}
             >
               {OPS.map((op) => (
@@ -203,21 +284,17 @@ export default function RuleEditor({ templates = [], onCreate, onCancel }) {
             </select>
             <input
               aria-label={`Condition ${idx + 1} value`}
-              value={String(c.value ?? '')}
+              value={c.value}
               disabled={c.op === 'exists'}
-              onChange={(e) =>
-                setConditions((prev) =>
-                  prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row)),
-                )
-              }
-              placeholder={c.op === 'exists' ? 'n/a' : 'payment.failed'}
+              onChange={(e) => setCondition(idx, { value: e.target.value })}
+              placeholder={c.op === 'exists' ? 'n/a' : c.op === 'in' ? 'a, b, c' : 'payment.failed'}
               className={`${field} col-span-3 font-mono`}
             />
-            {conditions.length > 1 && (
+            {form.conditions.length > 1 && (
               <button
                 type="button"
                 aria-label={`Remove condition ${idx + 1}`}
-                onClick={() => setConditions((prev) => prev.filter((_, i) => i !== idx))}
+                onClick={() => patch({ conditions: form.conditions.filter((_, i) => i !== idx) })}
                 className="col-span-1 text-xs text-slate-500 hover:text-red-600"
               >
                 ×
@@ -232,22 +309,25 @@ export default function RuleEditor({ templates = [], onCreate, onCancel }) {
           <span className="text-xs font-semibold text-slate-600 uppercase">Actions</span>
           <button
             type="button"
-            onClick={() => setActions((a) => [...a, defaultAction('forward')])}
-            className="text-xs text-indigo-600 hover:underline"
+            disabled={form.actions.length >= 10}
+            onClick={() => patch({ actions: [...form.actions, defaultAction('forward')] })}
+            className="text-xs text-indigo-600 hover:underline disabled:opacity-40"
           >
             + Action
           </button>
         </div>
-        {actions.map((a, idx) => (
+        {form.actions.map((a, idx) => (
           <div key={idx} className="space-y-2 rounded border border-slate-200 bg-slate-50 p-2">
             <div className="flex items-center justify-between gap-2">
               <select
                 aria-label={`Action ${idx + 1} type`}
                 value={a.type}
                 onChange={(e) =>
-                  setActions((prev) =>
-                    prev.map((row, i) => (i === idx ? defaultAction(e.target.value) : row)),
-                  )
+                  patch({
+                    actions: form.actions.map((row, i) =>
+                      i === idx ? defaultAction(e.target.value) : row,
+                    ),
+                  })
                 }
                 className={field}
               >
@@ -257,204 +337,39 @@ export default function RuleEditor({ templates = [], onCreate, onCancel }) {
                   </option>
                 ))}
               </select>
-              {actions.length > 1 && (
+              {form.actions.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setActions((prev) => prev.filter((_, i) => i !== idx))}
+                  onClick={() => patch({ actions: form.actions.filter((_, i) => i !== idx) })}
                   className="text-xs text-red-600 hover:underline"
                 >
                   Remove
                 </button>
               )}
             </div>
-
-            {a.type === 'respond' && (
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  aria-label="Response status"
-                  type="number"
-                  min={200}
-                  max={599}
-                  value={a.status}
-                  onChange={(e) =>
-                    setActions((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, status: e.target.value } : row)),
-                    )
-                  }
-                  className={field}
-                />
-                <input
-                  aria-label="Response content type"
-                  value={a.contentType}
-                  onChange={(e) =>
-                    setActions((prev) =>
-                      prev.map((row, i) =>
-                        i === idx ? { ...row, contentType: e.target.value } : row,
-                      ),
-                    )
-                  }
-                  className={`${field} col-span-2 font-mono`}
-                />
-                <textarea
-                  aria-label="Response body"
-                  rows={2}
-                  value={a.body}
-                  onChange={(e) =>
-                    setActions((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, body: e.target.value } : row)),
-                    )
-                  }
-                  className={`${field} col-span-3 font-mono`}
-                />
-              </div>
-            )}
-
-            {a.type === 'forward' && (
-              <input
-                aria-label="Forward target URL"
-                type="url"
-                value={a.targetUrl}
-                onChange={(e) =>
-                  setActions((prev) =>
-                    prev.map((row, i) => (i === idx ? { ...row, targetUrl: e.target.value } : row)),
-                  )
-                }
-                placeholder="http://localhost:3000/webhook"
-                className={`${field} font-mono`}
-              />
-            )}
-
-            {a.type === 'http_request' && (
-              <div className="space-y-1.5">
-                <div className="grid grid-cols-4 gap-1.5">
-                  <select
-                    aria-label="HTTP method"
-                    value={a.method}
-                    onChange={(e) =>
-                      setActions((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, method: e.target.value } : row,
-                        ),
-                      )
-                    }
-                    className={field}
-                  >
-                    {['POST', 'PUT', 'PATCH', 'GET', 'DELETE'].map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    aria-label="Request URL"
-                    value={a.url}
-                    onChange={(e) =>
-                      setActions((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, url: e.target.value } : row)),
-                      )
-                    }
-                    placeholder="https://example.com/hook or {{vars.url}}"
-                    className={`${field} col-span-3 font-mono`}
-                  />
-                </div>
-                <textarea
-                  aria-label="Request body"
-                  rows={2}
-                  value={a.body}
-                  onChange={(e) =>
-                    setActions((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, body: e.target.value } : row)),
-                    )
-                  }
-                  className={`${field} font-mono`}
-                />
-              </div>
-            )}
-
-            {a.type === 'notify' && (
-              <div className="space-y-1.5">
-                <div className="grid grid-cols-3 gap-1.5">
-                  <select
-                    aria-label="Notify provider"
-                    value={a.provider}
-                    onChange={(e) =>
-                      setActions((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, provider: e.target.value } : row,
-                        ),
-                      )
-                    }
-                    className={field}
-                  >
-                    <option value="discord">Discord</option>
-                    <option value="slack">Slack</option>
-                    <option value="generic">Generic JSON</option>
-                  </select>
-                  <input
-                    aria-label="Webhook URL"
-                    value={a.webhookUrl}
-                    onChange={(e) =>
-                      setActions((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, webhookUrl: e.target.value } : row,
-                        ),
-                      )
-                    }
-                    placeholder="{{vars.discord_webhook}}"
-                    className={`${field} col-span-2 font-mono`}
-                  />
-                </div>
-                <input
-                  aria-label="Notification message"
-                  value={a.message}
-                  onChange={(e) =>
-                    setActions((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, message: e.target.value } : row)),
-                    )
-                  }
-                  placeholder="Alert: {{request.body.type}}"
-                  className={field}
-                />
-              </div>
-            )}
+            <ActionFields action={a} onChange={(changes) => setAction(idx, changes)} />
           </div>
         ))}
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <label className="text-xs text-slate-600">
-          Concurrency (1–5)
-          <input
-            type="number"
-            min={1}
-            max={5}
-            value={concurrency}
-            onChange={(e) => setConcurrency(e.target.value)}
-            className={`${field} mt-1`}
-          />
-        </label>
-        <label className="text-xs text-slate-600">
-          Rate / min (1–600)
-          <input
-            type="number"
-            min={1}
-            max={600}
-            value={ratePerMin}
-            onChange={(e) => setRatePerMin(e.target.value)}
-            className={`${field} mt-1`}
-          />
-        </label>
-        <label className="text-xs text-slate-600">
-          Max retries (0–8)
-          <input
-            type="number"
-            min={0}
-            max={8}
-            value={maxRetries}
-            onChange={(e) => setMaxRetries(e.target.value)}
-            className={`${field} mt-1`}
-          />
-        </label>
+        {[
+          ['concurrency', 'Concurrency (1–5)', 1, 5],
+          ['ratePerMin', 'Rate / min (1–600)', 1, 600],
+          ['maxRetries', 'Max retries (0–8)', 0, 8],
+        ].map(([key, label, min, max]) => (
+          <label key={key} className="text-xs text-slate-600">
+            {label}
+            <input
+              type="number"
+              min={min}
+              max={max}
+              value={form[key]}
+              onChange={(e) => patch({ [key]: e.target.value })}
+              className={`${field} mt-1`}
+            />
+          </label>
+        ))}
       </div>
 
       {err && (

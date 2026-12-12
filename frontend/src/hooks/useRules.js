@@ -1,5 +1,5 @@
 // Why: state and API actions for M11 automation rules, masked variables, templates, and jobs.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createRule,
   deleteRule,
@@ -57,10 +57,16 @@ export function useRules(slug, manageToken, { active = false } = {}) {
     [slug, manageToken, jobStatus],
   );
 
+  const jobStatusRef = useRef(jobStatus);
+  jobStatusRef.current = jobStatus;
   const applyJobEvent = useCallback((job) => {
     if (!job?.id) return;
     setJobs((prev) => {
       const idx = prev.findIndex((j) => j.id === job.id);
+      // With a status filter on, a job that no longer matches leaves the list.
+      const filter = jobStatusRef.current;
+      if (filter && job.status !== filter)
+        return idx === -1 ? prev : prev.filter((j) => j.id !== job.id);
       if (idx === -1) return [job, ...prev].slice(0, 100);
       const next = [...prev];
       next[idx] = job;
@@ -80,6 +86,15 @@ export function useRules(slug, manageToken, { active = false } = {}) {
   const toggleRule = useCallback(
     async (ruleId, enabled) => {
       const { rule } = await updateRule(slug, ruleId, { enabled }, manageToken);
+      setRules((prev) => prev.map((r) => (r.id === ruleId ? rule : r)));
+      return rule;
+    },
+    [slug, manageToken],
+  );
+
+  const saveRule = useCallback(
+    async (ruleId, input) => {
+      const { rule } = await updateRule(slug, ruleId, input, manageToken);
       setRules((prev) => prev.map((r) => (r.id === ruleId ? rule : r)));
       return rule;
     },
@@ -142,6 +157,7 @@ export function useRules(slug, manageToken, { active = false } = {}) {
     applyJobEvent,
     addRule,
     toggleRule,
+    saveRule,
     removeRule,
     rerun,
     retry,

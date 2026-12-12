@@ -11,6 +11,8 @@ const TABS = ['Rules', 'Jobs', 'Variables'];
 export default function RulesModal({ rulesState, onClose, onNotice }) {
   const [tab, setTab] = useState('Rules');
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
 
   async function handleCreate(input) {
     await rulesState.addRule(input);
@@ -18,10 +20,40 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
     onNotice?.('Rule created');
   }
 
-  async function handleRerun(ruleId) {
-    const res = await rulesState.rerun(ruleId, { all: true });
-    onNotice?.(`Re-run matched ${res.matched} request(s), enqueued ${res.enqueued} job(s)`);
+  async function handleUpdate(ruleId, input) {
+    await rulesState.saveRule(ruleId, input);
+    setEditingId(null);
+    onNotice?.('Rule saved');
   }
+
+  // Row actions report failures instead of rejecting into the void (onClick ignores promises).
+  async function runRowAction(ruleId, fn, success) {
+    setBusyId(ruleId);
+    try {
+      const res = await fn();
+      if (success) onNotice?.(success(res));
+    } catch (err) {
+      onNotice?.(err.message || 'Something went wrong', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const handleRerun = (ruleId) =>
+    runRowAction(
+      ruleId,
+      () => rulesState.rerun(ruleId, { all: true }),
+      (res) => `Re-run matched ${res.matched} request(s), enqueued ${res.enqueued} job(s)`,
+    );
+
+  const handleDelete = (rule) => {
+    if (!window.confirm(`Delete rule "${rule.name}"? Its pending jobs are cancelled.`)) return;
+    runRowAction(
+      rule.id,
+      () => rulesState.removeRule(rule.id),
+      () => 'Rule deleted',
+    );
+  };
 
   return (
     <Modal title="Automation rules & queue" onClose={onClose} className="max-w-2xl">
@@ -58,7 +90,7 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
 
       {tab === 'Rules' && (
         <div className="space-y-3">
-          {!adding && (
+          {!adding && !editingId && (
             <div className="flex justify-end">
               <Button onClick={() => setAdding(true)}>New rule</Button>
             </div>
@@ -67,7 +99,7 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
           {adding && (
             <RuleEditor
               templates={rulesState.templates}
-              onCreate={handleCreate}
+              onSave={handleCreate}
               onCancel={() => setAdding(false)}
             />
           )}
@@ -80,37 +112,64 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
             </p>
           ) : (
             <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
-              {rulesState.rules.map((rule) => (
-                <li key={rule.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        aria-label={`Toggle ${rule.name}`}
-                        checked={rule.enabled !== false}
-                        onChange={(e) => rulesState.toggleRule(rule.id, e.target.checked)}
-                      />
-                      <span className="truncate text-sm font-medium">{rule.name}</span>
+              {rulesState.rules.map((rule) =>
+                editingId === rule.id ? (
+                  <li key={rule.id} className="p-2">
+                    <RuleEditor
+                      initial={rule}
+                      onSave={(input) => handleUpdate(rule.id, input)}
+                      onCancel={() => setEditingId(null)}
+                    />
+                  </li>
+                ) : (
+                  <li key={rule.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Toggle ${rule.name}`}
+                          checked={rule.enabled !== false}
+                          disabled={busyId === rule.id}
+                          onChange={(e) =>
+                            runRowAction(rule.id, () =>
+                              rulesState.toggleRule(rule.id, e.target.checked),
+                            )
+                          }
+                        />
+                        <span className="truncate text-sm font-medium">{rule.name}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {rule.conditions?.length ?? 0} condition(s) ({rule.match}) →{' '}
+                        {(rule.actions ?? []).map((a) => a.type).join(', ')}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {rule.conditions?.length ?? 0} condition(s) ({rule.match}) →{' '}
-                      {(rule.actions ?? []).map((a) => a.type).join(', ')}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button variant="secondary" onClick={() => handleRerun(rule.id)}>
-                      Re-run
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => rulesState.removeRule(rule.id)}
-                      className="text-xs text-red-600 hover:underline"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </li>
-              ))}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        disabled={busyId === rule.id || adding}
+                        onClick={() => setEditingId(rule.id)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        disabled={busyId === rule.id}
+                        onClick={() => handleRerun(rule.id)}
+                      >
+                        Re-run
+                      </Button>
+                      <button
+                        type="button"
+                        disabled={busyId === rule.id}
+                        onClick={() => handleDelete(rule)}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ),
+              )}
             </ul>
           )}
         </div>

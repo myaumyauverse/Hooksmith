@@ -320,7 +320,7 @@ export default function BinWorkspace() {
         <RulesModal
           rulesState={rulesState}
           onClose={closeRules}
-          onNotice={(msg) => showToast(msg, 'success')}
+          onNotice={(msg, kind = 'success') => showToast(msg, kind)}
         />
       )}
       {comparing && (
