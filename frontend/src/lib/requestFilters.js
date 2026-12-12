@@ -22,7 +22,9 @@ export const hasFilters = (f) =>
   Boolean(f && (f.q?.trim() || f.method || f.status?.trim() || f.pinned || f.since));
 
 /** Filters (+ sort, paging, format) → API params; empty values are left out. */
-export function toQueryParams({ filters = EMPTY_FILTERS, sort, ...extra } = {}, now = Date.now()) {
+export function toQueryParams({ filters, sort, ...extra } = {}, now = Date.now()) {
+  // The workspace holds null until a search is run; a default parameter only covers undefined.
+  filters ??= EMPTY_FILTERS;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(extra)) {
     if (value !== undefined && value !== null && value !== '') params.set(key, String(value));

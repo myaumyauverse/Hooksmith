@@ -15,9 +15,10 @@ import {
   updateBin,
 } from '../api/endpoints.js';
 
-vi.mock('../api/endpoints.js', () => ({
+vi.mock('../api/endpoints.js', async (importOriginal) => ({
+  // The real URL builder, not a stub: a stub here once hid a crash that blanked the page.
+  exportUrl: (await importOriginal()).exportUrl,
   checkManageToken: vi.fn(),
-  exportUrl: (slug, format) => `/api/bins/${slug}/export?format=${format}`,
   updateRequest: vi.fn(),
   deleteRequest: vi.fn(),
   getBin: vi.fn(),

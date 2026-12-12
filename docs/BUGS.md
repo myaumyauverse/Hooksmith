@@ -119,3 +119,12 @@ Entry template:
 - Root cause: `TRUST_PROXY=true` mapped to Express `trust proxy = 1`, assuming one proxy. The live header was `6.6.6.6, <client>, <Cloudflare>, <Render LB>`, and the socket peer is a further internal hop, so the real client sits 3 trusted hops in.
 - Fix: `TRUST_PROXY` is now a hop count (0–10; `true`/`false` still mean 1/0), and `render.yaml` sets 3. Never `true` in Express, which would take the leftmost entry the caller controls.
 - Regression test: `backend/tests/unit/env.test.js` › `TRUST_PROXY (number of proxy hops in front of the app)`; `backend/tests/unit/trustProxy.test.js` (the captured Render chain: 3 hops → client, 1 hop → internal address).
+
+### Bin workspace rendered a blank white page
+
+- Found by: the owner, opening a new bin in the browser after M10.6 (`/b/<slug>` showed only a white page; the API never got `GET /api/bins/<slug>`).
+- Symptom: every bin page crashed on first render. React unmounted the whole tree, because there was no error boundary.
+- Root cause: the workspace keeps `filters` as `null` until a search is run. `ExportMenu` passes it to `exportUrl` → `toQueryParams({ filters: null })`. A default parameter (`filters = EMPTY_FILTERS`) only replaces `undefined`, so `null.q` threw. The page tests mocked `api/endpoints.js`, including `exportUrl`, so the real code never ran in a test.
+- Fix: `toQueryParams` uses `filters ??= EMPTY_FILTERS`. The workspace test now uses the real `exportUrl`. A new `App.smoke.test.jsx` renders the real app tree with the real API module and only the network faked. An `ErrorBoundary` in `main.jsx` shows the error and a Reload button instead of a blank page.
+- Regression test: `frontend/src/lib/requestFilters.test.js` › `treats null filters (no search yet) as no filters` (failed before the fix); `frontend/src/App.smoke.test.jsx` › `renders the workspace with the real API module`. With the old `requestFilters.js`, 21 workspace and smoke tests fail.
+- Commit: (this commit)

@@ -39,4 +39,8 @@ describe('requestFilters', () => {
     expect(validateFilters({ status: '99' }).status).toBeTruthy();
     expect(validateFilters({ q: 'x'.repeat(101) }).q).toBeTruthy();
   });
+
+  it('treats null filters (no search yet) as no filters', () => {
+    expect(toQueryParams({ format: 'csv', filters: null })).toBe('format=csv');
+  });
 });
