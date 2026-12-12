@@ -103,6 +103,7 @@ export default function BinWorkspace() {
           slug={slug}
           manageToken={manageToken}
           bin={bin}
+          latestRequest={inbox.requests[0]}
           onClose={closeResponse}
           onSaved={(updated) => {
             setBin(updated);

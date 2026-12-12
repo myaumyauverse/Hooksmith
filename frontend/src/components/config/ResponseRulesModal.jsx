@@ -1,10 +1,12 @@
 // Why: lets the bin owner choose what /hook/:slug sends back: status, content type and body (Basic),
-// custom headers and CORS (Headers), how long to wait first (Delay), and deliberate failures (Chaos),
+// custom headers and CORS (Headers), {{ }} placeholders with a live preview (Template), how long to wait first (Delay), and deliberate failures (Chaos),
 // so a sender's retry logic can be tested. Form logic lives in
 // useResponseForm; this file is layout. The body is edited as plain text in a textarea.
 import { useEffect, useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
 import Button from '../common/Button.jsx';
+// The same engine the catcher uses, so the preview matches what senders get.
+import { buildContext, render } from '../../../../backend/src/lib/templating.js';
 
 const QUICK_STATUSES = [200, 400, 404, 500, 503];
 const COMMON_TYPES = [
@@ -18,6 +20,7 @@ const COMMON_TYPES = [
 const TABS = [
   { id: 'basic', label: 'Basic' },
   { id: 'headers', label: 'Headers' },
+  { id: 'template', label: 'Template' },
   { id: 'delay', label: 'Delay' },
   { id: 'chaos', label: 'Chaos' },
 ];
@@ -27,6 +30,7 @@ export function tabOfField(field) {
   if (field.startsWith('headers') || field === 'cors') return 'headers';
   if (field === 'delayMs' || field === 'jitterPct') return 'delay';
   if (field.startsWith('fail') || field === 'dropConnection') return 'chaos';
+  if (field === 'templating') return 'template';
   return 'basic';
 }
 
@@ -130,23 +134,31 @@ function BasicTab({ id, form }) {
         </datalist>
       </div>
 
-      <div>
-        <label htmlFor={`${id}-body`} className="mb-1 block text-sm font-medium">
-          Body
-        </label>
-        <textarea
-          id={`${id}-body`}
-          rows={8}
-          spellCheck={false}
-          value={values.body}
-          onChange={(e) => form.setField('body', e.target.value)}
-          aria-invalid={Boolean(errors.body)}
-          aria-describedby={errors.body ? `${id}-body-err` : undefined}
-          className={`${inputClass(errors.body)} font-mono`}
-        />
-        <FieldError id={`${id}-body-err`} message={errors.body} />
-      </div>
+      <BodyField id={id} form={form} />
     </>
+  );
+}
+
+/** The body editor; shown on Basic and again on Template, next to the preview. */
+function BodyField({ id, form }) {
+  const error = form.errors.body;
+  return (
+    <div>
+      <label htmlFor={`${id}-body`} className="mb-1 block text-sm font-medium">
+        Body
+      </label>
+      <textarea
+        id={`${id}-body`}
+        rows={8}
+        spellCheck={false}
+        value={form.values.body}
+        onChange={(e) => form.setField('body', e.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-body-err` : undefined}
+        className={`${inputClass(error)} font-mono`}
+      />
+      <FieldError id={`${id}-body-err`} message={error} />
+    </div>
   );
 }
 
@@ -285,9 +297,63 @@ function ChaosTab({ id, form }) {
   );
 }
 
-const PANELS = { basic: BasicTab, headers: HeadersTab, delay: DelayTab, chaos: ChaosTab };
+function TemplateTab({ id, form, latestRequest }) {
+  const { values } = form;
+  return (
+    <>
+      <Toggle
+        id={`${id}-templating`}
+        label="Fill in {{ }} placeholders"
+        checked={values.templating}
+        onChange={(v) => form.setField('templating', v)}
+        hint="Missing values become empty. Placeholders are only looked up, never run as code."
+      />
+      <p className="text-xs text-slate-500">
+        Use <code>{'{{request.body.id}}'}</code>, <code>{'{{request.headers.x-name}}'}</code>,{' '}
+        <code>{'{{request.query.x}}'}</code>, <code>{'{{request.method}}'}</code>,{' '}
+        <code>{'{{request.path}}'}</code>, <code>{'{{hit}}'}</code>, <code>{'{{uuid}}'}</code>,{' '}
+        <code>{'{{now}}'}</code>, <code>{'{{timestamp}}'}</code>,{' '}
+        <code>{'{{random.int 1 100}}'}</code>.
+      </p>
+      <BodyField id={id} form={form} />
+      <div>
+        <h3 className="mb-1 text-sm font-medium">Preview</h3>
+        {latestRequest ? (
+          <>
+            <p className="mb-1 text-xs text-slate-500">
+              With the latest request (#{latestRequest.seq}).
+            </p>
+            <pre
+              aria-label="Template preview"
+              className="max-h-48 overflow-auto rounded-md bg-slate-50 p-2 text-xs whitespace-pre-wrap"
+            >
+              {values.templating ? render(values.body, buildContext(latestRequest)) : values.body}
+            </pre>
+          </>
+        ) : (
+          <p className="text-xs text-slate-500">Send a request to this bin to see a preview.</p>
+        )}
+      </div>
+    </>
+  );
+}
 
-export default function ResponseRulesModal({ slug, manageToken, bin, onClose, onSaved }) {
+const PANELS = {
+  basic: BasicTab,
+  headers: HeadersTab,
+  template: TemplateTab,
+  delay: DelayTab,
+  chaos: ChaosTab,
+};
+
+export default function ResponseRulesModal({
+  slug,
+  manageToken,
+  bin,
+  latestRequest,
+  onClose,
+  onSaved,
+}) {
   const id = useId();
   const [tab, setTab] = useState('basic');
   const form = useResponseForm({
@@ -362,7 +428,7 @@ export default function ResponseRulesModal({ slug, manageToken, bin, onClose, on
           aria-labelledby={`${id}-tab-${tab}`}
           className="flex flex-col gap-4"
         >
-          <Panel id={id} form={form} />
+          <Panel id={id} form={form} latestRequest={latestRequest} />
         </div>
 
         {form.formError && (

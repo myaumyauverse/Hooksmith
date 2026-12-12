@@ -206,4 +206,33 @@ describe('ResponseRulesModal', () => {
     expect(screen.getByText('Fail status must be 400 to 599')).toBeInTheDocument();
     expect(updateBin).not.toHaveBeenCalled();
   });
+
+  it('previews the template against the latest request and saves the flag', async () => {
+    updateBin.mockResolvedValue({ bin: { response: { ...RESPONSE, templating: true } } });
+    const latestRequest = { seq: 4, method: 'POST', parsedBody: { id: 'evt_1' } };
+    const { user } = renderModal({ latestRequest });
+    await user.click(screen.getByRole('tab', { name: 'Template' }));
+    const body = screen.getByLabelText('Body');
+    await user.clear(body);
+    // userEvent treats { and [ as key descriptors, so they are typed doubled.
+    await user.type(body, '{{{{request.body.id}} #{{{{hit}}');
+    const preview = screen.getByLabelText('Template preview');
+    expect(preview).toHaveTextContent('{{request.body.id}} #{{hit}}');
+    await user.click(screen.getByLabelText('Fill in {{ }} placeholders'));
+    expect(preview).toHaveTextContent('evt_1 #4');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateBin).toHaveBeenCalledWith(
+        'abc',
+        { response: { body: '{{request.body.id}} #{{hit}}', templating: true } },
+        'tok',
+      ),
+    );
+  });
+
+  it('asks for a request when there is nothing to preview', async () => {
+    const { user } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Template' }));
+    expect(screen.getByText('Send a request to this bin to see a preview.')).toBeInTheDocument();
+  });
 });

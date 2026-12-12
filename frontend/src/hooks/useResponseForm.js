@@ -62,6 +62,7 @@ export function toFormValues(bin = {}) {
     body: response.body ?? '',
     headers: (response.headers ?? []).map(({ key, value }) => ({ key, value })),
     cors: response.cors ?? true,
+    templating: response.templating ?? false,
     dropConnection: bin.chaos?.dropConnection ?? false,
   };
   for (const [name, { group }] of Object.entries(NUMBER_FIELDS)) {
@@ -123,6 +124,7 @@ export function changedFields(values, bin = {}) {
   }
   if (values.body !== saved.body) put('response', 'body', values.body);
   if (values.cors !== saved.cors) put('response', 'cors', values.cors);
+  if (values.templating !== saved.templating) put('response', 'templating', values.templating);
   if (values.dropConnection !== saved.dropConnection) {
     put('chaos', 'dropConnection', values.dropConnection);
   }
