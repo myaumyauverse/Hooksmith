@@ -23,11 +23,31 @@
 
 ### Task 2: diffService.js
 
-- Goal / prompt used:
-- What Code0 produced:
-- What I independently verified (commands, tests, manual checks):
-- Bugs / issues I found or fixed:
-- Final outcome (files, commit hash):
+- Goal / prompt used: implement `backend/src/services/diffService.js`: `diffRequests(a, b)` returns `{ added, removed, changed, unchanged, headerDiff }` with dot paths, recursing into nested objects and arrays, handling `null`, type changes and array length changes, no external libraries, with unit tests. Prompt in `docs/CODE0_PLAYBOOK.md`. Agent: Code-Zero, model Opus 5.5 (the provider picker read "Claude (not found)" although it answered normally).
+- What Code0 produced: a plan first (Plans & Tasks), revised once after my review, approved by me, then run in Coffee Mode (3 minutes, 3 sub-tasks):
+  - `diffService.js`: `diff(a, b)` and `diffRequests(a, b)`. Own keys only (`Object.keys` / `Object.hasOwn`, never `in`); arrays by index; a type change (`null` vs `{}`, `"1"` vs `1`) is one `changed` entry with no recursion below; `Object.is` for primitives; past depth 64 the rest is compared as one value inside a try/catch, so `diff()` never throws; body = `parsedBody`, else `rawBody`; header names lowercased with `Object.fromEntries`.
+  - `diffService.test.js`: 24 tests, written before the service (the suite first failed with "Cannot find module").
+  - `docs/BACKLOG.md`: the dotted-key ambiguity (`{"a.b":1}` and `{"a":{"b":1}}` both give `a.b`) recorded as accepted.
+  - Decisions it made on its own (all listed in its report): also exports `diff` and `MAX_DEPTH`; added/removed subtrees reported once at their key; empty containers on both sides kept as `unchanged`; `undefined` counts as absent; `0` vs `-0` counts as changed; past depth 64 key order matters; a non-object `headers` is treated as `{}`.
+- My review of its plan, before approving (screenshots `diff-1-plan.png`, then `diff-3-revised-plan.png`):
+  1. Its depth guard relied on `JSON.stringify`, which is itself recursive and throws `RangeError` on very deep input (and `TypeError` on BigInt), so the guard could still crash. I asked for a try/catch that reports one `changed` entry. Fixed, with a BigInt test.
+  2. It did not mention `__proto__`. A `JSON.parse`'d body can have an own `"__proto__"` key, and a lookup on the side that lacks it returns `Object.prototype`. I asked for own-key checks only and a test. Fixed, plus a test for a `__proto__` header.
+  3. I asked for the dotted-key ambiguity to go to the backlog. Done as a third sub-task.
+- What I independently verified (run through Claude Code at my request; I reviewed the output):
+  - `npm test` → 495/495 backend and 169/169 frontend before M9 continued; `npm run lint` and `format:check` clean.
+  - Playbook check: my own cases in `backend/tests/unit/diffService.mine.test.js`, written from the playbook list without reading Code0's test file: `null` vs `{}`, `[1,2]` vs `[1,2,3]` (and the reverse), `"1"` vs `1`, nested arrays of objects (`items.1.sku`), identical inputs, header name case. Each states the full expected result. All 6 pass.
+  - Mutation checks on `diffService.js` (each reverted from a backup, since the file was not committed yet):
+
+    | Mutation                                 | Tests that failed                                             |
+    | ---------------------------------------- | ------------------------------------------------------------- |
+    | `Object.hasOwn(obj, key)` → `key in obj` | the 2 `__proto__` tests (body key, header)                    |
+    | try/catch removed from `sameWhole`       | "reports one change when the whole-subtree comparison throws" |
+    | `Math.max` → `Math.min` for array length | "array grows" and "array shrinks"                             |
+    | depth guard removed                      | the 10,000-level test and the throwing-comparison test        |
+
+    Every mutation was caught, and only by the tests meant for it.
+- Bugs / issues I found or fixed: no bug in the final code. Two design gaps found in review of the first plan (depth guard could still throw; `__proto__` not handled), both fixed by Code0 before any code was written. Tool quirks: the chat tab and work item were titled "Scaffold hook integration tests" (Code0 reused the Task 5 tab name), so the Tasks panel shows two items with that title; the 3 sub-tasks live inside the newer one.
+- Final outcome (files, commit hash): `backend/src/services/diffService.js`, `backend/tests/unit/diffService.test.js`, `docs/BACKLOG.md`, commit a682486; my checks in `backend/tests/unit/diffService.mine.test.js`. Screenshots in `docs/screenshots/code0/`: `diff-1-plan.png` (first plan), `diff-2-tasks-pending.png` (waiting for approval), `diff-3-revised-plan.png` (plan with my decisions), `diff-4-done.png` (Tasks panel), `diff-5-report.png` (its report and own decisions), `git-workspace.png` (Git Tree with the Code0 commit and the M9 commits).
 
 ### Task 3: replayService.js
 
