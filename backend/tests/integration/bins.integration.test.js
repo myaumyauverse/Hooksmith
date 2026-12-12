@@ -4,6 +4,7 @@ import { app } from '../../src/app.js';
 import { Bin } from '../../src/models/Bin.js';
 import { hashManageToken } from '../../src/lib/manageToken.js';
 import { useTestDB } from '../helpers/testApp.js';
+import { createTestBin } from '../helpers/factories.js';
 
 useTestDB();
 
@@ -91,5 +92,71 @@ describe('GET /api/bins/:slug', () => {
       expiresAt: new Date(Date.now() - 1000),
     });
     expect((await request(app).get('/api/bins/oldbin01')).status).toBe(404);
+  });
+});
+
+describe('PATCH /api/bins/:slug', () => {
+  const patch = (slug, body, token) => {
+    const req = request(app).patch(`/api/bins/${slug}`);
+    if (token) req.set('X-Manage-Token', token);
+    return req.send(body);
+  };
+
+  it('updates the response config and returns the public bin', async () => {
+    const { slug, manageToken } = await createTestBin();
+    const res = await patch(
+      slug,
+      { response: { status: 500, contentType: 'text/plain', body: 'down' } },
+      manageToken,
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.bin.response).toMatchObject({
+      status: 500,
+      contentType: 'text/plain',
+      body: 'down',
+    });
+    expect(res.body.bin).not.toHaveProperty('manageTokenHash');
+  });
+
+  it('changes only the fields sent', async () => {
+    const { slug, manageToken } = await createTestBin({ name: 'keep me' });
+    await patch(slug, { response: { body: 'custom' } }, manageToken);
+    const res = await patch(slug, { response: { status: 404 } }, manageToken);
+    expect(res.body.bin.name).toBe('keep me');
+    expect(res.body.bin.response).toMatchObject({
+      status: 404,
+      body: 'custom',
+      contentType: 'application/json',
+      cors: true,
+    });
+  });
+
+  it('requires the manage token', async () => {
+    const { slug } = await createTestBin();
+    const missing = await patch(slug, { response: { status: 500 } });
+    expect(missing.status).toBe(401);
+    const wrong = await patch(slug, { response: { status: 500 } }, 'f'.repeat(64));
+    expect(wrong.status).toBe(403);
+    expect((await Bin.findOne({ slug })).response.status).toBe(200);
+  });
+
+  it('returns 400 with field details for invalid input', async () => {
+    const { slug, manageToken } = await createTestBin();
+    const res = await patch(slug, { response: { status: 700 } }, manageToken);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details[0].path).toBe('response.status');
+  });
+
+  it('returns 404 for an unknown bin', async () => {
+    const res = await patch('nosuchbin', { response: { status: 500 } }, 'f'.repeat(64));
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for an expired bin', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await Bin.updateOne({ slug }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const res = await patch(slug, { response: { status: 500 } }, manageToken);
+    expect(res.status).toBe(404);
   });
 });

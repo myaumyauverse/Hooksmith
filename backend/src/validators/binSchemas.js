@@ -18,6 +18,39 @@ export const createBinSchema = z.strictObject({
     .optional(),
 });
 
+// type/subtype plus optional ;param=value pairs. Rejecting anything else (CR/LF above all) keeps a
+// stored value from smuggling extra headers into every catcher response.
+const TOKEN = '[a-z0-9!#$&^_.+-]+';
+const CONTENT_TYPE_RE = new RegExp(
+  `^${TOKEN}/${TOKEN}(\\s*;\\s*${TOKEN}=(?:${TOKEN}|"[^"\\r\\n]*"))*$`,
+  'i',
+);
+
+export const RESPONSE_BODY_MAX = 100 * 1024;
+
+const responseConfigSchema = z
+  .strictObject({
+    status: z.number().int().min(200).max(599),
+    contentType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(CONTENT_TYPE_RE, 'must look like type/subtype, e.g. application/json'),
+    body: z.string().max(RESPONSE_BODY_MAX, 'must be at most 100KB'),
+  })
+  .partial();
+
+// Partial update: only the fields sent are changed, so it must contain at least one.
+export const updateBinSchema = z
+  .strictObject({
+    name: z.string().trim().max(100).optional(),
+    response: responseConfigSchema.optional(),
+  })
+  .refine((v) => v.name !== undefined || (v.response && Object.keys(v.response).length > 0), {
+    message: 'Nothing to update',
+  });
+
 export const slugParamsSchema = z.object({
   slug: z.string().trim().toLowerCase().min(1).max(64),
 });

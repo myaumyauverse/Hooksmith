@@ -10,6 +10,10 @@ export async function getBin(req, res) {
   res.json({ bin: await binService.getPublicBin(req.params.slug) });
 }
 
+export async function updateBin(req, res) {
+  res.json({ bin: await binService.updateBin(req.params.slug, req.body) });
+}
+
 export async function sendTestWebhook(req, res) {
   const request = await testWebhookService.sendTestWebhook(req.params.slug, req.body.preset);
   res.status(201).json({ request });

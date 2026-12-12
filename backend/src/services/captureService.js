@@ -5,6 +5,7 @@ import { CapturedRequest } from '../models/CapturedRequest.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../lib/AppError.js';
 import { parseBody } from '../lib/parseBody.js';
+import { buildResponse } from './responseService.js';
 
 /** Atomic per-bin counter: two simultaneous hits can never get the same seq. */
 async function nextSeq(binId) {
@@ -59,7 +60,7 @@ export async function pruneBin(binSlug, maxRequests) {
 /**
  * @param {object} bin  Bin document (already checked to exist and be active)
  * @param {{ method: string, path: string, fullUrl: string, query: object, headers: object,
- *           ip?: string, body?: Buffer }} incoming
+ *           ip?: string, body?: Buffer, responseStatus?: number }} incoming
  * @returns {Promise<object>} the saved CapturedRequest document
  */
 export async function captureRequest(bin, incoming) {
@@ -79,7 +80,8 @@ export async function captureRequest(bin, incoming) {
     ...parsed,
     ip: incoming.ip,
     userAgent: headers['user-agent'],
-    responseStatus: bin.response.status,
+    // The status actually sent (the catcher passes it); falls back to the config for direct callers.
+    responseStatus: incoming.responseStatus ?? buildResponse(bin).status,
   });
 
   // seq counts every hit ever, so while it is within the cap there cannot be too many stored.

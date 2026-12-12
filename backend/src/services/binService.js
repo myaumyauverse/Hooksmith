@@ -59,3 +59,28 @@ export async function findActiveBin(slug) {
 export async function getPublicBin(slug) {
   return toPublicBin(await findActiveBin(slug));
 }
+
+/** Turns {name, response:{status}} into {name, 'response.status'} so a partial update leaves the rest alone. */
+function toSetPaths(patch) {
+  const set = {};
+  if (patch.name !== undefined) set.name = patch.name;
+  for (const [key, value] of Object.entries(patch.response ?? {})) set[`response.${key}`] = value;
+  return set;
+}
+
+/**
+ * Applies an already-validated partial config update.
+ * @param {string} slug
+ * @param {{ name?: string, response?: { status?: number, contentType?: string, body?: string } }} patch
+ * @returns {Promise<object>} the public bin after the update
+ */
+export async function updateBin(slug, patch) {
+  const now = new Date();
+  const bin = await Bin.findOneAndUpdate(
+    { slug: String(slug).toLowerCase(), $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
+    { $set: toSetPaths(patch) },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!bin) throw new AppError(404, 'BIN_NOT_FOUND', `Bin "${slug}" not found or expired`);
+  return toPublicBin(bin);
+}

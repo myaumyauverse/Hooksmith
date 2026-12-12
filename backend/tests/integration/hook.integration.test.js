@@ -102,4 +102,22 @@ describe('Hook methods and edge cases', () => {
     const seqs = list.body.items.map((r) => r.seq);
     expect(seqs).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
   });
+
+  // M4 acceptance: change the response to 500 -> the next request gets exactly that.
+  it('sends the configured response and records the status sent', async () => {
+    const { slug, manageToken } = await createTestBin();
+    await request(app)
+      .patch(`/api/bins/${slug}`)
+      .set('X-Manage-Token', manageToken)
+      .send({ response: { status: 500, contentType: 'text/plain', body: 'down for testing' } })
+      .expect(200);
+
+    const res = await request(app).post(`/hook/${slug}`).send({ hello: 'world' });
+    expect(res.status).toBe(500);
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+    expect(res.text).toBe('down for testing');
+
+    const stored = await CapturedRequest.findOne({ binSlug: slug });
+    expect(stored.responseStatus).toBe(500);
+  });
 });

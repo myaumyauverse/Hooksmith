@@ -9,6 +9,7 @@ import {
   listRequestsQuerySchema,
   slugParamsSchema,
   testWebhookSchema,
+  updateBinSchema,
 } from '../validators/binSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
@@ -31,6 +32,13 @@ apiRoutes.get(
   '/bins/:slug',
   validate({ params: slugParamsSchema }),
   asyncHandler(binController.getBin),
+);
+
+apiRoutes.patch(
+  '/bins/:slug',
+  validate({ params: slugParamsSchema, body: updateBinSchema }),
+  requireManageToken,
+  asyncHandler(binController.updateBin),
 );
 
 // No manage token: anyone with the slug can already POST to /hook/:slug, so a token would add nothing.
