@@ -256,3 +256,21 @@ describe('connection drop and chaos metadata', () => {
     );
   });
 });
+
+describe('fail-first-N under concurrency', () => {
+  it('fails exactly N of 20 simultaneous hits, never more or fewer', async () => {
+    const slug = await configuredBin({ chaos: { failFirstN: 5 } });
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => request(app).post(`/hook/${slug}`).send({ i })),
+    );
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s === 503)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(15);
+
+    const stored = await CapturedRequest.find({ binSlug: slug });
+    expect(stored).toHaveLength(20);
+    expect(stored.filter((r) => r.chaosTriggered)).toHaveLength(5);
+    expect(new Set(stored.map((r) => r.seq)).size).toBe(20);
+    expect((await Bin.findOne({ slug })).chaos.hits).toBe(20);
+  });
+});
