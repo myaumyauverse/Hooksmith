@@ -98,9 +98,8 @@ export function isPrivateAddress(ip) {
 
 /**
  * Decide whether `rawUrl` may be fetched. Never throws.
- * Resolves `{ ok: true, url }` or `{ ok: false, code, message }` with code
- * INVALID_URL, BLOCKED_TARGET or ENOTFOUND. With `allowPrivate`, only the scheme/credential
- * checks run (dev mode: replaying to localhost is the point).
+ * @returns {Promise<{ ok: true, url: URL, addresses: Array<{ address: string, family: number }>|null }
+ *   | { ok: false, code: string, message: string }>}
  */
 export async function checkTarget(rawUrl, { allowPrivate = false, lookup = dnsLookup } = {}) {
   const text = rawUrl instanceof URL ? rawUrl.href : rawUrl;
@@ -119,7 +118,7 @@ export async function checkTarget(rawUrl, { allowPrivate = false, lookup = dnsLo
   if (url.username || url.password) {
     return blocked('BLOCKED_TARGET', 'URLs with credentials are not allowed');
   }
-  if (allowPrivate) return { ok: true, url };
+  if (allowPrivate) return { ok: true, url, addresses: null };
 
   // The URL parser already turned 2130706433, 0x7f.1 and 0177.0.0.1 into 127.0.0.1.
   const host =
@@ -127,19 +126,24 @@ export async function checkTarget(rawUrl, { allowPrivate = false, lookup = dnsLo
       ? url.hostname.slice(1, -1)
       : url.hostname;
 
-  let addresses;
-  if (isIP(host)) {
-    addresses = [host];
+  let records;
+  const literalFamily = isIP(host);
+  if (literalFamily) {
+    records = [{ address: host, family: literalFamily }];
   } else {
     try {
-      addresses = (await lookup(host, { all: true, verbatim: true })).map((a) => a.address);
+      const resolved = await lookup(host, { all: true, verbatim: true });
+      records = resolved.map((a) => ({
+        address: a.address,
+        family: a.family || isIP(a.address),
+      }));
     } catch {
       return blocked('ENOTFOUND', `could not resolve ${host}`);
     }
-    if (addresses.length === 0) return blocked('ENOTFOUND', `could not resolve ${host}`);
+    if (records.length === 0) return blocked('ENOTFOUND', `could not resolve ${host}`);
   }
   // Every address must be public: a host with one public and one private record is refused.
-  const bad = addresses.find(isPrivateAddress);
+  const bad = records.map((r) => r.address).find(isPrivateAddress);
   if (bad) return blocked('BLOCKED_TARGET', `target resolves to a private address (${bad})`);
-  return { ok: true, url };
+  return { ok: true, url, addresses: records };
 }

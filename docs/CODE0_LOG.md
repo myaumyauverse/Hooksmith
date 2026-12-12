@@ -74,11 +74,18 @@
 
 ### Task 4: Security/concurrency review of safeFetch/ssrfGuard
 
-- Goal / prompt used:
-- What Code0 produced:
-- What I independently verified (commands, tests, manual checks):
-- Bugs / issues I found or fixed:
-- Final outcome (files, commit hash):
+- Goal / prompt used: act as a security reviewer over `backend/src/lib/safeFetch.js`, `backend/src/lib/ssrfGuard.js` and `backend/src/services/queueService.js` to find SSRF bypasses, double-claim races, and poison jobs, with reproduction tests. Prompt in `docs/CODE0_PLAYBOOK.md`. Agent: NVIDIA: Nemotron 3 Ultra (fallback when Recursive: Flint 1.1 was busy).
+- What Code0 produced: 13 findings (`SSRF-1..5`, `SF-1..4`, `QS-1..6`) with reproduction snippets and a proposed fix table.
+- What I independently verified (commands, tests, manual checks) and rejected false positives:
+  - **Real — `SSRF-1` / `SF-1` (DNS rebinding TOCTOU):** confirmed by a failing test in `safeFetch.test.js` (`http://localhost:<port>/echo` with `allowPrivate: false` and a lookup returning `93.184.216.34` still connected to `127.0.0.1` via unpinned `fetch`). Also rejected Code0's suggested fix (`"Node 18+ fetch supports dns option"` — no such option exists; `undici` is not in `backend/package.json` on Node 20 production). Pinned the checked addresses using Node's built-in `node:http` / `node:https` `lookup` callback instead.
+  - **Real (minor defense-in-depth) — `QS-6` (`releaseDeferredJob`):** `releaseDeferredJob` updated by `_id` without checking `ownedBy(job)`. In practice it runs immediately after `claimNextJob` in `tick()` (not 60s later, and Code0 had to call an unexported function with backwards clock skew), but adding `ownedBy(job)` makes it consistent with `completeJob` and `failJob`.
+  - **False positive — `SSRF-2` / `SSRF-3` (IPv6 `::ffff:0:0/96`, `::a.b.c.d`, NAT64 `64:ff9b::/96`, `%` zone IDs):** `ssrfGuard.js` already strips zone IDs and checks all three embedded IPv4 prefixes (and `new URL()` rejects `%` in IPv6 URLs). Added Code0's extra hex/zone-ID cases to `ssrfGuard.test.js` as additional proof; all passed before any code change.
+  - **False positive — `SSRF-4` / `SF-2` (custom `fetchImpl` auto-redirects):** `safeFetch` hardcodes `redirect: 'manual'` and checks every hop; `fetchImpl` is only a test seam. (`SSRF-5`, `SF-3`, `SF-4` were already marked safe by Code0 itself.)
+  - **False positive — `QS-1` (`recoverStaleLocks` vs `claimNextJob`):** `recoverStaleLocks` only resets jobs `running` longer than `STALE_LOCK_MS` (60s, vs 10s `safeFetch` timeout), `claimNextJob` only claims `pending`, and `ownedBy` already prevents slow workers from overwriting a newer run (tested in `m11Hardening.integration.test.js`). Code0 only triggered it by overriding `staleMs: 4000`.
+  - **False positive — `QS-2` (multi-process `RuleRateLimiter`) & `QS-5` (side effects on retry):** already documented in `docs/LIMITATIONS.md` (single-process worker; at-least-once delivery requires idempotent targets).
+  - **False positive — `QS-3` (prototype pollution via `Job.action`) & `QS-4` (50MB payload OOM):** `ruleSchemas.js` uses `strictObject` with a 100KB action body cap and `express.json({ limit: '256kb' })`, and `actionRunner.js` reads only explicit fields (never `Object.assign({}, job.action)`—Code0 mocked a `vulnerableExecute` function and bypassed the API via `Job.create()`).
+- Bugs / issues I found or fixed: DNS rebinding TOCTOU in `ssrfGuard.js` + `safeFetch.js`, and missing `ownedBy` filter in `releaseDeferredJob` (`queueService.js`). Logged in `docs/BUGS.md`.
+- Final outcome (files, commit hash): `backend/src/lib/ssrfGuard.js`, `backend/src/lib/safeFetch.js`, `backend/src/services/queueService.js`, `backend/tests/unit/{ssrfGuard,safeFetch,queueService}.test.js`, `docs/BUGS.md`, `docs/LIMITATIONS.md`, `docs/PROBLEMS_SOLVED.md`. Screenshots: `docs/screenshots/code0/task4-review.png` and `docs/screenshots/code0/task4-git-workspace.png`.
 
 ### Task 5: Catcher integration test scaffold
 

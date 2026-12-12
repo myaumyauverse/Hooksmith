@@ -160,8 +160,9 @@ export async function claimNextJob({ now = new Date(), filter = {} } = {}) {
   );
 }
 
-async function releaseDeferredJob(jobId, nextRunAt) {
-  await Job.findByIdAndUpdate(jobId, {
+export async function releaseDeferredJob(jobOrId, nextRunAt) {
+  const filter = jobOrId?._id ? ownedBy(jobOrId) : { _id: jobOrId };
+  return Job.findOneAndUpdate(filter, {
     $set: { status: 'pending', lockedAt: null, nextRunAt },
     $inc: { attempts: -1 },
   });
@@ -344,13 +345,13 @@ export function createWorker({
 
         const currentRunning = (runningByRule.get(job.ruleId) ?? 0) + 1;
         if (currentRunning > concurrency) {
-          await releaseDeferredJob(job._id, new Date(nowMs + Math.min(intervalMs, 1000)));
+          await releaseDeferredJob(job, new Date(nowMs + Math.min(intervalMs, 1000)));
           blockedRules.add(job.ruleId);
           continue;
         }
         if (!limiter.tryConsume(job.ruleId, ratePerMin, nowMs)) {
           const waitMs = limiter.msUntilNextToken(job.ruleId, ratePerMin, nowMs);
-          await releaseDeferredJob(job._id, new Date(nowMs + waitMs));
+          await releaseDeferredJob(job, new Date(nowMs + waitMs));
           blockedRules.add(job.ruleId);
           continue;
         }

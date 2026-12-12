@@ -31,7 +31,7 @@ Avoid **Coffee Mode** for graded tasks: you must review each step to explain it 
 | Right after M2                                         | **Task 1**: explain the capture flow + Code Graph / Feature Mapping screenshots     | [x]    |
 | Start of M8                                            | **Task 3**: `backend/src/services/replayService.js`                                 | [x]    |
 | Start of M9                                            | **Task 2**: `backend/src/services/diffService.js`                                   | [x]    |
-| M13                                                    | **Task 4**: security/concurrency review of `safeFetch`, `ssrfGuard`, `queueService` | [ ]    |
+| M13                                                    | **Task 4**: security/concurrency review of `safeFetch`, `ssrfGuard`, `queueService` | [x]    |
 | M14                                                    | Write README §13 "AI development experience" from `CODE0_LOG.md` + screenshots      | [ ]    |
 
 When you start M2, M8, M9 or M13 tell Claude Code: "Skip the Code0 files, I'll do them."

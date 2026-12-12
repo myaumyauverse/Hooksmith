@@ -28,9 +28,17 @@ describe('isPrivateAddress', () => {
     'ff02::1',
     '::ffff:127.0.0.1',
     '::ffff:7f00:1',
+    '::ffff:ac10:1',
+    '::ffff:c0a8:101',
     '::ffff:169.254.169.254',
     '::127.0.0.1',
+    '::7f00:1',
+    '::c0a8:101',
+    '64:ff9b::7f00:1',
+    '64:ff9b::ac10:1',
     '64:ff9b::a9fe:a9fe',
+    '::ffff:127.0.0.1%eth0',
+    'fe80::1%lo',
     'not-an-ip',
   ])('blocks %s', (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);
@@ -101,12 +109,16 @@ describe('checkTarget', () => {
     expect(res).toMatchObject({ ok: false, code: 'BLOCKED_TARGET' });
   });
 
-  it('allows a hostname that resolves only to public addresses', async () => {
+  it('allows a hostname that resolves only to public addresses and returns them for pinning', async () => {
     const res = await checkTarget('https://api.example/hook?x=1', {
       lookup: resolvesTo('93.184.216.34', '2606:4700:4700::1111'),
     });
     expect(res.ok).toBe(true);
     expect(res.url.href).toBe('https://api.example/hook?x=1');
+    expect(res.addresses).toEqual([
+      { address: '93.184.216.34', family: 4 },
+      { address: '2606:4700:4700::1111', family: 6 },
+    ]);
   });
 
   it('asks DNS for every address', async () => {

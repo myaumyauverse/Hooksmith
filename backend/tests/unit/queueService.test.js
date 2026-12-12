@@ -8,6 +8,7 @@ import {
   enqueueRuleActions,
   failJob,
   recoverStaleLocks,
+  releaseDeferredJob,
 } from '../../src/services/queueService.js';
 import { useTestDB } from '../helpers/testApp.js';
 
@@ -195,5 +196,29 @@ describe('queueService', () => {
     const saved = await Job.findOne({ binSlug: 'b1' }).lean();
     expect(saved.status).toBe('done');
     expect(saved.result).toEqual({ ok: true, status: 204 });
+  });
+
+  it('releaseDeferredJob ignores jobs whose lock was taken by another worker', async () => {
+    await Job.create({
+      binSlug: 'b1',
+      requestId: oid(),
+      ruleId: 'r1',
+      actionIndex: 0,
+      action: { type: 'forward', targetUrl: 'https://example.com' },
+      nextRunAt: new Date(Date.now() - 200_000),
+    });
+
+    const first = await claimNextJob({ now: new Date(Date.now() - 120_000) });
+    expect(first).not.toBeNull();
+    await recoverStaleLocks({ now: new Date() });
+    const second = await claimNextJob({ now: new Date() });
+    expect(second.attempts).toBe(2);
+
+    await releaseDeferredJob(first, new Date(Date.now() + 5000));
+
+    const current = await Job.findById(first._id).lean();
+    expect(current.status).toBe('running');
+    expect(current.attempts).toBe(2);
+    expect(current.lockedAt.getTime()).toBe(second.lockedAt.getTime());
   });
 });

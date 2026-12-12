@@ -1,12 +1,14 @@
 // Why: the one way the server sends HTTP to a user-chosen URL (replay now, rule actions in M11,
 // monitors in M16). Every outbound request gets the same protections:
 //  - ssrfGuard on the first URL and on every redirect hop (redirects are followed by hand),
+//  - DNS pinning: connections use only the addresses validated by ssrfGuard (stops DNS rebinding),
 //  - one timeout for the whole exchange, headers and body included,
 //  - hop-by-hop and invalid headers dropped before sending,
 //  - only the first `maxBytes` of the answer read, so a huge or endless body cannot fill memory,
 //  - never throws: failures come back as `error: { code, message }`.
-// Known gap: fetch resolves the hostname again after the guard checked it, so a DNS server that
-// changes its answer between the two lookups (DNS rebinding) can slip past. See LIMITATIONS.md.
+import http from 'node:http';
+import https from 'node:https';
+import { Readable } from 'node:stream';
 import { performance } from 'node:perf_hooks';
 import { env } from '../config/env.js';
 import { HOP_BY_HOP, isSafeHeaderName, isSafeHeaderValue } from './headers.js';
@@ -19,6 +21,107 @@ export const DEFAULT_MAX_REDIRECTS = 3;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 // Credentials must not follow a redirect to another origin (the fetch spec does the same).
 const CROSS_ORIGIN_DROP = new Set(['authorization', 'cookie', 'proxy-authorization']);
+// WHATWG Fetch spec "bad ports" list so pinned Node requests refuse the same unsafe ports as fetch().
+const BAD_PORTS = new Set([
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102,
+  103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465,
+  512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993,
+  995, 1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
+  6697, 10080,
+]);
+
+/** Returns a net.connect `lookup` callback pinned to the already-validated IP addresses. */
+export function makePinnedLookup(addresses) {
+  return (_hostname, options, callback) => {
+    const cb = typeof options === 'function' ? options : callback;
+    const opts = typeof options === 'function' ? {} : (options ?? {});
+    if (opts.all) {
+      process.nextTick(() => cb(null, addresses));
+      return;
+    }
+    const wanted =
+      opts.family === 4 || opts.family === 6
+        ? (addresses.find((a) => a.family === opts.family) ?? addresses[0])
+        : addresses[0];
+    process.nextTick(() => cb(null, wanted.address, wanted.family));
+  };
+}
+
+function toWebHeaders(rawHeaders) {
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(rawHeaders ?? {})) {
+    if (Array.isArray(v)) {
+      for (const item of v) headers.append(k, item);
+    } else if (v !== undefined) {
+      headers.set(k, String(v));
+    }
+  }
+  return headers;
+}
+
+const BODYLESS_STATUSES = new Set([204, 205, 304]);
+
+/** Sends one HTTP(S) request without following redirects, using a pinned lookup when provided. */
+function pinnedRequest(url, { method, headers, body, signal, addresses }) {
+  const u = new URL(url);
+  const port = Number(u.port) || (u.protocol === 'https:' ? 443 : 80);
+  if (BAD_PORTS.has(port)) {
+    return Promise.reject(Object.assign(new Error('bad port'), { cause: { message: 'bad port' } }));
+  }
+  const hostname =
+    u.hostname.startsWith('[') && u.hostname.endsWith(']') ? u.hostname.slice(1, -1) : u.hostname;
+  const transport = u.protocol === 'https:' ? https : http;
+  const lookup = addresses?.length ? makePinnedLookup(addresses) : undefined;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const req = transport.request(
+      {
+        protocol: u.protocol,
+        hostname,
+        port,
+        path: `${u.pathname}${u.search}`,
+        method,
+        headers,
+        signal,
+        // Never pool sockets across targets: every request uses the fresh pinned lookup above.
+        agent: false,
+        ...(lookup ? { lookup } : {}),
+      },
+      (res) => {
+        settled = true;
+        const status = res.statusCode ?? 200;
+        const webHeaders = toWebHeaders(res.headers);
+        if (BODYLESS_STATUSES.has(status) || method === 'HEAD') {
+          res.resume();
+          resolve(
+            new Response(null, {
+              status,
+              statusText: res.statusMessage ?? '',
+              headers: webHeaders,
+            }),
+          );
+          return;
+        }
+        resolve(
+          new Response(Readable.toWeb(res), {
+            status,
+            statusText: res.statusMessage ?? '',
+            headers: webHeaders,
+          }),
+        );
+      },
+    );
+    req.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
+    if (body !== undefined) req.end(body);
+    else req.end();
+  });
+}
 
 // undici errors carry the socket error code on `cause`.
 const NETWORK_CODES = {
@@ -100,7 +203,7 @@ export async function safeFetch(
     maxRedirects = DEFAULT_MAX_REDIRECTS,
     allowPrivate = env.ALLOW_PRIVATE_TARGETS,
     lookup,
-    fetchImpl = globalThis.fetch,
+    fetchImpl,
   } = {},
 ) {
   const started = performance.now();
@@ -137,13 +240,21 @@ export async function safeFetch(
       // fetch refuses a body on GET/HEAD; a captured GET with a body is replayed without it.
       const sendBody =
         currentMethod === 'GET' || currentMethod === 'HEAD' ? undefined : currentBody;
-      const response = await fetchImpl(current.href, {
-        method: currentMethod,
-        headers: currentHeaders,
-        body: sendBody,
-        redirect: 'manual',
-        signal: controller.signal,
-      });
+      const response = fetchImpl
+        ? await fetchImpl(current.href, {
+            method: currentMethod,
+            headers: currentHeaders,
+            body: sendBody,
+            redirect: 'manual',
+            signal: controller.signal,
+          })
+        : await pinnedRequest(current.href, {
+            method: currentMethod,
+            headers: currentHeaders,
+            body: sendBody,
+            signal: controller.signal,
+            addresses: check.addresses,
+          });
       status = response.status;
 
       const location = response.headers.get('location');

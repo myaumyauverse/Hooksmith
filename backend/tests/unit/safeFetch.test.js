@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
 import http from 'node:http';
-import { safeFetch, sanitizeHeaders } from '../../src/lib/safeFetch.js';
+import { makePinnedLookup, safeFetch, sanitizeHeaders } from '../../src/lib/safeFetch.js';
 
 // A local target server. Each path is a scenario; every request is recorded for assertions.
 let server;
@@ -39,6 +39,8 @@ beforeAll(async () => {
         res.writeHead(302, { location: '/loop' }).end();
       } else if (path === '/to-other-origin') {
         res.writeHead(307, { location: `http://localhost:${server.address().port}/echo` }).end();
+      } else if (path === '/no-content') {
+        res.writeHead(204, { 'x-empty': '1' }).end();
       } else {
         res.writeHead(404).end('nope');
       }
@@ -226,5 +228,62 @@ describe('safeFetch', () => {
     };
     const res = await safeFetch(`${base}/echo`, { ...local, fetchImpl });
     expect(res.error).toEqual({ code: 'FETCH_FAILED', message: 'boom' });
+  });
+
+  it('pins the validated DNS addresses so a second lookup cannot rebind to localhost', async () => {
+    const { port } = server.address();
+    const seenBefore = seen.length;
+    // Simulates DNS rebinding: the guard's lookup answers with a public IP, while the OS/second
+    // lookup for "localhost" resolves to 127.0.0.1 (our local test server).
+    const lookup = jest.fn(async () => [{ address: '93.184.216.34', family: 4 }]);
+
+    const res = await safeFetch(`http://localhost:${port}/echo`, {
+      allowPrivate: false,
+      lookup,
+      timeoutMs: 150,
+    });
+
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(seenBefore);
+    expect(res.status).toBeNull();
+    expect(res.error).not.toBeNull();
+  });
+
+  it('handles 204 No Content and HEAD responses cleanly through pinnedRequest', async () => {
+    const res204 = await safeFetch(`${base}/no-content`, local);
+    expect(res204).toMatchObject({ status: 204, bodySnippet: '', error: null });
+    expect(res204.headers['x-empty']).toBe('1');
+
+    const resHead = await safeFetch(`${base}/echo`, { ...local, method: 'HEAD' });
+    expect(resHead).toMatchObject({ status: 200, bodySnippet: '', error: null });
+  });
+});
+
+describe('makePinnedLookup', () => {
+  it('returns only the pinned addresses for single, family, and all lookups', async () => {
+    const lookup = makePinnedLookup([
+      { address: '93.184.216.34', family: 4 },
+      { address: '2606:4700:4700::1111', family: 6 },
+    ]);
+
+    const all = await new Promise((resolve, reject) =>
+      lookup('example.com', { all: true }, (err, res) => (err ? reject(err) : resolve(res))),
+    );
+    expect(all).toEqual([
+      { address: '93.184.216.34', family: 4 },
+      { address: '2606:4700:4700::1111', family: 6 },
+    ]);
+
+    const v6 = await new Promise((resolve, reject) =>
+      lookup('example.com', { family: 6 }, (err, addr, fam) =>
+        err ? reject(err) : resolve([addr, fam]),
+      ),
+    );
+    expect(v6).toEqual(['2606:4700:4700::1111', 6]);
+
+    const bare = await new Promise((resolve, reject) =>
+      lookup('example.com', (err, addr, fam) => (err ? reject(err) : resolve([addr, fam]))),
+    );
+    expect(bare).toEqual(['93.184.216.34', 4]);
   });
 });
