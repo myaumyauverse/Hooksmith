@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { normalizeIp } from '../lib/rateLimiter.js';
 
 // z.coerce.boolean() treats any non-empty string as true ("false" -> true), so parse the words explicitly.
 const booleanString = z
@@ -46,7 +47,32 @@ const schema = z.object({
         .pipe(z.number().max(10, 'must be a hop count (0-10), "true" or "false"')),
     )
     .default(0),
+  // Abuse limits, counted per client IP in memory (0 turns one off). Defaults are filled in after
+  // parsing: off under NODE_ENV=test so the suite is not throttled, on everywhere else.
+  // Hits to one bin per minute from one IP; a refused hit is not stored.
+  RATE_LIMIT_HOOK_PER_MIN: z.coerce.number().int().min(0).optional(),
+  // Management API calls per minute (health check and live streams excluded).
+  RATE_LIMIT_API_PER_MIN: z.coerce.number().int().min(0).optional(),
+  // New bins per day; stricter, because bins are the expensive thing to create in bulk.
+  BIN_CREATE_PER_DAY: z.coerce.number().int().min(0).optional(),
+  // Comma-separated exact IPs refused everywhere with 403 (IPv4-mapped IPv6 is unwrapped).
+  BLOCKED_IPS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((s) => normalizeIp(s))
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.union([z.ipv4(), z.ipv6()], { error: 'must be IP addresses' }))),
 });
+
+const RATE_LIMIT_DEFAULTS = {
+  RATE_LIMIT_HOOK_PER_MIN: 120,
+  RATE_LIMIT_API_PER_MIN: 300,
+  BIN_CREATE_PER_DAY: 20,
+};
 
 /**
  * Validate a plain object of env vars. Pure: throws instead of exiting, so it is unit-testable.
@@ -66,6 +92,9 @@ export function parseEnv(source) {
   env.ALLOW_PRIVATE_TARGETS ??= env.NODE_ENV !== 'production';
   // Hook URLs must point at the backend. On Render that URL is known, so one less var to set by hand.
   env.PUBLIC_BASE_URL ??= env.RENDER_EXTERNAL_URL ?? 'http://localhost:5000';
+  for (const [key, value] of Object.entries(RATE_LIMIT_DEFAULTS)) {
+    env[key] ??= env.NODE_ENV === 'test' ? 0 : value;
+  }
   return Object.freeze(env);
 }
 

@@ -64,6 +64,14 @@ apiRoutes.patch(
   requireManageToken,
   asyncHandler(binController.updateBin),
 );
+// Irreversible: removes the bin, its requests and its jobs. Works on an expired bin too, so its
+// owner can clean up before the TTL sweep does.
+apiRoutes.delete(
+  '/bins/:slug',
+  validate({ params: slugParamsSchema }),
+  requireManageToken,
+  asyncHandler(binController.deleteBin),
+);
 
 // Share links: the UI checks a token from a "#manage=" link before saving it. 204 = valid,
 // 401/403/404 come from requireManageToken. Nothing is returned, so the endpoint leaks nothing.

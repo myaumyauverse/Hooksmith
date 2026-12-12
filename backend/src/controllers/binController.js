@@ -14,6 +14,10 @@ export async function updateBin(req, res) {
   res.json({ bin: await binService.updateBin(req.params.slug, req.body) });
 }
 
+export async function deleteBin(req, res) {
+  res.json(await binService.deleteBin(req.params.slug));
+}
+
 /** Reached only after requireManageToken accepted the token. */
 export function checkManageToken(req, res) {
   res.set('Cache-Control', 'no-store').status(204).end();

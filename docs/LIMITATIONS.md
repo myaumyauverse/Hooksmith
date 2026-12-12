@@ -3,10 +3,10 @@
 > Why this file exists: honest list of what Hooksmith does not do, and why.
 
 - SSE pub/sub is in-memory, so single-instance only: a request captured by one server process is only pushed to streams open on that process (scale path: Redis pub/sub or Mongo change streams).
-- Live streams have no connection cap yet; each open stream holds one socket and one heartbeat timer. Planned with cross-cutting hardening (rate limits).
+- Live streams have no connection cap yet; each open stream holds one socket and one heartbeat timer. Streams are left out of the API rate limit on purpose (one stream is one long call); a stream cap is in BACKLOG.
 - A reconnecting stream re-sends the last 10 requests before `Last-Event-ID` on purpose (see PROBLEMS_SOLVED.md); clients must drop ids they already have.
 - After falling back to polling (stream never opened, or closed by the browser), the inbox stays on polling until the page is reloaded.
-- A random slug is 8 hex characters (about 4.3 billion values) and is the only read secret for a bin; with no rate limiting yet, it should not be treated as strong protection for sensitive payloads.
+- A random slug is 8 hex characters (about 4.3 billion values) and is the only read secret for a bin. The API rate limit (300/min per IP) slows guessing but does not make it impossible across many IPs, so a slug should not be treated as strong protection for sensitive payloads.
 - Bin ownership is bearer-token based; losing the manage token loses edit rights (by design, no accounts).
 - Free-text search is bounded/approximate for very large inboxes.
 - Replay to private networks is disabled in production mode by SSRF policy.
@@ -32,3 +32,5 @@
 - Automation: at most 10 rules and 20 variables per bin; a re-run covers at most the 200 newest matching requests. Async actions run at least once: a worker that dies mid-request can cause one repeat after its lock is recovered (60s), so targets should be idempotent.
 - The job queue and the live stream run in one backend process (in-memory event hub and rate buckets). Several instances would need Redis or similar (see BACKLOG).
 - Finished jobs are kept 7 days; a job's history is lost after that, though the request keeps its `actionResults` (last 50).
+- Rate limits are counted in memory per process and per client IP: several backend instances would each allow the full limit, a restart resets the counts, and callers behind one NAT share one budget. `BLOCKED_IPS` takes exact addresses only (no CIDR ranges) and needs a restart to change.
+- A `429` from the catcher's rate limit carries no bin CORS headers, so a browser caller sees it as a network error.

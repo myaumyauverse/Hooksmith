@@ -6,6 +6,8 @@ import { generateUniqueSlug } from '../lib/slug.js';
 import { createManageToken } from '../lib/manageToken.js';
 import { EXPIRY_MS, expiresAtFor } from '../lib/retention.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
+import { Job } from '../models/Job.js';
+import { requestEvents } from '../lib/eventHub.js';
 import { pruneBin } from './captureService.js';
 
 const slugExists = async (slug) => Boolean(await Bin.exists({ slug }));
@@ -121,4 +123,24 @@ export async function applyRetention(bin, retention) {
     );
   }
   if (retention.maxRequests) await pruneBin(bin.slug, retention.maxRequests);
+}
+
+/**
+ * Deletes a bin and everything stored for it. The bin goes first, so the catcher answers 404 at once
+ * and no new request or job can be stored for it while the rest is removed. Jobs already running
+ * finish on their own: their lock-guarded completion just matches nothing. Open live streams get a
+ * `bin-deleted` event and are then closed, so every open tab learns the bin is gone.
+ * @returns {Promise<{ deleted: { requests: number, jobs: number } }>}
+ */
+export async function deleteBin(slug) {
+  const key = String(slug).toLowerCase();
+  const { deletedCount } = await Bin.deleteOne({ slug: key });
+  if (!deletedCount) throw new AppError(404, 'BIN_NOT_FOUND', `Bin "${slug}" not found`);
+  const [requests, jobs] = await Promise.all([
+    CapturedRequest.deleteMany({ binSlug: key }),
+    Job.deleteMany({ binSlug: key }),
+  ]);
+  requestEvents.publish(key, { event: 'bin-deleted', data: { slug: key } });
+  requestEvents.closeKey(key);
+  return { deleted: { requests: requests.deletedCount, jobs: jobs.deletedCount } };
 }

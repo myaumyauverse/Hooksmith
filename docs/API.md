@@ -78,6 +78,39 @@ Part of `PATCH /api/bins/:slug` (manage token): `{ "redaction": { "headers": ["a
 - The signature check runs on the original bytes first, so signed webhooks still verify.
 - Applies to requests captured after the change. Send empty lists to turn it off. The UI's "Redact auth headers" preset adds `authorization`, `proxy-authorization`, `cookie`, `x-api-key`, `x-auth-token`, `api-key`.
 
+## Rate limits and blocked addresses
+
+Counted per client IP (`req.ip`, so `TRUST_PROXY` must be right when hosted), in memory per process:
+
+| Scope                                                    | Default      | Env                       | Code                 |
+| -------------------------------------------------------- | ------------ | ------------------------- | -------------------- |
+| `/hook/:slug`, per IP **and bin**                        | 120 / minute | `RATE_LIMIT_HOOK_PER_MIN` | `RATE_LIMITED`       |
+| `/api/*` (not `/api/health`, live streams or preflights) | 300 / minute | `RATE_LIMIT_API_PER_MIN`  | `RATE_LIMITED`       |
+| `POST /api/bins`                                         | 20 / day     | `BIN_CREATE_PER_DAY`      | `BIN_CREATE_LIMITED` |
+
+A refused call gets `429` with `Retry-After` (seconds; exposed to the browser through CORS) and `details.retryAfterSec`. A webhook refused this way is **not stored**. `0` turns a limit off.
+
+Addresses in `BLOCKED_IPS` get `403 BLOCKED_IP` on every route, before any body is read.
+
+```bash
+for i in $(seq 1 125); do curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:5000/hook/my-bin; done | sort | uniq -c
+#  120 200
+#    5 429
+```
+
+## Delete a bin
+
+`DELETE /api/bins/:slug` with `X-Manage-Token`. Irreversible: removes the bin, every captured request and every queued or finished job. Works on an expired bin too.
+
+```bash
+curl -X DELETE http://localhost:5000/api/bins/my-bin -H "X-Manage-Token: $TOKEN"
+# {"deleted":{"requests":42,"jobs":3}}
+```
+
+- Open live streams receive `event: bin-deleted` (`{"slug":"my-bin"}`) and are then closed.
+- Afterwards `/hook/my-bin` and `GET /api/bins/my-bin` answer `404 BIN_NOT_FOUND`.
+- `401 MANAGE_TOKEN_REQUIRED`, `403 INVALID_MANAGE_TOKEN`, `404 BIN_NOT_FOUND`.
+
 ## Check a manage token (share links)
 
 `GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.

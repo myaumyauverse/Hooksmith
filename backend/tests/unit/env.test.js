@@ -122,4 +122,39 @@ describe('parseEnv', () => {
       expect(env.PUBLIC_BASE_URL).toBe('https://hooks.example.com');
     });
   });
+
+  describe('abuse limits', () => {
+    it('are on by default outside tests', () => {
+      expect(parseEnv(base)).toMatchObject({
+        RATE_LIMIT_HOOK_PER_MIN: 120,
+        RATE_LIMIT_API_PER_MIN: 300,
+        BIN_CREATE_PER_DAY: 20,
+        BLOCKED_IPS: [],
+      });
+    });
+
+    it('are off by default under NODE_ENV=test, but can still be set', () => {
+      const env = parseEnv({ ...base, NODE_ENV: 'test', BIN_CREATE_PER_DAY: '5' });
+      expect(env.RATE_LIMIT_HOOK_PER_MIN).toBe(0);
+      expect(env.RATE_LIMIT_API_PER_MIN).toBe(0);
+      expect(env.BIN_CREATE_PER_DAY).toBe(5);
+    });
+
+    it('accept 0 to turn a limit off and refuse negatives', () => {
+      expect(parseEnv({ ...base, RATE_LIMIT_API_PER_MIN: '0' }).RATE_LIMIT_API_PER_MIN).toBe(0);
+      expect(() => parseEnv({ ...base, RATE_LIMIT_HOOK_PER_MIN: '-1' })).toThrow(
+        /RATE_LIMIT_HOOK_PER_MIN/,
+      );
+    });
+
+    it('parse BLOCKED_IPS as a trimmed, normalised list of IPs', () => {
+      const env = parseEnv({ ...base, BLOCKED_IPS: ' 203.0.113.9, ::ffff:10.0.0.1 ,2001:DB8::1,' });
+      expect(env.BLOCKED_IPS).toEqual(['203.0.113.9', '10.0.0.1', '2001:db8::1']);
+    });
+
+    it('refuse BLOCKED_IPS entries that are not IPs (no CIDR, no hostnames)', () => {
+      expect(() => parseEnv({ ...base, BLOCKED_IPS: '10.0.0.0/8' })).toThrow(/BLOCKED_IPS/);
+      expect(() => parseEnv({ ...base, BLOCKED_IPS: 'evil.example' })).toThrow(/BLOCKED_IPS/);
+    });
+  });
 });

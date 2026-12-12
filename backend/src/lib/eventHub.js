@@ -45,6 +45,20 @@ export function createHub() {
 
   const count = (key) => channels.get(key)?.size ?? 0;
 
+  /** Closes every subscriber of one key, e.g. when its bin is deleted. */
+  function closeKey(key) {
+    const subs = channels.get(key);
+    if (!subs) return;
+    for (const subscriber of [...subs]) {
+      try {
+        subscriber.close();
+      } catch (err) {
+        logger.error({ err, key }, 'Closing live stream subscriber failed');
+      }
+    }
+    channels.delete(key);
+  }
+
   /** Closes every subscriber, e.g. on shutdown so open streams do not keep the server alive. */
   function closeAll() {
     for (const subs of [...channels.values()]) {
@@ -59,7 +73,7 @@ export function createHub() {
     channels.clear();
   }
 
-  return { subscribe, publish, count, closeAll };
+  return { subscribe, publish, count, closeKey, closeAll };
 }
 
 /** The process-wide hub for captured-request events. */

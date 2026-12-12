@@ -78,4 +78,18 @@ describe('createHub', () => {
     expect(b.close).toHaveBeenCalledTimes(1);
     expect(hub.count('x') + hub.count('y')).toBe(0);
   });
+
+  it('closeKey closes only that key and drops it', () => {
+    const hub = createHub();
+    const a = subscriber();
+    const b = subscriber();
+    hub.subscribe('x', a);
+    hub.subscribe('y', b);
+    hub.closeKey('x');
+    hub.closeKey('missing');
+    expect(a.close).toHaveBeenCalledTimes(1);
+    expect(b.close).not.toHaveBeenCalled();
+    expect(hub.count('x')).toBe(0);
+    expect(hub.count('y')).toBe(1);
+  });
 });
