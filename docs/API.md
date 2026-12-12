@@ -10,6 +10,17 @@ Error shape for all API errors:
 { "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [] } }
 ```
 
+## Check a manage token (share links)
+
+`GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.
+
+```bash
+curl -i http://localhost:5000/api/bins/my-bin/manage -H "X-Manage-Token: $TOKEN"
+```
+
+- `204` (no body, `Cache-Control: no-store`): the token is valid for this bin.
+- `401 MANAGE_TOKEN_REQUIRED`, `403 INVALID_MANAGE_TOKEN`, `404 BIN_NOT_FOUND`.
+
 ## Configure the response
 
 `PATCH /api/bins/:slug`. Requires the `X-Manage-Token` header (returned once when the bin was created).

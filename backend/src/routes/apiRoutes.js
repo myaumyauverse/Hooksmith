@@ -49,6 +49,15 @@ apiRoutes.patch(
   asyncHandler(binController.updateBin),
 );
 
+// Share links: the UI checks a token from a "#manage=" link before saving it. 204 = valid,
+// 401/403/404 come from requireManageToken. Nothing is returned, so the endpoint leaks nothing.
+apiRoutes.get(
+  '/bins/:slug/manage',
+  validate({ params: slugParamsSchema }),
+  requireManageToken,
+  binController.checkManageToken,
+);
+
 // No manage token: anyone with the slug can already POST to /hook/:slug, so a token would add nothing.
 apiRoutes.post(
   '/bins/:slug/test-webhook',
