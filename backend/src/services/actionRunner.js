@@ -90,7 +90,14 @@ export async function runAction(job, { safeFetchOpts = {} } = {}) {
     Bin.findOne({ slug: job.binSlug }).lean(),
   ]);
   if (!captured) {
-    return { ok: false, status: null, latencyMs: 0, error: 'Captured request not found' };
+    // Cleared, deleted or expired: no retry can bring it back.
+    return {
+      ok: false,
+      terminal: true,
+      status: null,
+      latencyMs: 0,
+      error: 'Captured request was deleted',
+    };
   }
 
   const action = job.action ?? {};

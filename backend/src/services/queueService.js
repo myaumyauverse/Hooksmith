@@ -9,6 +9,20 @@ import { AppError } from '../lib/AppError.js';
 
 export const STALE_LOCK_MS = 60_000;
 export const WORKER_TICK_MS = 1_000;
+// Finished jobs (done/dead) are kept this long for the Jobs tab, then removed by a TTL index.
+export const FINISHED_JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const finishedExpiry = (nowMs = Date.now()) => new Date(nowMs + FINISHED_JOB_TTL_MS);
+
+/**
+ * Only the worker that holds the claim may finish a job. If a stale lock was recovered and the job
+ * claimed again, the first worker's late result must not overwrite the second run.
+ */
+const ownedBy = (job) => ({
+  _id: job._id,
+  status: 'running',
+  ...(job.lockedAt ? { lockedAt: job.lockedAt } : {}),
+});
 
 export function toPublicJob(job) {
   if (!job) return null;
@@ -153,13 +167,27 @@ async function releaseDeferredJob(jobId, nextRunAt) {
   });
 }
 
-/** Marks a claimed job completed with its structured result. */
-export async function completeJob(jobId, result = null) {
-  const updated = await Job.findByIdAndUpdate(
-    jobId,
-    { $set: { status: 'done', lockedAt: null, lastError: null, result } },
+/**
+ * Marks a claimed job completed with its structured result. Accepts the claimed job (preferred:
+ * checks the lock) or a bare id. Returns null when the job is no longer ours.
+ */
+export async function completeJob(jobOrId, result = null) {
+  const filter = jobOrId?._id ? ownedBy(jobOrId) : { _id: jobOrId };
+  const updated = await Job.findOneAndUpdate(
+    filter,
+    {
+      $set: {
+        status: 'done',
+        lockedAt: null,
+        lastError: null,
+        result,
+        expiresAt: finishedExpiry(),
+      },
+    },
     { returnDocument: 'after', lean: true },
   );
+  if (!updated)
+    logger.warn({ jobId: String(jobOrId?._id ?? jobOrId) }, 'Job lock lost before completion');
   publishJob(updated);
   return updated;
 }
@@ -168,15 +196,27 @@ export async function completeJob(jobId, result = null) {
  * Records a job execution failure: schedules the next retry with exponential backoff, or marks the
  * job `dead` once `attempts > maxRetries` (1 initial run + maxRetries retries).
  */
-export async function failJob(job, errMessage, { now = Date.now, rng = Math.random, baseMs } = {}) {
+export async function failJob(
+  job,
+  errMessage,
+  { now = Date.now, rng = Math.random, baseMs, terminal = false } = {},
+) {
   const attempts = job.attempts ?? 1;
   const maxRetries = job.maxRetries ?? 3;
   const message = String(errMessage || 'Action failed').slice(0, 1000);
 
-  if (attempts > maxRetries) {
-    const dead = await Job.findByIdAndUpdate(
-      job._id,
-      { $set: { status: 'dead', lockedAt: null, lastError: message } },
+  // terminal: retrying cannot help (e.g. the captured request was deleted), so go straight to dead.
+  if (terminal || attempts > maxRetries) {
+    const dead = await Job.findOneAndUpdate(
+      ownedBy(job),
+      {
+        $set: {
+          status: 'dead',
+          lockedAt: null,
+          lastError: message,
+          expiresAt: finishedExpiry(now()),
+        },
+      },
       { returnDocument: 'after', lean: true },
     );
     publishJob(dead);
@@ -184,13 +224,23 @@ export async function failJob(job, errMessage, { now = Date.now, rng = Math.rand
   }
 
   const nextRunAt = nextRetryAt(attempts, { now, rng, ...(baseMs ? { baseMs } : {}) });
-  const retried = await Job.findByIdAndUpdate(
-    job._id,
+  const retried = await Job.findOneAndUpdate(
+    ownedBy(job),
     { $set: { status: 'pending', lockedAt: null, nextRunAt, lastError: message } },
     { returnDocument: 'after', lean: true },
   );
   publishJob(retried);
   return retried;
+}
+
+/** Cancels jobs that have not started yet for one rule (used when the rule is deleted). */
+export async function cancelPendingJobs(binSlug, ruleId) {
+  const { deletedCount } = await Job.deleteMany({
+    binSlug: String(binSlug).toLowerCase(),
+    ruleId,
+    status: 'pending',
+  });
+  return deletedCount;
 }
 
 export async function listJobs(slug, { status, limit = 50 } = {}) {
@@ -211,6 +261,7 @@ export async function retryJob(job) {
         nextRunAt: new Date(),
         lockedAt: null,
         lastError: null,
+        expiresAt: null,
       },
     },
     { returnDocument: 'after', lean: true },
@@ -249,9 +300,10 @@ export function createWorker({
           now: () => now().getTime(),
           rng,
           baseMs: backoffBaseMs,
+          terminal: outcome.terminal === true,
         });
       }
-      return await completeJob(job._id, outcome ?? null);
+      return await completeJob(job, outcome ?? null);
     } catch (err) {
       return await failJob(job, err?.message ?? 'Action threw', {
         now: () => now().getTime(),

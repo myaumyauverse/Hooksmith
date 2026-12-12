@@ -5,12 +5,37 @@ import { Bin } from '../models/Bin.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
 import { AppError } from '../lib/AppError.js';
 import { MAX_RULES_PER_BIN, MAX_VARS_PER_BIN, RERUN_MAX } from '../validators/ruleSchemas.js';
-import { matchesRule } from './ruleEngine.js';
-import { enqueueRuleActions } from './queueService.js';
+import { logger } from '../config/logger.js';
+import { matchesRule, matchingRules } from './ruleEngine.js';
+import { cancelPendingJobs, enqueueRuleActions } from './queueService.js';
 
 const RULE_TEMPLATES = JSON.parse(
   fs.readFileSync(new URL('../templates/rules.json', import.meta.url), 'utf8'),
 );
+
+/**
+ * Enqueues the async actions of every rule that matches a stored request. Never throws: a rule or
+ * queue failure is logged and must not fail the capture (the catcher's core promise).
+ * @param {object} bin
+ * @param {object} record  the saved CapturedRequest (needs _id)
+ * @param {object[]} [matched]  rules already matched by the caller, to avoid evaluating twice
+ */
+export async function enqueueMatchingRules(bin, record, matched) {
+  let rules = matched;
+  try {
+    rules ??= matchingRules(bin.rules, record);
+  } catch (err) {
+    logger.error({ err, binSlug: bin.slug }, 'Rule evaluation failed');
+    return;
+  }
+  await Promise.all(
+    rules.map((rule) =>
+      enqueueRuleActions({ binSlug: bin.slug, requestId: record._id, rule }).catch((err) =>
+        logger.error({ err, binSlug: bin.slug, ruleId: rule.id }, 'Failed to enqueue rule actions'),
+      ),
+    ),
+  );
+}
 
 export function listRuleTemplates() {
   return RULE_TEMPLATES;
@@ -85,7 +110,9 @@ export async function deleteRule(bin, ruleId) {
   if (!exists) throw new AppError(404, 'RULE_NOT_FOUND', 'Rule not found');
 
   await Bin.updateOne({ slug: bin.slug }, { $pull: { rules: { id: ruleId } } });
-  return { deleted: 1, id: ruleId };
+  // Jobs already running finish; jobs that have not started would run a rule that no longer exists.
+  const cancelledJobs = await cancelPendingJobs(bin.slug, ruleId);
+  return { deleted: 1, id: ruleId, cancelledJobs };
 }
 
 /**

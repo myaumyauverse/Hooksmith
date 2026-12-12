@@ -1,9 +1,8 @@
 // Why: HTTP glue for the catcher. Takes the hit's seq, stores the request with the outcome, then sends
 // the bin's configured response (or the chaos failure) after the configured delay.
-import { logger } from '../config/logger.js';
 import * as captureService from '../services/captureService.js';
 import * as chaosService from '../services/chaosService.js';
-import { enqueueRuleActions } from '../services/queueService.js';
+import { enqueueMatchingRules } from '../services/ruleService.js';
 import { matchingRules } from '../services/ruleEngine.js';
 import { computeDelay, sleep } from '../lib/delay.js';
 import { heldConnections } from '../lib/heldConnections.js';
@@ -96,7 +95,9 @@ export async function catchHook(req, res) {
   const release = delayMs > 0 ? heldConnections.acquire(bin.slug) : null;
   if (delayMs > 0 && !release) {
     // Still captured: the sender did deliver this webhook, it just is not being held.
-    await captureService.storePrepared(bin, prepared, seq, { responseStatus: 503 });
+    const shed = await captureService.storePrepared(bin, prepared, seq, { responseStatus: 503 });
+    // The webhook was delivered and stored, so its rules still run.
+    if (matched.length > 0) await enqueueMatchingRules(bin, shed, matched);
     res
       .status(503)
       .set(response.headers)
@@ -120,18 +121,7 @@ export async function catchHook(req, res) {
       chaosReason: chaos.reason,
     });
     // Enqueue async actions durably before responding; errors are logged and never fail capture.
-    if (matched.length > 0) {
-      await Promise.all(
-        matched.map((rule) =>
-          enqueueRuleActions({ binSlug: bin.slug, requestId: record._id, rule }).catch((err) =>
-            logger.error(
-              { err, binSlug: bin.slug, ruleId: rule.id },
-              'Failed to enqueue rule actions',
-            ),
-          ),
-        ),
-      );
-    }
+    if (matched.length > 0) await enqueueMatchingRules(bin, record, matched);
     // sleep returns false at once if the caller already hung up; nothing is sent then.
     if (delayMs > 0 && !(await sleep(delayMs, hangUp.signal))) return;
     if (chaos.drop) {

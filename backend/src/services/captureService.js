@@ -11,6 +11,7 @@ import { verify as verifySignature } from './signatureService.js';
 import { expiresAtFor } from '../lib/retention.js';
 import { redactRecord } from '../lib/redact.js';
 import { toPublicRequest } from './requestService.js';
+import { enqueueMatchingRules } from './ruleService.js';
 
 /**
  * Atomic per-bin counters: two simultaneous hits can never get the same seq or chaos hit number.
@@ -161,5 +162,8 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
 /** Takes the next seq and stores the hit with the bin's configured response (used by test webhooks). */
 export async function captureRequest(bin, incoming) {
   const { seq } = await nextSeq(bin._id, { expiry: bin.retention?.expiry });
-  return storeRequest(bin, incoming, seq);
+  const saved = await storeRequest(bin, incoming, seq);
+  // A test webhook is a dry run of the real thing, so its async rule actions run too.
+  await enqueueMatchingRules(bin, saved);
+  return saved;
 }

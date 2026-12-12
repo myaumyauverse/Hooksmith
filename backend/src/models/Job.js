@@ -30,6 +30,8 @@ const jobSchema = new Schema(
     lockedAt: { type: Date, default: null },
     lastError: { type: String, default: null },
     result: { type: Schema.Types.Mixed, default: null },
+    // Set when the job finishes (done or dead); the TTL index then removes it. Null while active.
+    expiresAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
@@ -38,5 +40,6 @@ jobSchema.index({ requestId: 1, ruleId: 1, actionIndex: 1, rerunKey: 1 }, { uniq
 jobSchema.index({ status: 1, nextRunAt: 1 });
 jobSchema.index({ status: 1, lockedAt: 1 });
 jobSchema.index({ binSlug: 1, createdAt: -1 });
+jobSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Job = mongoose.model('Job', jobSchema);
