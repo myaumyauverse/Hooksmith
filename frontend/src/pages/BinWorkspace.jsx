@@ -7,6 +7,8 @@ import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
 import { HISTORY_MAX } from '../hooks/useReplay.js';
 import TopBar from '../components/layout/TopBar.jsx';
+import AppShell from '../components/layout/AppShell.jsx';
+import StatusStrip from '../components/layout/StatusStrip.jsx';
 import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
@@ -77,7 +79,7 @@ export default function BinWorkspace() {
   const selected = inbox.requests.find((r) => r.id === selectedId) ?? null;
 
   return (
-    <div className="flex h-screen flex-col">
+    <AppShell bins={bins} currentSlug={slug}>
       <TopBar hookUrl={bin.hookUrl}>
         <Button variant="secondary" onClick={() => setSharing(true)}>
           Share
@@ -125,6 +127,12 @@ export default function BinWorkspace() {
           }}
         />
       </TopBar>
+      <StatusStrip
+        mode={inbox.mode}
+        count={inbox.requests.length}
+        bin={bin}
+        canManage={Boolean(manageToken)}
+      />
       <SplitPane
         left={
           <RequestList
@@ -187,6 +195,6 @@ export default function BinWorkspace() {
           }}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

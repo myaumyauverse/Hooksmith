@@ -24,7 +24,7 @@ describe('Landing', () => {
     const fetchMock = respond(201, { bin: { slug: 'my-bin' }, manageToken: 'secret' });
     renderLanding();
     await userEvent.type(screen.getByPlaceholderText('my-stripe-test'), 'my-bin');
-    await userEvent.click(screen.getByRole('button', { name: 'Create bin' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create playground' }));
 
     expect(await screen.findByText('workspace')).toBeInTheDocument();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ alias: 'my-bin' });
@@ -34,7 +34,7 @@ describe('Landing', () => {
   it('shows the API error when the alias is taken', async () => {
     respond(409, { error: { code: 'ALIAS_TAKEN', message: 'The alias "x" is already in use' } });
     renderLanding();
-    await userEvent.click(screen.getByRole('button', { name: 'Create bin' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create playground' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already in use');
   });
 
