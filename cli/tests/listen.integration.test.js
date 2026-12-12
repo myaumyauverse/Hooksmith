@@ -101,7 +101,7 @@ describe('runListen integration', () => {
           seq: 1,
           method: 'POST',
           path: '/stripe',
-          fullUrl: '/h/demo-bin/stripe?src=hook',
+          fullUrl: '/hook/demo-bin/stripe?src=hook',
           headers: { host: 'api.example.com', 'x-sig': 's1', 'content-type': 'application/json' },
           rawBody: '{"event":"charge.succeeded"}',
           isBinary: false,
@@ -127,7 +127,7 @@ describe('runListen integration', () => {
         seq: 2,
         method: 'GET',
         path: '/health',
-        fullUrl: '/h/demo-bin/health?v=2',
+        fullUrl: '/hook/demo-bin/health?v=2',
         headers: { 'x-check': 'true' },
         rawBody: '',
       };
@@ -188,7 +188,7 @@ describe('runListen integration', () => {
     assert.equal(forwarded[1].method, 'GET');
     assert.equal(forwarded[1].url, '/hooks/health?v=2');
     assert.equal(forwarded[1].body, '');
-    assert.match(stdout.text(), /Listening to .*\/h\/demo-bin -> .*\/hooks/);
+    assert.match(stdout.text(), /Listening to .*\/hook\/demo-bin -> .*\/hooks/);
     assert.match(stdout.text(), /POST \/hooks\/stripe\?src=hook {2}200/);
   });
 

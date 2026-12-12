@@ -197,7 +197,7 @@ export async function runListen(options, deps = {}) {
       onOpen: ({ lastEventId }) => {
         const suffix = lastEventId ? ` (resumed from #${lastEventId})` : '';
         stdout.write(
-          `Listening to ${options.server}/h/${options.slug} -> ${options.forward}${options.pathPrefix}${suffix}\n`,
+          `Listening to ${options.server}/hook/${options.slug} -> ${options.forward}${options.pathPrefix}${suffix}\n`,
         );
       },
       onReconnect: ({ attempt, delayMs }) => {

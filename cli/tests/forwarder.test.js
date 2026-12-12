@@ -65,7 +65,7 @@ describe('buildTargetUrl', () => {
     assert.equal(
       buildTargetUrl('http://localhost:3000', '/api', {
         path: '/webhooks/stripe',
-        fullUrl: '/h/demo/webhooks/stripe?attempt=2&mode=test',
+        fullUrl: '/hook/demo/webhooks/stripe?attempt=2&mode=test',
       }),
       'http://localhost:3000/api/webhooks/stripe?attempt=2&mode=test',
     );
@@ -119,7 +119,7 @@ describe('forwardRequest', () => {
       {
         method: 'POST',
         path: '/stripe',
-        fullUrl: '/h/demo/stripe?live=1',
+        fullUrl: '/hook/demo/stripe?live=1',
         headers: {
           host: 'remote.hooksmith.dev',
           connection: 'close',

@@ -56,7 +56,7 @@ node cli/bin.js listen stripe-dev \
 On connection:
 
 ```text
-Listening to https://hooksmith.example.com/h/stripe-dev -> http://127.0.0.1:4000/webhooks
+Listening to https://hooksmith.example.com/hook/stripe-dev -> http://127.0.0.1:4000/webhooks
 POST /webhooks/checkout  200  14ms
 GET /webhooks/ping?check=1  204  3ms
 POST /webhooks/checkout  ERR  5ms  (ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:4000)
