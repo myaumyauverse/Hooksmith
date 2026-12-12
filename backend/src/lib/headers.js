@@ -29,9 +29,13 @@ export const isSafeHeaderName = (name) =>
 export const isSafeHeaderValue = (value) =>
   typeof value === 'string' && value.length <= HEADER_VALUE_MAX && !/[\r\n\0]/.test(value);
 
-// Headers a bin owner may not set on the catcher's response: framing is the server's job, and the
-// content type has its own field.
-const RESERVED_RESPONSE_HEADERS = new Set([...HOP_BY_HOP, 'content-type']);
+// Headers a bin owner may not set on the catcher's response: framing is the server's job, the
+// content type has its own field, and the CSP is always `sandbox` (see responseService).
+const RESERVED_RESPONSE_HEADERS = new Set([
+  ...HOP_BY_HOP,
+  'content-type',
+  'content-security-policy',
+]);
 
 export const isReservedResponseHeader = (name) =>
   RESERVED_RESPONSE_HEADERS.has(String(name).toLowerCase());

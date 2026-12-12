@@ -42,7 +42,8 @@ function customHeaders(list) {
 /**
  * @param {{ response?: object }} bin
  * @returns {{ status: number, contentType: string, body: string, headers: Record<string,string> }}
- *   headers: CORS (when enabled) first, then custom headers, which may override them
+ *   headers: CORS (when enabled) first, then custom headers, which may override them, then the
+ *   fixed sandbox CSP
  */
 export function buildResponse(bin) {
   const cfg = bin?.response ?? {};
@@ -50,7 +51,13 @@ export function buildResponse(bin) {
     status: validStatus(cfg.status) ? cfg.status : DEFAULT_RESPONSE.status,
     contentType: validContentType(cfg.contentType) ? cfg.contentType : DEFAULT_RESPONSE.contentType,
     body: typeof cfg.body === 'string' ? cfg.body : DEFAULT_RESPONSE.body,
-    headers: { ...(corsEnabled(bin) ? CORS_HEADERS : {}), ...customHeaders(cfg.headers) },
+    headers: {
+      ...(corsEnabled(bin) ? CORS_HEADERS : {}),
+      ...customHeaders(cfg.headers),
+      // A bin may answer text/html built from request data, served from the app's own origin. As a
+      // sandboxed document it gets an opaque origin, so it cannot read the app's stored manage tokens.
+      'Content-Security-Policy': 'sandbox',
+    },
   };
 }
 

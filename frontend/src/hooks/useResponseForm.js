@@ -27,6 +27,7 @@ const RESERVED_HEADERS = new Set([
   'host',
   'content-length',
   'content-type',
+  'content-security-policy',
 ]);
 
 /** Whole-number fields: where they live in the API, their range and the message when out of range. */

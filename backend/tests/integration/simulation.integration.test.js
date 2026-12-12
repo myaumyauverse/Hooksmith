@@ -33,6 +33,24 @@ describe('custom headers and CORS', () => {
     expect(res.headers['access-control-allow-origin']).toBe('*');
   });
 
+  it('sandboxes every response so a bin page cannot run on the app origin', async () => {
+    const { slug, manageToken } = await createTestBin();
+    const res = await request(app)
+      .patch(`/api/bins/${slug}`)
+      .set('X-Manage-Token', manageToken)
+      .send({
+        response: { headers: [{ key: 'Content-Security-Policy', value: 'default-src *' }] },
+      });
+    expect(res.status).toBe(400);
+    // A CSP header stored before it was reserved is skipped, not sent.
+    await Bin.updateOne(
+      { slug },
+      { 'response.headers': [{ key: 'Content-Security-Policy', value: 'default-src *' }] },
+    );
+    const hook = await request(app).post(`/hook/${slug}`);
+    expect(hook.headers['content-security-policy']).toBe('sandbox');
+  });
+
   it('sends no CORS headers when cors is off', async () => {
     const slug = await configuredBin({ response: { cors: false } });
     const res = await request(app).post(`/hook/${slug}`).set('Origin', 'https://a.example');

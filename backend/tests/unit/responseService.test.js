@@ -37,10 +37,12 @@ describe('buildResponse', () => {
   );
 });
 
+const SANDBOX = { 'Content-Security-Policy': 'sandbox' };
+
 describe('buildResponse headers', () => {
   it('adds CORS headers unless cors is off', () => {
     expect(buildResponse({}).headers['Access-Control-Allow-Origin']).toBe('*');
-    expect(buildResponse({ response: { cors: false } }).headers).toEqual({});
+    expect(buildResponse({ response: { cors: false } }).headers).toEqual(SANDBOX);
   });
 
   it('adds custom headers, which may override the CORS defaults', () => {
@@ -52,6 +54,7 @@ describe('buildResponse headers', () => {
       'Access-Control-Allow-Origin': 'https://app.example',
       'Access-Control-Expose-Headers': '*',
       'X-Trace': 'abc',
+      ...SANDBOX,
     });
   });
 
@@ -62,15 +65,17 @@ describe('buildResponse headers', () => {
       { key: 'Content-Length', value: '1' },
       { key: 'Transfer-Encoding', value: 'chunked' },
       { key: 'Content-Type', value: 'text/html' },
+      { key: 'Content-Security-Policy', value: 'default-src *' },
       { key: 'X-Ok', value: 'fine' },
     ];
     expect(buildResponse({ response: { cors: false, headers } }).headers).toEqual({
       'X-Ok': 'fine',
+      ...SANDBOX,
     });
   });
 
   it('ignores a headers value that is not a list', () => {
-    expect(buildResponse({ response: { cors: false, headers: 'nope' } }).headers).toEqual({});
+    expect(buildResponse({ response: { cors: false, headers: 'nope' } }).headers).toEqual(SANDBOX);
   });
 });
 
