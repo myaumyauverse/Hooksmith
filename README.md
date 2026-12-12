@@ -6,8 +6,8 @@ Self-hostable webhook inspector, simulator and replay tool (MERN). Create a bin,
 
 ## Live demo
 
-- App: _(Vercel URL, added after the first deploy)_
-- API: _(Render URL)_. The free backend sleeps when idle; the first request can take ~1 minute.
+- App: https://hooksmith-black.vercel.app
+- API and hook URLs: https://hooksmith-api.onrender.com (free tier: sleeps when idle, so the first request can take ~1 minute)
 
 Hosting guide: [docs/DEPLOY.md](docs/DEPLOY.md).
 
