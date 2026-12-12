@@ -24,6 +24,8 @@ const schema = z.object({
   // Default depends on NODE_ENV, so it is filled in after parsing.
   ALLOW_PRIVATE_TARGETS: booleanString.optional(),
   MAX_REQUESTS_CEILING: z.coerce.number().int().min(10).default(5000),
+  // Comment line sent on idle live streams so proxies and load balancers do not close them.
+  SSE_HEARTBEAT_MS: z.coerce.number().int().min(10).default(25000),
 });
 
 /**

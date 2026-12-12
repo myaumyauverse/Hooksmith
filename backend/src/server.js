@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { listen } from './lib/listen.js';
+import { closeAllStreams } from './services/streamService.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -26,6 +27,8 @@ async function start() {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
 
+    // Live streams never finish on their own; without this, server.close waits for the forced exit.
+    closeAllStreams();
     server.close(async (err) => {
       if (err) logger.error({ err }, 'Error while closing HTTP server');
       try {

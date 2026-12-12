@@ -5,7 +5,9 @@ import { CapturedRequest } from '../models/CapturedRequest.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../lib/AppError.js';
 import { parseBody } from '../lib/parseBody.js';
+import { requestEvents } from '../lib/eventHub.js';
 import { buildResponse } from './responseService.js';
+import { toPublicRequest } from './requestService.js';
 
 /**
  * Atomic per-bin counters: two simultaneous hits can never get the same seq or chaos hit number.
@@ -96,6 +98,17 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
     chaosTriggered: outcome.chaosTriggered ?? false,
     chaosReason: outcome.chaosReason ?? null,
   });
+
+  // After the write, so a stream never shows a request the database does not have. The event id is
+  // the seq, which is what a reconnecting client sends back as Last-Event-ID.
+  // Skipped when nobody is watching, so a busy bin does not copy every document for no one.
+  if (requestEvents.count(bin.slug) > 0) {
+    requestEvents.publish(bin.slug, {
+      event: 'request',
+      id: seq,
+      data: toPublicRequest(saved.toObject()),
+    });
+  }
 
   // seq counts every hit ever, so while it is within the cap there cannot be too many stored.
   const { maxRequests } = bin.retention;

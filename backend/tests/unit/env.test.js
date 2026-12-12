@@ -14,6 +14,7 @@ describe('parseEnv', () => {
       MAX_HELD_CONNECTIONS: 200,
       MAX_HELD_CONNECTIONS_PER_BIN: 20,
       MAX_REQUESTS_CEILING: 5000,
+      SSE_HEARTBEAT_MS: 25000,
     });
   });
 

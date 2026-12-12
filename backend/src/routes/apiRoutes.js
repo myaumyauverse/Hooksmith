@@ -1,4 +1,4 @@
-// Why: the JSON management API under /api. Export and stream routes are added here in later milestones.
+// Why: the JSON management API under /api, plus the live stream of a bin. Export routes come later.
 import { Router } from 'express';
 import { isDBConnected } from '../config/db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
@@ -13,6 +13,7 @@ import {
 } from '../validators/binSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
+import * as streamController from '../controllers/streamController.js';
 
 export const apiRoutes = Router();
 
@@ -58,4 +59,12 @@ apiRoutes.delete(
   validate({ params: slugParamsSchema }),
   requireManageToken,
   asyncHandler(requestController.clearRequests),
+);
+
+// Public like the request list: the slug is the read secret. Last-Event-ID is parsed leniently in the
+// controller (a bad value means "live only"), so there is no query schema to reject it.
+apiRoutes.get(
+  '/bins/:slug/stream',
+  validate({ params: slugParamsSchema }),
+  asyncHandler(streamController.streamRequests),
 );

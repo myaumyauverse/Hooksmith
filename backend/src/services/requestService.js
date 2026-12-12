@@ -5,6 +5,7 @@
 // the deeper you go. seq is unique per bin and backed by the {binSlug, seq} index, so each page is one
 // index range scan. receivedAt could tie between two requests in the same millisecond; seq cannot.
 import { CapturedRequest } from '../models/CapturedRequest.js';
+import { requestEvents } from '../lib/eventHub.js';
 import { findActiveBin } from './binService.js';
 
 /** Lean document -> API shape: `id` instead of `_id`, no `__v`. */
@@ -32,8 +33,24 @@ export async function listRequests(slug, { limit, cursor }) {
   return { items, nextCursor };
 }
 
-/** Deletes every captured request of the bin. requestCount is kept so seq keeps increasing. */
+/**
+ * Requests with seq greater than afterSeq, oldest first: what a live stream missed while disconnected.
+ * @returns {Promise<object[]>}
+ */
+export async function listSince(slug, afterSeq, limit) {
+  const docs = await CapturedRequest.find({ binSlug: slug, seq: { $gt: afterSeq } })
+    .sort({ seq: 1 })
+    .limit(limit)
+    .lean();
+  return docs.map(toPublicRequest);
+}
+
+/**
+ * Deletes every captured request of the bin. requestCount is kept so seq keeps increasing.
+ * Open live streams are told, so every open tab empties its list, not only the one that cleared.
+ */
 export async function clearRequests(slug) {
   const { deletedCount } = await CapturedRequest.deleteMany({ binSlug: slug });
+  requestEvents.publish(slug, { event: 'cleared', data: { deleted: deletedCount } });
   return { deleted: deletedCount };
 }
