@@ -1,5 +1,6 @@
 // Why: the only place the UI calls fetch. Every failure (API error body, non-JSON error, network down)
 // becomes one ApiError with a status and code, so components handle a single error shape.
+import { apiUrl } from './baseUrl.js';
 
 export class ApiError extends Error {
   constructor(status, code, message, details) {
@@ -23,7 +24,7 @@ export async function request(path, { method = 'GET', body, manageToken, signal 
 
   let res;
   try {
-    res = await fetch(path, {
+    res = await fetch(apiUrl(path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

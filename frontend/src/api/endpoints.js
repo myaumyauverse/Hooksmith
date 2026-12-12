@@ -1,5 +1,6 @@
 // Why: named functions for each backend route, so components never build URLs themselves.
 import { request } from './client.js';
+import { apiUrl } from './baseUrl.js';
 
 const enc = encodeURIComponent;
 
@@ -17,7 +18,9 @@ export const listRequests = (slug, { limit, cursor } = {}, opts) => {
 
 /** URL for EventSource (it cannot go through request()). lastEventId = newest seq already shown. */
 export const streamUrl = (slug, lastEventId) =>
-  `/api/bins/${enc(slug)}/stream${lastEventId == null ? '' : `?lastEventId=${lastEventId}`}`;
+  apiUrl(
+    `/api/bins/${enc(slug)}/stream${lastEventId == null ? '' : `?lastEventId=${lastEventId}`}`,
+  );
 
 export const clearRequests = (slug, manageToken) =>
   request(`/api/bins/${enc(slug)}/requests`, { method: 'DELETE', manageToken });
