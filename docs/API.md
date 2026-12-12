@@ -31,6 +31,7 @@ Body (partial; send only what changes, unknown keys are rejected, at least one f
 | `chaos.failRatePct`    | integer 0–100: after the first N, each hit fails with this chance                                                                                                            |
 | `chaos.failStatus`     | integer 400–599 (default 503)                                                                                                                                                |
 | `chaos.dropConnection` | boolean: failing hits get a reset connection instead of `failStatus`                                                                                                         |
+| `signature.*`          | signature checks on incoming hits, see [Signature verification](#signature-verification)                                                                                     |
 
 Fields not sent keep their current values. Saving any `chaos` field restarts the chaos hit count (`chaos.hits` in the bin), so "fail the first N" always counts from the save.
 
@@ -146,3 +147,71 @@ A replay that got no answer is still `200`, with `status: null` and `error: { co
 Each replay is appended to the request's `replayHistory` (`{ targetUrl, status, latencyMs, error (code), responseSnippet, replayedAt }`, newest 50 kept), which the request list returns.
 
 Errors: `400 VALIDATION_ERROR` (bad id, URL, header or body), `401 MANAGE_TOKEN_REQUIRED`, `403 INVALID_MANAGE_TOKEN`, `404 REQUEST_NOT_FOUND`.
+
+## Copy as cURL
+
+`GET /api/requests/:id/curl?bin=<slug>`. No manage token, like the request list, but `bin` is required and must be the request's bin (`404 REQUEST_NOT_FOUND` otherwise). Request ids are MongoDB ObjectIds, which can be guessed from a neighbouring id, so an id alone is not enough to read a request.
+
+```bash
+curl 'http://localhost:5000/api/requests/66a1f0c2e4b0a1b2c3d4e5f6/curl?bin=my-bin'
+```
+
+`200 { "curl": "curl 'http://localhost:5000/hook/my-bin/orders?x=1' \\\n  -H 'content-type: application/json' \\\n  --data-binary '{\"id\":1}'" }`
+
+- Every value is single-quoted (`'` written as `'\''`), so `$`, backticks, `!`, `\` and newlines reach curl unchanged.
+- `-X` only when needed (not for GET without a body or POST with one); HEAD uses `--head`.
+- Hop-by-hop, `host`, `content-length`, `expect` and proxy headers (`x-forwarded-*`, `cf-*`, `x-real-ip`, Render's) are left out.
+- Binary bodies: `printf '%s' '<base64>' | base64 -d | curl ... --data-binary @-`.
+
+## Compare two requests
+
+`GET /api/requests/diff?bin=<slug>&a=<id>&b=<id>`. No manage token; both requests must belong to `bin`.
+
+```bash
+curl 'http://localhost:5000/api/requests/diff?bin=my-bin&a=66a1...e5f6&b=66a1...e5f7'
+```
+
+```json
+{
+  "changed": [{ "path": "data.object.amount", "from": 999, "to": 1099 }],
+  "added": [{ "path": "data.object.coupon", "value": "SAVE10" }],
+  "removed": [],
+  "unchanged": [{ "path": "data.object.id", "value": "pi_1" }],
+  "headerDiff": { "added": [], "removed": [], "changed": [], "unchanged": [] }
+}
+```
+
+Paths are dot paths with array indices as segments (`items.0.sku`); the root is `''`. The body side is `parsedBody`, or `rawBody` when it could not be parsed. Arrays are compared by index; a type change (`null` vs `{}`, `"1"` vs `1`) is one `changed` entry. Past 64 levels a subtree is compared as one value.
+
+## Signature verification
+
+Settings live on the bin and are set with `PATCH /api/bins/:slug` (manage token):
+
+| Field                | Rule                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `signature.enabled`  | boolean: check every incoming hit                                                       |
+| `signature.secret`   | string up to 256 chars; `''` removes it. **Never returned**: the bin shows `hasSecret`. |
+| `signature.scheme`   | `auto` (default), `github`, `stripe`, `generic`                                         |
+| `signature.header`   | header that carries the signature (generic), lowercased                                 |
+| `signature.algo`     | `sha256` (default), `sha1`, `sha512` (generic)                                          |
+| `signature.encoding` | `hex` (default), `base64` (generic)                                                     |
+| `signature.prefix`   | text before the digest, e.g. `sha256=` (generic), up to 50 chars                        |
+
+| Scheme    | Checks                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `github`  | `X-Hub-Signature-256: sha256=<hex HMAC-SHA256(body)>`                                                                  |
+| `stripe`  | `Stripe-Signature: t=<unix>,v1=<hex HMAC-SHA256("<t>.<body>")>`; any `v1` may match; `t` within 300s of now            |
+| `generic` | `<header>: <prefix><hex or base64 HMAC-<algo>(body)>`                                                                  |
+| `auto`    | Stripe or GitHub by header, else Razorpay's `X-Razorpay-Signature` (hex SHA-256), else `generic` with the bin's header |
+
+With checks on, each captured request gets `signature: { checked, valid, reason, scheme }`, computed on the exact bytes received. `reason` is `null` when valid, else `no_secret`, `missing_header`, `malformed_header`, `mismatch`, `stale_timestamp` or `error`. The catcher's answer never depends on the result. Comparison is constant-time (`crypto.timingSafeEqual`, after a length check). The test webhooks are signed with `whsec_hooksmith_demo`.
+
+`POST /api/requests/:id/verify-signature`. **Requires `X-Manage-Token`** (it lets the caller test secrets against a stored request). Body: any of `secret` (non-empty), `scheme`, `header`, `algo`, `encoding`, `prefix`; missing fields use the bin's saved settings. Nothing is stored.
+
+```bash
+curl -X POST http://localhost:5000/api/requests/66a1f0c2e4b0a1b2c3d4e5f6/verify-signature \
+  -H 'Content-Type: application/json' -H 'X-Manage-Token: <token>' \
+  -d '{"secret":"whsec_hooksmith_demo"}'
+```
+
+`200 { "checked": true, "valid": true, "reason": null, "scheme": "github" }`

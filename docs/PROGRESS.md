@@ -19,20 +19,21 @@
 - **M7:** safe response templating: `lib/templating.js` (no eval; `{{request.body/headers/query/method/path}}`, `{{hit}}`, `uuid`, `now`, `timestamp`, `random.int [min max]`; own-property lookups only, `__proto__`/`constructor`/`prototype` blocked; output capped at 100KB; never throws). The catcher renders the body from the stored request when `response.templating` is on; chaos bodies are never templated. UI: Template tab with toggle, body editor and live preview of the newest request, using the same engine file. Now 345 backend + 148 frontend tests.
 - **M8:** replay. `lib/ssrfGuard.js`: http/https only, no credentials; every DNS address checked; IPv4-mapped/NAT64 IPv6 and decimal/hex/octal literals caught; skipped when `ALLOW_PRIVATE_TARGETS`. `lib/safeFetch.js` is the one outbound path: manual redirects re-checked per hop, credentials dropped cross-origin, one 10s timeout, 2 KB streamed read, stable error codes, never throws. `replayService` (Code0 Task 3, written by the human): hop-by-hop headers stripped, overrides, history capped at 50 with one atomic `$push`. `POST /api/requests/:id/replay` requires the bin's manage token. UI: Replay tab with target (remembered per bin), header/body overrides, result card, history. Now 460 backend + 165 frontend tests.
 - **M8.5:** hosted. UI on Vercel (https://hooksmith-black.vercel.app, Root Directory `frontend`, SPA fallback, security headers), API on Render (https://hooksmith-api.onrender.com, `render.yaml` blueprint), MongoDB on Atlas. `VITE_API_BASE_URL` (build time) prefixes API and stream URLs; `TRUST_PROXY` hop count (Render = 3, found from a live header); `PUBLIC_BASE_URL` falls back to `RENDER_EXTERNAL_URL`. Live checks passed: health with DB up, CORS from the Vercel origin, hook URL on Render, capture, SSE event cross-origin, replay to httpbin 200, replay to 127.0.0.1 / localhost / 169.254.169.254 → `BLOCKED_TARGET`. Guide: `docs/DEPLOY.md`. Now 471 backend + 169 frontend tests.
+- **M9:** `diffService` (Code0 Task 2: own keys only, depth guard at 64 that never throws; 24 tests, 4 mutation checks each caught). `lib/curlBuilder.js` (single-quote escaping proven by running commands in `/bin/sh`; binary via `base64 -d`; proxy/hop-by-hop headers dropped). `signatureService` (GitHub, Stripe with multi-`v1` and 300s tolerance, generic HMAC, `auto` incl. Razorpay; byte compare with `timingSafeEqual` behind a length guard; never throws), checked on arrival on the received bytes when enabled. Endpoints: `GET /api/requests/:id/curl?bin=`, `GET /api/requests/diff?bin=&a=&b=` (slug required: ObjectIds are guessable), `POST /api/requests/:id/verify-signature` (manage token), `signature.*` in PATCH (secret write-only). UI: Copy as cURL, Compare with… → DiffModal (colored tree, unchanged hidden, 2000-node cap), ✔/✘ sig badge, Signature tab with Verify now, Signatures settings modal. Real-curl round-trip test. Now 585 backend + 202 frontend tests.
 
 ## In progress
 
-- Nothing. Next Code0 task: Task 2 (`diffService.js`) at the start of M9.
+- Code0 Task 2 wrap-up (human): own diff tests, `CODE0_LOG.md` entry, playbook tick, Git Workspace screenshot.
 
 ## Next
 
-- M9: diff, cURL, signatures (Code0 Task 2 first). Then M10, M10.5 (playground UI, share links, dark mode), M14 docs.
+- M10 (search, export, retention, redaction; redaction must also cover curl/diff), M10.5 (playground UI, share links, dark mode), M14 docs.
 
 ## Known limitations
 
-- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay and the catcher's response pipeline; the M1/M2 endpoints still need entries.
+- `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay, curl, diff, signatures and the catcher's response pipeline; the M1/M2 endpoints still need entries.
 - `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
-- Replay was not clicked through in a browser by Claude (no DB access in the session); covered by integration tests.
+- Replay and the M9 UI (diff modal, signature settings) were not clicked through in a browser by Claude; covered by component and integration tests.
 - Only the newest 50 requests are shown (no "load more" yet). No cap yet on open live streams.
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.

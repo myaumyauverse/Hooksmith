@@ -12,6 +12,10 @@
 - DNS rebinding: `safeFetch` checks the addresses a hostname resolves to, then `fetch` resolves it again to connect. A DNS server that answers with a public address the first time and a private one the second can get past the guard. Fix path: connect to the checked IP directly (a custom undici dispatcher with a pinned `lookup`); to be reviewed in Code0 Task 4 (M13).
 - Outbound requests cannot use ports on the fetch spec's "bad ports" list (1, 22, 25, 6000 and others); they fail with `BLOCKED_PORT`.
 - Multipart bodies are stored raw, not parsed per-part.
+- Signature secrets are stored in plain text in MongoDB (HMAC needs the secret itself, so it cannot be hashed like the manage token). The API never returns them. Encrypting them at rest with a server key is a possible hardening.
+- `verify-signature` (on demand) uses the stored body. A text body with bytes that are not valid UTF-8 is stored lossily, so it can report `mismatch` where the check on arrival (which uses the received bytes) said valid.
+- The diff lists every unchanged leaf as well as the changes, so comparing two large bodies (e.g. 1MB arrays) returns a large response. The UI shows at most 2000 entries, changes first.
+- Diff paths join keys with `.`, so a key that contains a dot looks like nesting (see BACKLOG.md).
 - No accounts, SSO, custom-domain management, email hooks or DNS hooks (out of scope).
 - The held-connection caps (`MAX_HELD_CONNECTIONS`, `MAX_HELD_CONNECTIONS_PER_BIN`) are counted in memory per server process. With several instances behind a load balancer, each enforces its own caps (scale path: a shared counter in Redis).
 - A delayed response still in progress when the server shuts down is cut off once the forced-exit timer fires; the request itself is already stored.
