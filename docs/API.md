@@ -59,6 +59,15 @@ curl -OJ "http://localhost:5000/api/bins/my-bin/export?format=csv&method=POST"
 - **CSV:** UTF-8 with BOM (opens in Excel), one row per request, headers and query as JSON. Any text cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`, so a spreadsheet shows it as text instead of running it as a formula.
 - **HAR 1.2:** opens in browser dev tools and HAR viewers; the request is what the sender sent, the response has the status Hooksmith answered.
 
+## Retention
+
+Part of `PATCH /api/bins/:slug` (manage token): `{ "retention": { "maxRequests": 10–5000, "expiry": "1h" | "1d" | "7d" | "30d" | "never" } }`.
+
+- **Expiry slides:** the bin expires that long after its last request (or after this change). `never` removes the expiry.
+- Every stored request that is not pinned gets the new expiry, counted from when it was received.
+- Lowering `maxRequests` deletes the oldest unpinned requests at once. Pinned requests never count toward the cap and never expire.
+- A sweep every `CLEANUP_INTERVAL_MS` (default 10 min) removes requests whose bin no longer exists.
+
 ## Check a manage token (share links)
 
 `GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.

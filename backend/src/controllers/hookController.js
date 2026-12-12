@@ -51,13 +51,16 @@ export async function catchHook(req, res) {
 
   // Answered at once, without chaos or delay: a browser only sends the real request after this.
   if (isPreflight(bin, req.method, req.headers)) {
-    const { seq } = await captureService.nextSeq(bin._id);
+    const { seq } = await captureService.nextSeq(bin._id, { expiry: bin.retention?.expiry });
     await captureService.storeRequest(bin, incoming, seq, { responseStatus: 204 });
     res.status(204).set(buildPreflightHeaders(req.headers)).end();
     return;
   }
 
-  const { seq, chaosHit } = await captureService.nextSeq(bin._id, { chaosHit: true });
+  const { seq, chaosHit } = await captureService.nextSeq(bin._id, {
+    chaosHit: true,
+    expiry: bin.retention?.expiry,
+  });
   const chaos = chaosService.decide({ hitNumber: chaosHit, chaos: bin.chaos ?? {} });
   const response =
     chaos.fail && !chaos.drop ? chaosResponse(buildResponse(bin), chaos) : buildResponse(bin);

@@ -8,22 +8,27 @@ import { parseBody } from '../lib/parseBody.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { buildResponse } from './responseService.js';
 import { verify as verifySignature } from './signatureService.js';
+import { expiresAtFor } from '../lib/retention.js';
 import { toPublicRequest } from './requestService.js';
 
 /**
  * Atomic per-bin counters: two simultaneous hits can never get the same seq or chaos hit number.
  * @param {*} binId
- * @param {{ chaosHit?: boolean }} [options]  count this hit toward chaos (false for test webhooks and
- *   CORS preflights, which must not use up a "fail the first N" slot)
+ * Activity also slides the bin's expiry forward (retention.expiry counted from the last hit), in the
+ * same atomic update.
+ * @param {{ chaosHit?: boolean, expiry?: string }} [options]  chaosHit: count this hit toward chaos
+ *   (false for test webhooks and CORS preflights, which must not use up a "fail the first N" slot);
+ *   expiry: the bin's retention.expiry, to slide its expiresAt
  * @returns {Promise<{ seq: number, chaosHit: number|null }>}
  */
-export async function nextSeq(binId, { chaosHit = false } = {}) {
+export async function nextSeq(binId, { chaosHit = false, expiry } = {}) {
   const inc = chaosHit ? { requestCount: 1, 'chaos.hits': 1 } : { requestCount: 1 };
-  const updated = await Bin.findByIdAndUpdate(
-    binId,
-    { $inc: inc },
-    { returnDocument: 'after', projection: { requestCount: 1, 'chaos.hits': 1 } },
-  );
+  const update = { $inc: inc };
+  if (expiry) update.$set = { expiresAt: expiresAtFor(expiry) };
+  const updated = await Bin.findByIdAndUpdate(binId, update, {
+    returnDocument: 'after',
+    projection: { requestCount: 1, 'chaos.hits': 1 },
+  });
   // The bin was found moments ago, but the TTL sweep or a DELETE may have removed it since.
   if (!updated) throw new AppError(404, 'BIN_NOT_FOUND', 'Bin not found or expired');
   return { seq: updated.requestCount, chaosHit: chaosHit ? updated.chaos.hits : null };
@@ -113,6 +118,7 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
     chaosTriggered: outcome.chaosTriggered ?? false,
     chaosReason: outcome.chaosReason ?? null,
     signature: signatureCheck(bin, headers, incoming.body),
+    expiresAt: expiresAtFor(bin.retention?.expiry),
   });
 
   // After the write, so a stream never shows a request the database does not have. The event id is
@@ -139,6 +145,6 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
 
 /** Takes the next seq and stores the hit with the bin's configured response (used by test webhooks). */
 export async function captureRequest(bin, incoming) {
-  const { seq } = await nextSeq(bin._id);
+  const { seq } = await nextSeq(bin._id, { expiry: bin.retention?.expiry });
   return storeRequest(bin, incoming, seq);
 }

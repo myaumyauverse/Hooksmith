@@ -4,6 +4,9 @@ import { env } from '../config/env.js';
 import { AppError } from '../lib/AppError.js';
 import { generateUniqueSlug } from '../lib/slug.js';
 import { createManageToken } from '../lib/manageToken.js';
+import { EXPIRY_MS, expiresAtFor } from '../lib/retention.js';
+import { CapturedRequest } from '../models/CapturedRequest.js';
+import { pruneBin } from './captureService.js';
 
 const slugExists = async (slug) => Boolean(await Bin.exists({ slug }));
 
@@ -67,17 +70,20 @@ export async function getPublicBin(slug) {
 function toSetPaths(patch) {
   const set = {};
   if (patch.name !== undefined) set.name = patch.name;
-  for (const group of ['response', 'chaos', 'signature']) {
+  for (const group of ['response', 'chaos', 'signature', 'retention']) {
     for (const [key, value] of Object.entries(patch[group] ?? {})) set[`${group}.${key}`] = value;
   }
   if (Object.keys(patch.chaos ?? {}).length > 0) set['chaos.hits'] = 0;
+  // A new expiry mode applies from now: the bin lives for that long after this change.
+  if (patch.retention?.expiry) set.expiresAt = expiresAtFor(patch.retention.expiry);
   return set;
 }
 
 /**
  * Applies an already-validated partial config update.
  * @param {string} slug
- * @param {{ name?: string, response?: object, chaos?: object, signature?: object }} patch
+ * @param {{ name?: string, response?: object, chaos?: object, signature?: object,
+ *           retention?: { maxRequests?: number, expiry?: string } }} patch
  * @returns {Promise<object>} the public bin after the update
  */
 export async function updateBin(slug, patch) {
@@ -88,5 +94,23 @@ export async function updateBin(slug, patch) {
     { returnDocument: 'after', runValidators: true },
   );
   if (!bin) throw new AppError(404, 'BIN_NOT_FOUND', `Bin "${slug}" not found or expired`);
+  if (patch.retention) await applyRetention(bin, patch.retention);
   return toPublicBin(bin);
+}
+
+/**
+ * Makes stored requests follow new retention settings: a new expiry is recomputed for every unpinned
+ * request from when it was received (one pipeline update, no documents loaded), and a lower cap
+ * prunes the oldest unpinned requests now instead of at the next hit.
+ */
+export async function applyRetention(bin, retention) {
+  if (retention.expiry) {
+    const ms = EXPIRY_MS[retention.expiry];
+    await CapturedRequest.updateMany(
+      { binSlug: bin.slug, pinned: false },
+      [{ $set: { expiresAt: ms === null ? null : { $add: ['$receivedAt', ms] } } }],
+      { updatePipeline: true },
+    );
+  }
+  if (retention.maxRequests) await pruneBin(bin.slug, retention.maxRequests);
 }

@@ -7,6 +7,7 @@ import { logger } from './config/logger.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { listen } from './lib/listen.js';
 import { closeAllStreams } from './services/streamService.js';
+import { startCleanup } from './services/cleanupService.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -14,6 +15,7 @@ async function start() {
   await connectDB();
   const server = await listen(app, env.PORT);
   logger.info(`Hooksmith API listening on http://localhost:${env.PORT}`);
+  const stopCleanup = startCleanup();
 
   let shuttingDown = false;
   const shutdown = (reason, exitCode = 0) => {
@@ -27,6 +29,7 @@ async function start() {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
 
+    stopCleanup();
     // Live streams never finish on their own; without this, server.close waits for the forced exit.
     closeAllStreams();
     server.close(async (err) => {

@@ -28,6 +28,8 @@ const schema = z.object({
   ALLOW_PRIVATE_TARGETS: booleanString.optional(),
   MAX_REQUESTS_CEILING: z.coerce.number().int().min(10).default(5000),
   // Comment line sent on idle live streams so proxies and load balancers do not close them.
+  // How often the cleanup sweep removes requests whose bin has expired or been deleted.
+  CLEANUP_INTERVAL_MS: z.coerce.number().int().min(1000).default(600_000),
   SSE_HEARTBEAT_MS: z.coerce.number().int().min(10).default(25000),
   // How many reverse proxies sit in front of the app; Express then reads req.ip that many entries
   // from the right of X-Forwarded-For. Render is 3 (Cloudflare, its load balancer, an internal hop).

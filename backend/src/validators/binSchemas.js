@@ -1,6 +1,7 @@
 // Why: request shapes for the bin and request-listing endpoints, validated once by the validate() middleware.
 // strictObject rejects unknown keys so a typo in a field name fails loudly instead of being ignored.
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { aliasProblem } from '../lib/alias.js';
 import { PRESET_NAMES } from '../lib/samplePayloads.js';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../lib/headers.js';
 import { MAX_DELAY_MS } from '../lib/delay.js';
 import { Q_MAX, SORTS } from '../lib/requestFilter.js';
+import { EXPIRY_MODES } from '../lib/retention.js';
 import { ALGOS, ENCODINGS, SCHEMES } from '../services/signatureService.js';
 
 export const createBinSchema = z.strictObject({
@@ -98,6 +100,14 @@ const signatureConfigSchema = z
   })
   .partial();
 
+const retentionConfigSchema = z
+  .strictObject({
+    // The model allows 5000; MAX_REQUESTS_CEILING can lower that for a small deployment.
+    maxRequests: z.number().int().min(10).max(Math.min(5000, env.MAX_REQUESTS_CEILING)),
+    expiry: z.enum(EXPIRY_MODES),
+  })
+  .partial();
+
 const hasKeys = (obj) => Boolean(obj) && Object.keys(obj).length > 0;
 
 // Partial update: only the fields sent are changed, so it must contain at least one.
@@ -107,9 +117,15 @@ export const updateBinSchema = z
     response: responseConfigSchema.optional(),
     chaos: chaosConfigSchema.optional(),
     signature: signatureConfigSchema.optional(),
+    retention: retentionConfigSchema.optional(),
   })
   .refine(
-    (v) => v.name !== undefined || hasKeys(v.response) || hasKeys(v.chaos) || hasKeys(v.signature),
+    (v) =>
+      v.name !== undefined ||
+      hasKeys(v.response) ||
+      hasKeys(v.chaos) ||
+      hasKeys(v.signature) ||
+      hasKeys(v.retention),
     {
       message: 'Nothing to update',
     },

@@ -13,6 +13,7 @@ export const DEFAULT_EXPIRY = '7d';
 
 /** @returns {Date|null} when something stamped at `from` expires under this mode */
 export function expiresAtFor(expiry, from = new Date()) {
-  const ms = EXPIRY_MS[expiry] ?? EXPIRY_MS[DEFAULT_EXPIRY];
+  // Not `??`: 'never' maps to null on purpose, which must not fall back to the default.
+  const ms = Object.hasOwn(EXPIRY_MS, expiry) ? EXPIRY_MS[expiry] : EXPIRY_MS[DEFAULT_EXPIRY];
   return ms === null ? null : new Date(from.getTime() + ms);
 }
