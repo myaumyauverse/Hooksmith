@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M12, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M13–M16 next / stretch (see BACKLOG.md).
+**Current scope:** core version, M0–M13, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M14 (docs & submission) and M15–M16 stretch next (see BACKLOG.md).
 
 ## Done
 
@@ -33,25 +33,22 @@
 
 - **M11/M12 review (2026-12-13):** queue fixes (lock-guarded completion, deleted request → `dead` at once, finished jobs expire after 7 days, deleting a rule cancels its pending jobs); rules now also run for test webhooks and `503`-shed hits; rule editor gains Edit, header fields and visible errors (`lib/ruleForm.js`); CLI prints the real `/hook/` URL; unused exports removed; M11 endpoints documented in `docs/API.md`, automation and CLI in `ARCHITECTURE.md`. Now 728 backend + 381 frontend + 19 CLI tests.
 
+- **M13:** Ownership matrix tests, fixed-window rate limits (catcher per-bin + per-IP total, API, strict daily bin-creation limiter, `429` + `Retry-After` CORS headers), `BLOCKED_IPS`, `DELETE /api/bins/:slug` (closing SSE streams), delete-bin modal + `useDialog` focus trap + per-route `ErrorBoundary`, DiffTree/RequestList/ResponseRulesModal component tests, security review fixes (`urlTemplate`, bounded `/hook` keys, `MAX_STREAMS_PER_IP`, rule loop `x-hooksmith-hops` + own-hook guard), GitHub Actions CI + 80% coverage gate (`95%` statements / `87%` branches / `96%` functions / `97%` lines), Code0 Task 4 (DNS IP pinning in `safeFetch` + `ownedBy` check in `releaseDeferredJob`), Docker Compose (`mongo:7`, `backend`, `frontend` nginx proxy with unbuffered SSE), and `npm run seed` (`backend/scripts/seed.js`, blocked when `NODE_ENV=production`). Now 794 backend + 414 frontend + 19 CLI tests.
+
 ## In progress
 
-- **M13 (2026-12-13), partly done.** Committed: rate limits + bin-creation limit + `BLOCKED_IPS` + `DELETE /api/bins/:slug` + ownership matrix (2c1c4ec); delete-bin UI, `useDialog` focus handling, per-route error boundary, 429 messages (e6a1dfd); error `details` fix (5792544); DiffTree/RequestList/ResponseRulesModal tests (5431e19); lockfile fix (e499420). Now 763 backend + 414 frontend + 19 CLI tests.
-- **Uncommitted, in the working tree:** CI workflow (`.github/workflows/ci.yml`), coverage gate (`backend/jest.config.js`, `test:coverage`), and fixes for 6 `reviewer` findings with `backend/tests/integration/securityReview.integration.test.js` (12/13 pass; the URL-template host test still fails). Handoff plan: `docs/HANDOFF.md`.
-- Code0 Task 4 (human) still due before the final M13 fix commit.
+- Nothing. Next milestone is M14 (docs, OpenAPI/Swagger, repo health, submission).
 
 ## Next
 
-- M13 (hardening + Code0 Task 4), M14 (docs).
+- M14 (OpenAPI + Swagger `/api/docs`, README §10 + gap table + AI dev experience section, `ARCHITECTURE.md` diagrams, repo health files, `v1.0.0` tag).
 
 ## Known limitations
 
-- `docs/API.md` covers M4–M11 endpoints (incl. rules, jobs, vars, templates); the M1/M2 endpoints (create/get bin, list/clear) still need entries (M14).
-- `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
-- Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), the M11 Rules/Jobs UI (incl. the new rule editing) and the CLI against a hosted server were not clicked through in a browser by Claude; covered by component and integration tests.
+- `docs/API.md` covers M4–M11 endpoints and M13 limits (incl. rules, jobs, vars, templates); M1/M2 endpoints (create/get bin, list/clear) still need entries (M14).
+- Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), the M11 Rules/Jobs UI, and the CLI against a hosted server were not clicked through in a browser; covered by component, integration, and Docker Compose smoke tests.
 - Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the `hooksmith listen` CLI covers the rest).
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
-- No cap yet on open live streams.
 - Redaction applies to requests captured after it is set; body paths cannot apply to bodies that do not parse (or binary ones).
-- No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
-- Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
-- `npm run seed` has no script yet (M13, still to do). See LIMITATIONS.md for product limitations.
+- Rate-limit counters live in memory per app instance, and IPv6 /64 rotation or shared NAT affects per-IP limits (see `docs/LIMITATIONS.md`).
+- Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow. See `docs/LIMITATIONS.md` for product limitations.
