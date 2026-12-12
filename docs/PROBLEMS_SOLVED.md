@@ -197,3 +197,36 @@ Entry template:
 - Decision and why: (3), keeping Raw as the full fallback. The builder stops descending at the depth cap and stops adding children at the node cap, and records how many entries were left out, so the UI says "+N more (see Raw)". Everything is rendered as React text.
 - Proof: `frontend/src/lib/jsonTree.test.js` › `caps depth without recursing further (deeply nested input never overflows)` (5000 levels), `caps the node count`, `treats __proto__ and constructor keys as plain labels`; `frontend/src/components/requests/JsonTree.test.jsx` › `renders markup in keys and values as text, never as HTML`.
 - Commit: b446caf
+
+### Search over stored webhooks without a ReDoS or an unbounded scan
+
+- Why it's hard: people want to find "the request with payment.failed in the body", which is a substring match over large text. A text index does not match substrings or punctuation well, and putting user input into `$regex` lets `(a+)+$` stall the database. Search also has to page while new requests keep arriving.
+- Options considered: (1) a MongoDB text index (word-based: misses `payment.failed`, ids and paths); (2) user regex with a timeout; (3) escape the input into a literal and scope every query to one bin, whose size is capped, plus a server-side time limit.
+- Decision and why: (3). `escapeRegex` makes every metacharacter literal, so matching is a linear substring check. Every query starts with `binSlug` (indexed) and a bin holds at most 5000 requests, so the worst case is bounded. `maxTimeMS(2000)` turns anything slower into `503 SEARCH_TIMEOUT`. Paging uses the seq cursor in both sort directions. The export uses the same filter builder.
+- Proof: `backend/tests/unit/requestFilter.test.js` › `turns a catastrophic-backtracking pattern into a fast literal`; `backend/tests/integration/requests.integration.test.js` › `searches path and body as a literal` (`.*` and `(a+)+$` match nothing).
+- Commit: ff647ae
+
+### Free CSV export that cannot attack the person who opens it
+
+- Why it's hard: every cell comes from whoever sent the webhook. A User-Agent of `=HYPERLINK(...)` or `=cmd|...` runs as a formula when the CSV is opened in Excel or Sheets. Exports can also be large (thousands of bodies up to 1 MB each).
+- Options considered: (1) build the whole file in memory with a CSV library; (2) stream from a MongoDB cursor and write each row with our own cell encoder.
+- Decision and why: (2), with no new dependency. Text cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'` (OWASP's advice); numbers we write ourselves are left alone. RFC 4180 quoting, a UTF-8 BOM for Excel. JSON and HAR are streamed the same way, with backpressure (`drain`), and an error after the first byte cuts the connection so a half file never looks complete.
+- Proof: `backend/tests/unit/exporters.test.js` › `neutralises a formula`; `backend/tests/integration/export.integration.test.js` › `exports CSV with formula injection neutralised`; `m10Edges` › `streams a larger export as valid JSON in order`.
+- Commit: b54eb0a
+
+### Retention with sliding expiry, "never", and pins
+
+- Why it's hard: MongoDB's TTL index deletes by a date field, but each bin picks its own expiry, "never" must mean no deletion, pinned requests must survive both the cap and the expiry, and changing the setting has to apply to requests already stored. A request with no expiry would also outlive its bin.
+- Options considered: (1) one fixed TTL on `receivedAt` (cannot vary per bin); (2) a per-document `expiresAt` that is null for "never" and for pins, recomputed in one pipeline update when the setting changes, plus a sweep for requests of deleted bins.
+- Decision and why: (2). Each hit slides the bin's `expiresAt` in the same atomic `$inc` that takes the seq. Changing the expiry runs one `updateMany` with an aggregation pipeline (`receivedAt + ms`) instead of loading documents. Lowering the cap prunes at once. `cleanupService` deletes requests whose bin is gone, on an unref'd timer that never overlaps itself.
+- Also found by a test before commit: `EXPIRY_MS[mode] ?? default` turned "never" (`null`) into the 7-day default. It now checks the key with `Object.hasOwn`.
+- Proof: `backend/tests/integration/retention.integration.test.js` (all modes, pins, cap, sliding, sweep timer); `backend/tests/unit/retention.test.js` › `returns null for 'never'`.
+- Commit: 3f40da3
+
+### Redaction that really happens before anything else sees the data
+
+- Why it's hard: the secret must not reach MongoDB, the live stream, exports, cURL, diff or a templated reply, yet the signature check needs the original bytes. Paths come from users, so they must not walk into `__proto__`, and an array's own `length` property is not data.
+- Options considered: (1) mask when reading (every view must remember to do it); (2) mask once at ingest, after the signature check and before the save and the stream event.
+- Decision and why: (2). `redactRecord` copies only the containers on the way to a match. It masks headers, `parsedBody` and `rawBody`: JSON is written back compactly, forms are rebuilt. Path segments are validated on save, `*` matches one level, arrays take only numeric indexes, and keys are written with `defineProperty` so `__proto__` stays data. Because every view reads the stored document, none of them needs its own masking.
+- Proof: `backend/tests/integration/redaction.integration.test.js` › `never lets a secret reach the database, the live stream, export, curl or diff`, `checks the signature on the original bytes`; `m10Edges` › `a templated reply cannot echo a redacted header`; `backend/tests/unit/redact.test.js` › `never follows or writes prototypes`.
+- Commit: f5ea276

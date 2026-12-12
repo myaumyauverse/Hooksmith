@@ -23,13 +23,15 @@
 
 - **M10.5 (done before M10, at the owner's request):** share links: `GET /api/bins/:slug/manage` (204 or 401/403/404, `no-store`); `ShareModal` with view and edit links; opening `/b/<slug>#manage=<token>` checks the token, saves it only on 204 and strips the fragment either way. Landing redesign (hero, "Create playground", feature grid), app shell with a bins sidebar (lg+) and a status strip (live/polling, count, reply status, chaos, delay, view-only). Getting started panel for empty bins (cURL/fetch/Python snippets, quoting proven in `/bin/sh`; signed samples). Inspector: Pretty (capped JSON tree, text only) / Raw / cURL views, metadata card, copy buttons on values and headers. Response presets (Stripe success, 500 flaky, slow 5s, 429 + Retry-After, 204). Client-side quick filter, `j`/`k` and `/`. Dark mode as one theme layer (Tailwind colour variables remapped under `html.dark`, no flash), skeletons, focus rings. Now 596 backend + 295 frontend tests.
 
+- **M10:** server search (`q` literal + method/status/class/since/until/pinned/tag, both sort orders, 2s limit → `503 SEARCH_TIMEOUT`); tags, pin, note and single delete (`PATCH`/`DELETE /api/requests/:id`, `updated`/`deleted` stream events); **free** streamed export JSON/CSV/HAR with the list's filters and CSV formula neutralising; retention (`maxRequests` 10–5000, expiry `1h…30d|never`, sliding on activity, recomputed on change, pins kept, cleanup sweep); ingest-time redaction of headers and JSON/form body paths (also covers stream, export, curl, diff and templated replies). UI: list header (count, sort, search panel, export menu), "Load older", pin/tags/note/delete in the inspector, Privacy modal. Now 678 backend + 319 frontend tests.
+
 ## In progress
 
 - Nothing. No Code0 task was due at M10.5; next is Task 4 at M13.
 
 ## Next
 
-- M10 (search, free export incl. CSV, retention, redaction, notes; redaction must also cover curl/diff and the new cURL view), M10.6 (copy menu, unread markers, form builder, forward from the browser), M14 docs.
+- M10.6 (copy menu, unread markers, form builder, forward from the browser), M14 docs.
 
 ## Known limitations
 
@@ -37,7 +39,8 @@
 - `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
 - Replay, the M9 UI and the M10.5 UI (share links, dark mode, keyboard nav) were not clicked through in a browser by Claude; covered by component and integration tests.
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
-- Only the newest 50 requests are shown (no "load more" yet). No cap yet on open live streams.
+- No cap yet on open live streams.
+- Redaction applies to requests captured after it is set; body paths cannot apply to bodies that do not parse (or binary ones).
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
-- `npm run seed` has no script yet (M10). See LIMITATIONS.md for product limitations.
+- `npm run seed` has no script yet (M13). See LIMITATIONS.md for product limitations.
