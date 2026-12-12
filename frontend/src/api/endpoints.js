@@ -70,6 +70,49 @@ export const verifySignature = (id, overrides, manageToken) =>
 export const checkManageToken = (slug, manageToken, opts) =>
   request(`/api/bins/${enc(slug)}/manage`, { manageToken, ...opts });
 
+// Automation rules, queue jobs, variables and templates (M11).
+export const listRuleTemplates = (opts) => request('/api/rule-templates', opts);
+
+export const listRules = (slug, manageToken, opts) =>
+  request(`/api/bins/${enc(slug)}/rules`, { manageToken, ...opts });
+
+export const createRule = (slug, rule, manageToken) =>
+  request(`/api/bins/${enc(slug)}/rules`, { method: 'POST', body: rule, manageToken });
+
+export const updateRule = (slug, ruleId, patch, manageToken) =>
+  request(`/api/bins/${enc(slug)}/rules/${enc(ruleId)}`, {
+    method: 'PATCH',
+    body: patch,
+    manageToken,
+  });
+
+export const deleteRule = (slug, ruleId, manageToken) =>
+  request(`/api/bins/${enc(slug)}/rules/${enc(ruleId)}`, { method: 'DELETE', manageToken });
+
+export const rerunRule = (slug, ruleId, body, manageToken) =>
+  request(`/api/bins/${enc(slug)}/rules/${enc(ruleId)}/rerun`, {
+    method: 'POST',
+    body,
+    manageToken,
+  });
+
+export const listJobs = (slug, { status, limit } = {}, manageToken, opts) => {
+  const qs = new URLSearchParams();
+  if (status) qs.set('status', status);
+  if (limit) qs.set('limit', String(limit));
+  const suffix = qs.toString() ? `?${qs}` : '';
+  return request(`/api/bins/${enc(slug)}/jobs${suffix}`, { manageToken, ...opts });
+};
+
+export const retryJob = (jobId, manageToken) =>
+  request(`/api/jobs/${enc(jobId)}/retry`, { method: 'POST', manageToken });
+
+export const listVars = (slug, manageToken, opts) =>
+  request(`/api/bins/${enc(slug)}/vars`, { manageToken, ...opts });
+
+export const updateVars = (slug, body, manageToken) =>
+  request(`/api/bins/${enc(slug)}/vars`, { method: 'PATCH', body, manageToken });
+
 /**
  * "Forward from this browser": sends a captured request on to the user's own target with fetch.
  * Never throws: returns { status, latencyMs } or { error, latencyMs }.

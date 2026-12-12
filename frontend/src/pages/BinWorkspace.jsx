@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
+import { useRules } from '../hooks/useRules.js';
 import { useSeen } from '../hooks/useSeen.js';
 import { useBrowserForward } from '../hooks/useBrowserForward.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
@@ -16,6 +17,7 @@ import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
 import RetentionModal from '../components/config/RetentionModal.jsx';
+import RulesModal from '../components/rules/RulesModal.jsx';
 import DiffModal from '../components/diff/DiffModal.jsx';
 import ShareModal from '../components/share/ShareModal.jsx';
 import ForwardModal from '../components/forward/ForwardModal.jsx';
@@ -31,10 +33,13 @@ import MissingBin from '../components/common/MissingBin.jsx';
 export default function BinWorkspace() {
   const { slug } = useParams();
   const { bin, loading, error, notFound, retry, setBin } = useBin(slug);
-  const inbox = useRequests(slug, { enabled: Boolean(bin) });
-  const [selectedId, setSelectedId] = useState(null);
   const { bins, removeBin, saveToken } = useLocalBins();
   const manageToken = useMemo(() => bins.find((b) => b.slug === slug)?.manageToken, [bins, slug]);
+  const [editingRules, setEditingRules] = useState(false);
+  const closeRules = useCallback(() => setEditingRules(false), []);
+  const rulesState = useRules(slug, manageToken, { active: editingRules });
+  const inbox = useRequests(slug, { enabled: Boolean(bin), onJob: rulesState.applyJobEvent });
+  const [selectedId, setSelectedId] = useState(null);
   const [sharing, setSharing] = useState(false);
   const closeShare = useCallback(() => setSharing(false), []);
   const [editingResponse, setEditingResponse] = useState(false);
@@ -194,6 +199,23 @@ export default function BinWorkspace() {
         >
           Privacy
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => setEditingRules(true)}
+          disabled={!manageToken}
+          title={
+            manageToken
+              ? 'Automate responses, forwarding, and notifications'
+              : 'Only a browser with the manage token can manage automation rules'
+          }
+        >
+          Rules{' '}
+          <span data-testid="rules-summary" className="text-xs text-slate-500">
+            {editingRules || rulesState.rules.length > 0
+              ? rulesState.rules.length
+              : (bin.rulesCount ?? 0)}
+          </span>
+        </Button>
         <InboxActions
           slug={slug}
           manageToken={manageToken}
@@ -292,6 +314,13 @@ export default function BinWorkspace() {
             setBin(updated);
             showToast('Retention and privacy saved', 'success');
           }}
+        />
+      )}
+      {editingRules && (
+        <RulesModal
+          rulesState={rulesState}
+          onClose={closeRules}
+          onNotice={(msg) => showToast(msg, 'success')}
         />
       )}
       {comparing && (

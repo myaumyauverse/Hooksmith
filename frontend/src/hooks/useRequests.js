@@ -53,7 +53,7 @@ export function appendOlder(prev, items) {
  *   removeRequest: (id: string) => void, hasOlder: boolean, loadingOlder: boolean,
  *   loadOlder: () => Promise<void> }}
  */
-export function useRequests(slug, { enabled = true } = {}) {
+export function useRequests(slug, { enabled = true, onJob } = {}) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -66,6 +66,8 @@ export function useRequests(slug, { enabled = true } = {}) {
   const refreshRef = useRef(null);
   const requestsRef = useRef(requests);
   requestsRef.current = requests;
+  const onJobRef = useRef(onJob);
+  onJobRef.current = onJob;
 
   useEffect(() => {
     let timer = null;
@@ -167,6 +169,13 @@ export function useRequests(slug, { enabled = true } = {}) {
           const { id } = JSON.parse(e.data);
           setRequests((prev) => prev.filter((r) => r.id !== id));
           if (knownIds.current.delete(id)) setTotal((t) => Math.max(0, t - 1));
+        } catch {
+          // ignore a malformed event
+        }
+      });
+      source.addEventListener('job', (e) => {
+        try {
+          onJobRef.current?.(JSON.parse(e.data));
         } catch {
           // ignore a malformed event
         }

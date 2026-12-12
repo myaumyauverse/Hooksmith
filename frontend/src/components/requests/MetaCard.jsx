@@ -45,6 +45,24 @@ export default function MetaCard({ request }) {
       </Row>
       {request.redacted && <Row label="Privacy">values redacted at ingest</Row>}
       <Row label="User agent">{request.userAgent || request.headers?.['user-agent'] || 'none'}</Row>
+      {Array.isArray(request.actionResults) && request.actionResults.length > 0 && (
+        <div className="col-span-full border-t border-slate-100 pt-2">
+          <dt className="text-xs text-slate-500">Automation actions</dt>
+          <dd className="mt-1 flex flex-wrap gap-1.5">
+            {request.actionResults.map((a, i) => (
+              <span
+                key={`${a.ruleId}-${i}`}
+                className={`rounded px-1.5 py-0.5 font-mono text-xs ${
+                  a.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'
+                }`}
+                title={a.error || `${a.latencyMs ?? 0} ms`}
+              >
+                {a.actionType}: {a.error ? a.error : `${a.status} (${a.latencyMs ?? 0}ms)`}
+              </span>
+            ))}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }
