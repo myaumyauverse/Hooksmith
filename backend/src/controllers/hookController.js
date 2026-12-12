@@ -4,7 +4,12 @@ import * as captureService from '../services/captureService.js';
 import * as chaosService from '../services/chaosService.js';
 import { computeDelay, sleep } from '../lib/delay.js';
 import { heldConnections } from '../lib/heldConnections.js';
-import { buildPreflightHeaders, buildResponse, isPreflight } from '../services/responseService.js';
+import {
+  buildPreflightHeaders,
+  buildResponse,
+  isPreflight,
+  renderBody,
+} from '../services/responseService.js';
 
 const toIncoming = (req) => ({
   method: req.method,
@@ -79,7 +84,7 @@ export async function catchHook(req, res) {
   const hangUp = watchHangUp(res);
   try {
     // Stored before the delay, so the request shows up in the inbox while the caller is still waiting.
-    await captureService.storeRequest(bin, incoming, seq, {
+    const record = await captureService.storeRequest(bin, incoming, seq, {
       responseStatus: chaos.drop ? null : response.status,
       responseLatencyMs: delayMs,
       chaosTriggered: chaos.fail,
@@ -96,7 +101,8 @@ export async function catchHook(req, res) {
       .status(response.status)
       .set(response.headers)
       .type(response.contentType)
-      .send(response.body);
+      // A chaos failure is a fixed error body, never a template.
+      .send(chaos.fail ? response.body : renderBody(bin, response.body, record));
   } finally {
     hangUp.done();
     release?.();

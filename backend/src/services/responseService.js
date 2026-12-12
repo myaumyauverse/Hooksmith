@@ -2,6 +2,7 @@
 // (templating in M7, Hold & Respond in M15) extend these functions instead of the controller.
 // Nothing here throws: a broken stored value falls back to a safe default, because the catcher must not fail.
 import { isReservedResponseHeader, isSafeHeaderName, isSafeHeaderValue } from '../lib/headers.js';
+import { buildContext, render } from '../lib/templating.js';
 
 export const DEFAULT_RESPONSE = Object.freeze({
   status: 200,
@@ -51,6 +52,22 @@ export function buildResponse(bin) {
     body: typeof cfg.body === 'string' ? cfg.body : DEFAULT_RESPONSE.body,
     headers: { ...(corsEnabled(bin) ? CORS_HEADERS : {}), ...customHeaders(cfg.headers) },
   };
+}
+
+/**
+ * The body to send for one stored request: rendered when the bin has templating on, else as is.
+ * Falls back to the template text if rendering fails, because the catcher must not fail.
+ * @param {object} bin
+ * @param {string} body  from buildResponse
+ * @param {object} record  the stored CapturedRequest
+ */
+export function renderBody(bin, body, record) {
+  if (bin?.response?.templating !== true) return body;
+  try {
+    return render(body, buildContext(record));
+  } catch {
+    return body;
+  }
 }
 
 /**

@@ -59,6 +59,7 @@ const responseConfigSchema = z
     body: z.string().max(RESPONSE_BODY_MAX, 'must be at most 100KB'),
     headers: z.array(responseHeaderSchema).max(20, 'at most 20 headers'),
     cors: z.boolean(),
+    templating: z.boolean(),
     delayMs: z.number().int().min(0).max(MAX_DELAY_MS),
     jitterPct: z.number().int().min(0).max(50),
   })
