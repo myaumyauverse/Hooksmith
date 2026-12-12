@@ -27,3 +27,12 @@ export const sendTestWebhook = (slug, preset) =>
 
 export const updateBin = (slug, patch, manageToken) =>
   request(`/api/bins/${enc(slug)}`, { method: 'PATCH', body: patch, manageToken });
+
+/** payload: { targetUrl, overrideHeaders?, overrideBody? } → { status, latencyMs, headers, bodySnippet, error } */
+export const replayRequest = (id, payload, manageToken, opts) =>
+  request(`/api/requests/${enc(id)}/replay`, {
+    method: 'POST',
+    body: payload,
+    manageToken,
+    ...opts,
+  });

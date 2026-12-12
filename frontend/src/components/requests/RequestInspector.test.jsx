@@ -61,4 +61,22 @@ describe('RequestInspector', () => {
     rerender(<RequestInspector request={{ ...base, rawBody: '' }} />);
     expect(screen.getByText('Empty body')).toBeInTheDocument();
   });
+
+  it('has a Replay tab with the replay count and history', async () => {
+    const replayHistory = [
+      {
+        targetUrl: 'http://t/',
+        status: 200,
+        latencyMs: 4,
+        error: null,
+        replayedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+    render(<RequestInspector request={{ ...base, replayHistory }} slug="abc" manageToken="tok" />);
+    const tab = screen.getByRole('tab', { name: /Replay/ });
+    expect(tab).toHaveTextContent('1');
+    await userEvent.click(tab);
+    expect(screen.getByRole('button', { name: 'Replay' })).toBeEnabled();
+    expect(screen.getByRole('list', { name: 'Replay history' })).toHaveTextContent('http://t/');
+  });
 });

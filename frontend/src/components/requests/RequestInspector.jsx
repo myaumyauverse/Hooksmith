@@ -4,14 +4,19 @@ import { formatBytes } from '../../lib/format.js';
 import Badge from '../common/Badge.jsx';
 import BodyViewer from './BodyViewer.jsx';
 import HeadersTable from './HeadersTable.jsx';
+import ReplayPanel from '../replay/ReplayPanel.jsx';
 
-const TABS = ['Body', 'Headers', 'Query'];
+const TABS = ['Body', 'Headers', 'Query', 'Replay'];
 
-export default function RequestInspector({ request }) {
+export default function RequestInspector({ request, slug, manageToken, onReplayed }) {
   const [tab, setTab] = useState('Body');
   const headerCount = Object.keys(request.headers ?? {}).length;
   const queryCount = Object.keys(request.query ?? {}).length;
-  const counts = { Headers: headerCount, Query: queryCount };
+  const counts = {
+    Headers: headerCount,
+    Query: queryCount,
+    Replay: request.replayHistory?.length ?? 0,
+  };
 
   return (
     <article className="p-4">
@@ -54,6 +59,14 @@ export default function RequestInspector({ request }) {
         {tab === 'Body' && <BodyViewer request={request} />}
         {tab === 'Headers' && <HeadersTable data={request.headers} emptyText="No headers" />}
         {tab === 'Query' && <HeadersTable data={request.query} emptyText="No query parameters" />}
+        {tab === 'Replay' && (
+          <ReplayPanel
+            request={request}
+            slug={slug}
+            manageToken={manageToken}
+            onReplayed={onReplayed}
+          />
+        )}
       </div>
     </article>
   );

@@ -39,7 +39,8 @@ export function addRequest(prev, item) {
 
 /**
  * @returns {{ requests: object[], loading: boolean, error: Error|null,
- *   mode: 'connecting'|'live'|'polling', refresh: () => void }}
+ *   mode: 'connecting'|'live'|'polling', refresh: () => void,
+ *   updateRequest: (id: string, update: (request: object) => object) => void }}
  */
 export function useRequests(slug, { enabled = true } = {}) {
   const [requests, setRequests] = useState([]);
@@ -161,6 +162,11 @@ export function useRequests(slug, { enabled = true } = {}) {
   }, [slug, enabled]);
 
   const refresh = useCallback(() => refreshRef.current?.(), []);
+  // Local change to one request (a new replay entry): the live stream only pushes new captures.
+  const updateRequest = useCallback(
+    (id, update) => setRequests((prev) => prev.map((r) => (r.id === id ? update(r) : r))),
+    [],
+  );
 
-  return { requests, loading, error, mode, refresh };
+  return { requests, loading, error, mode, refresh, updateRequest };
 }

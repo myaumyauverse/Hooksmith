@@ -4,6 +4,7 @@ import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { findLocalBin } from '../hooks/useLocalBins.js';
 import { useToast } from '../hooks/useToast.js';
+import { HISTORY_MAX } from '../hooks/useReplay.js';
 import TopBar from '../components/layout/TopBar.jsx';
 import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
@@ -25,6 +26,15 @@ export default function BinWorkspace() {
   const [editingResponse, setEditingResponse] = useState(false);
   const closeResponse = useCallback(() => setEditingResponse(false), []);
   const { showToast } = useToast();
+  const { updateRequest } = inbox;
+  const addReplay = useCallback(
+    (id, entry) =>
+      updateRequest(id, (r) => ({
+        ...r,
+        replayHistory: [...(r.replayHistory ?? []), entry].slice(-HISTORY_MAX),
+      })),
+    [updateRequest],
+  );
 
   if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
   if (loading) {
@@ -90,7 +100,13 @@ export default function BinWorkspace() {
         }
         right={
           selected ? (
-            <RequestInspector key={selected.id} request={selected} />
+            <RequestInspector
+              key={selected.id}
+              request={selected}
+              slug={slug}
+              manageToken={manageToken}
+              onReplayed={(entry) => addReplay(selected.id, entry)}
+            />
           ) : (
             <EmptyState title="Select a request">
               Pick a request on the left to inspect it.
