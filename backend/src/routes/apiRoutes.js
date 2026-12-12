@@ -31,6 +31,7 @@ import {
   rerunRuleSchema,
   ruleParamsSchema,
   updateRuleSchema,
+  updateVarsSchema,
 } from '../validators/ruleSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
@@ -193,3 +194,16 @@ apiRoutes.post(
   requireJobManageToken,
   asyncHandler(ruleController.retryJob),
 );
+apiRoutes.get(
+  '/bins/:slug/vars',
+  validate({ params: slugParamsSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.listVars),
+);
+apiRoutes.patch(
+  '/bins/:slug/vars',
+  validate({ params: slugParamsSchema, body: updateVarsSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.updateVars),
+);
+apiRoutes.get('/rule-templates', ruleController.listTemplates);

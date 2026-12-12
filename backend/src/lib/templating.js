@@ -8,12 +8,32 @@ export const MAX_OUTPUT = 100 * 1024;
 const RANDOM_INT_MAX = 999_999;
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+function plainVars(bin) {
+  const raw = bin?.vars;
+  const out = {};
+  if (!raw) return out;
+  const entries = raw instanceof Map ? raw.entries() : Object.entries(raw);
+  for (const [k, v] of entries) {
+    if (!BLOCKED_KEYS.has(k) && typeof v === 'string') {
+      Object.defineProperty(out, k, {
+        value: v,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+  return out;
+}
+
 /**
- * The only data a template can see. Takes a stored request (backend document or the API's JSON).
+ * The only data a template can see. Takes a stored request (backend document or the API's JSON)
+ * and optionally its bin (for `vars`).
  * @param {{ method?: string, path?: string, headers?: object, query?: object, parsedBody?: unknown,
  *           rawBody?: string, isBinary?: boolean, seq?: number }} [request]
+ * @param {{ vars?: Map|object }} [bin]
  */
-export function buildContext(request = {}) {
+export function buildContext(request = {}, bin = null) {
   return {
     request: {
       method: request.method ?? '',
@@ -24,6 +44,7 @@ export function buildContext(request = {}) {
       body: request.isBinary ? '' : (request.parsedBody ?? request.rawBody ?? ''),
     },
     hit: request.seq ?? 0,
+    vars: plainVars(bin),
   };
 }
 

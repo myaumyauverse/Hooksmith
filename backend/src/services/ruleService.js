@@ -1,11 +1,20 @@
-// Why: manages per-bin automation rules (list, create, update, delete, rerun) in MongoDB.
+// Why: manages per-bin automation rules (list, create, update, delete, rerun), vars, and templates.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { Bin } from '../models/Bin.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
 import { AppError } from '../lib/AppError.js';
-import { MAX_RULES_PER_BIN, RERUN_MAX } from '../validators/ruleSchemas.js';
+import { MAX_RULES_PER_BIN, MAX_VARS_PER_BIN, RERUN_MAX } from '../validators/ruleSchemas.js';
 import { matchesRule } from './ruleEngine.js';
 import { enqueueRuleActions } from './queueService.js';
+
+const RULE_TEMPLATES = JSON.parse(
+  fs.readFileSync(new URL('../templates/rules.json', import.meta.url), 'utf8'),
+);
+
+export function listRuleTemplates() {
+  return RULE_TEMPLATES;
+}
 
 function cleanRule(rule) {
   if (!rule) return rule;
@@ -116,4 +125,41 @@ export async function rerunRule(bin, ruleId, { requestIds, all } = {}) {
   }
 
   return { rerunKey, scanned: docs.length, matched, enqueued };
+}
+
+function varsKeys(vars) {
+  if (!vars) return [];
+  const keys = vars instanceof Map ? [...vars.keys()] : Object.keys(vars);
+  return keys.sort();
+}
+
+/** Returns masked entries so the UI knows which variable names exist without exposing secrets. */
+export function listVars(bin) {
+  return varsKeys(bin.vars).map((key) => ({ key, masked: '••••' }));
+}
+
+export async function updateVars(bin, { set = {}, unset = [] } = {}) {
+  const keys = new Set(varsKeys(bin.vars));
+  for (const k of unset) keys.delete(k);
+  for (const k of Object.keys(set)) keys.add(k);
+  if (keys.size > MAX_VARS_PER_BIN) {
+    throw new AppError(
+      400,
+      'VARS_LIMIT_REACHED',
+      `A bin can have at most ${MAX_VARS_PER_BIN} variables`,
+    );
+  }
+
+  const update = {};
+  if (Object.keys(set).length > 0) {
+    update.$set = Object.fromEntries(Object.entries(set).map(([k, v]) => [`vars.${k}`, v]));
+  }
+  if (unset.length > 0) {
+    update.$unset = Object.fromEntries(unset.map((k) => [`vars.${k}`, '']));
+  }
+
+  const updated = await Bin.findOneAndUpdate({ slug: bin.slug }, update, {
+    returnDocument: 'after',
+  });
+  return listVars(updated);
 }

@@ -17,6 +17,7 @@ const oid = () => new mongoose.Types.ObjectId();
 
 describe('queueService', () => {
   it('enqueues only async actions idempotently per capture', async () => {
+    await Job.init(); // the unique index must exist before testing duplicate rejection
     const requestId = oid();
     const rule = {
       id: 'rule-1',

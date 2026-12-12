@@ -1,0 +1,81 @@
+[
+  {
+    "id": "stripe-failed-discord",
+    "title": "Stripe failed payment → Discord",
+    "description": "Alert a Discord channel whenever Stripe sends payment_intent.payment_failed.",
+    "rule": {
+      "name": "Stripe failed payment alert",
+      "enabled": true,
+      "match": "all",
+      "conditions": [{ "path": "body.type", "op": "eq", "value": "payment_intent.payment_failed" }],
+      "actions": [
+        {
+          "type": "notify",
+          "provider": "discord",
+          "webhookUrl": "{{vars.discord_webhook}}",
+          "message": "Stripe payment failed: {{request.body.data.object.id}}"
+        }
+      ],
+      "queue": { "concurrency": 1, "ratePerMin": 30, "maxRetries": 3 }
+    }
+  },
+  {
+    "id": "github-push-forward",
+    "title": "GitHub push → Forward to localhost",
+    "description": "Forward incoming GitHub push events to a local webhook handler.",
+    "rule": {
+      "name": "Forward GitHub push",
+      "enabled": true,
+      "match": "all",
+      "conditions": [{ "path": "headers.x-github-event", "op": "eq", "value": "push" }],
+      "actions": [
+        {
+          "type": "forward",
+          "targetUrl": "http://localhost:3000/webhooks/github"
+        }
+      ],
+      "queue": { "concurrency": 2, "ratePerMin": 60, "maxRetries": 3 }
+    }
+  },
+  {
+    "id": "high-amount-reject",
+    "title": "High amount → Respond 402",
+    "description": "Immediately return 402 Payment Required when body.amount exceeds 1000.",
+    "rule": {
+      "name": "Block high amounts",
+      "enabled": true,
+      "match": "all",
+      "conditions": [{ "path": "body.amount", "op": "gt", "value": 1000 }],
+      "actions": [
+        {
+          "type": "respond",
+          "status": 402,
+          "contentType": "application/json",
+          "headers": [],
+          "body": "{\"error\":\"amount_limit\",\"amount\":{{request.body.amount}}}"
+        }
+      ],
+      "queue": { "concurrency": 1, "ratePerMin": 60, "maxRetries": 0 }
+    }
+  },
+  {
+    "id": "slack-error-notify",
+    "title": "Error payload → Slack",
+    "description": "Post to Slack when body.status equals error.",
+    "rule": {
+      "name": "Slack error alert",
+      "enabled": true,
+      "match": "all",
+      "conditions": [{ "path": "body.status", "op": "eq", "value": "error" }],
+      "actions": [
+        {
+          "type": "notify",
+          "provider": "slack",
+          "webhookUrl": "{{vars.slack_webhook}}",
+          "message": "Webhook error on {{request.path}} (hit #{{hit}})"
+        }
+      ],
+      "queue": { "concurrency": 1, "ratePerMin": 30, "maxRetries": 3 }
+    }
+  }
+]

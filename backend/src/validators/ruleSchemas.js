@@ -199,3 +199,20 @@ export const rerunRuleSchema = z
   .refine((v) => v.all === true || (Array.isArray(v.requestIds) && v.requestIds.length > 0), {
     message: 'Specify requestIds or all: true',
   });
+
+const VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
+
+const varKeySchema = z
+  .string()
+  .trim()
+  .regex(VAR_NAME_RE, 'var names must start with a letter/_ and use letters, digits, or _')
+  .refine((k) => !BLOCKED_SEGMENTS.has(k), 'reserved variable name');
+
+export const updateVarsSchema = z
+  .strictObject({
+    set: z.record(varKeySchema, z.string().max(2000, 'var value at most 2000 chars')).optional(),
+    unset: z.array(varKeySchema).max(MAX_VARS_PER_BIN).optional(),
+  })
+  .refine((v) => (v.set && Object.keys(v.set).length > 0) || (v.unset && v.unset.length > 0), {
+    message: 'Specify variables to set or unset',
+  });

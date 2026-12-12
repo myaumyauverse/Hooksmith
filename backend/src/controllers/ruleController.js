@@ -25,6 +25,18 @@ export async function rerunRule(req, res) {
   res.json(await ruleService.rerunRule(res.locals.bin, req.params.ruleId, req.body));
 }
 
+export async function listVars(req, res) {
+  res.json({ vars: ruleService.listVars(res.locals.bin) });
+}
+
+export async function updateVars(req, res) {
+  res.json({ vars: await ruleService.updateVars(res.locals.bin, req.body) });
+}
+
+export function listTemplates(_req, res) {
+  res.json({ templates: ruleService.listRuleTemplates() });
+}
+
 export async function listJobs(req, res) {
   const jobs = await queueService.listJobs(res.locals.bin.slug, req.query);
   res.json({ jobs });

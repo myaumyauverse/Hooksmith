@@ -74,7 +74,7 @@ export function buildRuleResponse(bin, action, record) {
   const rawBody = typeof action.body === 'string' ? action.body : base.body;
   let body = rawBody;
   try {
-    body = render(rawBody, buildContext(record));
+    body = render(rawBody, buildContext(record, bin));
   } catch {
     body = rawBody;
   }
@@ -102,7 +102,7 @@ export function buildRuleResponse(bin, action, record) {
 export function renderBody(bin, body, record) {
   if (bin?.response?.templating !== true) return body;
   try {
-    return render(body, buildContext(record));
+    return render(body, buildContext(record, bin));
   } catch {
     return body;
   }

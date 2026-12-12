@@ -119,10 +119,17 @@ export async function catchHook(req, res) {
       chaosTriggered: chaos.fail,
       chaosReason: chaos.reason,
     });
-    // Enqueue async actions from matching rules without ever delaying or failing the capture.
-    for (const rule of matched) {
-      enqueueRuleActions({ binSlug: bin.slug, requestId: record._id, rule }).catch((err) =>
-        logger.error({ err, binSlug: bin.slug, ruleId: rule.id }, 'Failed to enqueue rule actions'),
+    // Enqueue async actions durably before responding; errors are logged and never fail capture.
+    if (matched.length > 0) {
+      await Promise.all(
+        matched.map((rule) =>
+          enqueueRuleActions({ binSlug: bin.slug, requestId: record._id, rule }).catch((err) =>
+            logger.error(
+              { err, binSlug: bin.slug, ruleId: rule.id },
+              'Failed to enqueue rule actions',
+            ),
+          ),
+        ),
       );
     }
     // sleep returns false at once if the caller already hung up; nothing is sent then.
