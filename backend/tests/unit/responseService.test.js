@@ -1,15 +1,24 @@
 import { describe, it, expect } from '@jest/globals';
-import { buildResponse, DEFAULT_RESPONSE } from '../../src/services/responseService.js';
+import {
+  buildPreflightHeaders,
+  buildResponse,
+  DEFAULT_RESPONSE,
+  isPreflight,
+} from '../../src/services/responseService.js';
 
 describe('buildResponse', () => {
   it('returns the defaults for a bin with no response config', () => {
-    expect(buildResponse({})).toEqual(DEFAULT_RESPONSE);
-    expect(buildResponse(undefined)).toEqual(DEFAULT_RESPONSE);
+    expect(buildResponse({})).toMatchObject(DEFAULT_RESPONSE);
+    expect(buildResponse(undefined)).toMatchObject(DEFAULT_RESPONSE);
   });
 
   it('uses the configured status, content type and body', () => {
     const bin = { response: { status: 500, contentType: 'text/plain', body: 'boom' } };
-    expect(buildResponse(bin)).toEqual({ status: 500, contentType: 'text/plain', body: 'boom' });
+    expect(buildResponse(bin)).toMatchObject({
+      status: 500,
+      contentType: 'text/plain',
+      body: 'boom',
+    });
   });
 
   it('keeps an intentionally empty body', () => {
@@ -26,4 +35,64 @@ describe('buildResponse', () => {
       expect(buildResponse({ response: { contentType } }).contentType).toBe('application/json');
     },
   );
+});
+
+describe('buildResponse headers', () => {
+  it('adds CORS headers unless cors is off', () => {
+    expect(buildResponse({}).headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(buildResponse({ response: { cors: false } }).headers).toEqual({});
+  });
+
+  it('adds custom headers, which may override the CORS defaults', () => {
+    const headers = [
+      { key: 'X-Trace', value: 'abc' },
+      { key: 'Access-Control-Allow-Origin', value: 'https://app.example' },
+    ];
+    expect(buildResponse({ response: { headers } }).headers).toEqual({
+      'Access-Control-Allow-Origin': 'https://app.example',
+      'Access-Control-Expose-Headers': '*',
+      'X-Trace': 'abc',
+    });
+  });
+
+  it('skips unsafe or reserved stored headers instead of failing', () => {
+    const headers = [
+      { key: 'X-Evil', value: 'a\r\nSet-Cookie: s=1' },
+      { key: 'Bad Name', value: 'x' },
+      { key: 'Content-Length', value: '1' },
+      { key: 'Transfer-Encoding', value: 'chunked' },
+      { key: 'Content-Type', value: 'text/html' },
+      { key: 'X-Ok', value: 'fine' },
+    ];
+    expect(buildResponse({ response: { cors: false, headers } }).headers).toEqual({
+      'X-Ok': 'fine',
+    });
+  });
+
+  it('ignores a headers value that is not a list', () => {
+    expect(buildResponse({ response: { cors: false, headers: 'nope' } }).headers).toEqual({});
+  });
+});
+
+describe('preflight', () => {
+  const preflightHeaders = { origin: 'https://a.example', 'access-control-request-method': 'POST' };
+
+  it('detects a CORS preflight only with Origin and Access-Control-Request-Method', () => {
+    expect(isPreflight({}, 'OPTIONS', preflightHeaders)).toBe(true);
+    expect(isPreflight({}, 'OPTIONS', { origin: 'https://a.example' })).toBe(false);
+    expect(isPreflight({}, 'OPTIONS', {})).toBe(false);
+    expect(isPreflight({}, 'POST', preflightHeaders)).toBe(false);
+    expect(isPreflight({ response: { cors: false } }, 'OPTIONS', preflightHeaders)).toBe(false);
+  });
+
+  it('echoes well-formed requested headers only', () => {
+    expect(
+      buildPreflightHeaders({ 'access-control-request-headers': 'content-type, x-signature' })[
+        'Access-Control-Allow-Headers'
+      ],
+    ).toBe('content-type, x-signature');
+    expect(
+      buildPreflightHeaders({ 'access-control-request-headers': 'x\r\nSet-Cookie: a' }),
+    ).not.toHaveProperty('Access-Control-Allow-Headers');
+  });
 });

@@ -8,7 +8,7 @@ import { parseBody } from '../lib/parseBody.js';
 import { buildResponse } from './responseService.js';
 
 /** Atomic per-bin counter: two simultaneous hits can never get the same seq. */
-async function nextSeq(binId) {
+export async function nextSeq(binId) {
   const updated = await Bin.findByIdAndUpdate(
     binId,
     { $inc: { requestCount: 1 } },
@@ -58,15 +58,18 @@ export async function pruneBin(binSlug, maxRequests) {
 }
 
 /**
+ * Stores one hit whose seq was already taken with nextSeq, then prunes the bin if it is over its cap.
  * @param {object} bin  Bin document (already checked to exist and be active)
  * @param {{ method: string, path: string, fullUrl: string, query: object, headers: object,
- *           ip?: string, body?: Buffer, responseStatus?: number }} incoming
+ *           ip?: string, body?: Buffer }} incoming
+ * @param {number} seq
+ * @param {{ responseStatus?: number|null, responseLatencyMs?: number, chaosTriggered?: boolean,
+ *           chaosReason?: string|null }} [outcome]  what the catcher sent back (or will, after a delay)
  * @returns {Promise<object>} the saved CapturedRequest document
  */
-export async function captureRequest(bin, incoming) {
+export async function storeRequest(bin, incoming, seq, outcome = {}) {
   const headers = incoming.headers ?? {};
   const parsed = parseBody(incoming.body, headers['content-type']);
-  const seq = await nextSeq(bin._id);
 
   const saved = await saveRecord({
     binSlug: bin.slug,
@@ -80,8 +83,11 @@ export async function captureRequest(bin, incoming) {
     ...parsed,
     ip: incoming.ip,
     userAgent: headers['user-agent'],
-    // The status actually sent (the catcher passes it); falls back to the config for direct callers.
-    responseStatus: incoming.responseStatus ?? buildResponse(bin).status,
+    responseStatus:
+      outcome.responseStatus === undefined ? buildResponse(bin).status : outcome.responseStatus,
+    responseLatencyMs: outcome.responseLatencyMs ?? 0,
+    chaosTriggered: outcome.chaosTriggered ?? false,
+    chaosReason: outcome.chaosReason ?? null,
   });
 
   // seq counts every hit ever, so while it is within the cap there cannot be too many stored.
@@ -93,4 +99,9 @@ export async function captureRequest(bin, incoming) {
     );
   }
   return saved;
+}
+
+/** Takes the next seq and stores the hit with the bin's configured response (used by test webhooks). */
+export async function captureRequest(bin, incoming) {
+  return storeRequest(bin, incoming, await nextSeq(bin._id));
 }

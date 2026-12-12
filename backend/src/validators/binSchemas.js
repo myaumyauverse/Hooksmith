@@ -3,6 +3,13 @@
 import { z } from 'zod';
 import { aliasProblem } from '../lib/alias.js';
 import { PRESET_NAMES } from '../lib/samplePayloads.js';
+import {
+  HEADER_NAME_MAX,
+  HEADER_VALUE_MAX,
+  isReservedResponseHeader,
+  isSafeHeaderName,
+  isSafeHeaderValue,
+} from '../lib/headers.js';
 
 export const createBinSchema = z.strictObject({
   name: z.string().trim().max(100).optional(),
@@ -28,6 +35,17 @@ const CONTENT_TYPE_RE = new RegExp(
 
 export const RESPONSE_BODY_MAX = 100 * 1024;
 
+const responseHeaderSchema = z.strictObject({
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(HEADER_NAME_MAX)
+    .refine(isSafeHeaderName, 'must be a valid header name (letters, digits, -)')
+    .refine((k) => !isReservedResponseHeader(k), 'is set by the server and cannot be changed'),
+  value: z.string().max(HEADER_VALUE_MAX).refine(isSafeHeaderValue, 'must not contain line breaks'),
+});
+
 const responseConfigSchema = z
   .strictObject({
     status: z.number().int().min(200).max(599),
@@ -38,6 +56,8 @@ const responseConfigSchema = z
       .max(100)
       .regex(CONTENT_TYPE_RE, 'must look like type/subtype, e.g. application/json'),
     body: z.string().max(RESPONSE_BODY_MAX, 'must be at most 100KB'),
+    headers: z.array(responseHeaderSchema).max(20, 'at most 20 headers'),
+    cors: z.boolean(),
   })
   .partial();
 

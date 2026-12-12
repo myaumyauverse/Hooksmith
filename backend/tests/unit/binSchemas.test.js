@@ -43,3 +43,33 @@ describe('updateBinSchema', () => {
     expect(ok({ response: {} })).toBe(false);
   });
 });
+
+describe('updateBinSchema response headers and cors', () => {
+  const headers = (list) => ({ response: { headers: list } });
+
+  it('accepts safe custom headers and a cors toggle', () => {
+    expect(ok(headers([{ key: 'X-Trace', value: 'abc' }]))).toBe(true);
+    expect(ok({ response: { cors: false } })).toBe(true);
+    expect(ok(headers([]))).toBe(true);
+  });
+
+  it.each([
+    ['X-Evil', 'a\r\nSet-Cookie: s=1'],
+    ['X-Evil', 'a\nb'],
+    ['Bad Name', 'x'],
+    ['X-Colon:', 'x'],
+    ['', 'x'],
+    ['Content-Length', '1'],
+    ['transfer-encoding', 'chunked'],
+    ['Connection', 'close'],
+    ['Content-Type', 'text/html'],
+  ])('rejects header %p: %p', (key, value) => {
+    expect(ok(headers([{ key, value }]))).toBe(false);
+  });
+
+  it('allows at most 20 headers', () => {
+    const list = (n) => Array.from({ length: n }, (_, i) => ({ key: `X-H${i}`, value: 'v' }));
+    expect(ok(headers(list(20)))).toBe(true);
+    expect(ok(headers(list(21)))).toBe(false);
+  });
+});
