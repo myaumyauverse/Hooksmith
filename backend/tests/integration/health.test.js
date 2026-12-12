@@ -46,3 +46,9 @@ describe('error handling', () => {
     expect(res.body.error.code).toBe('INVALID_JSON');
   });
 });
+
+describe('trust proxy', () => {
+  it('is off by default, so req.ip ignores client-supplied X-Forwarded-For', () => {
+    expect(app.get('trust proxy')).toBe(false);
+  });
+});

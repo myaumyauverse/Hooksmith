@@ -26,6 +26,9 @@ const schema = z.object({
   MAX_REQUESTS_CEILING: z.coerce.number().int().min(10).default(5000),
   // Comment line sent on idle live streams so proxies and load balancers do not close them.
   SSE_HEARTBEAT_MS: z.coerce.number().int().min(10).default(25000),
+  // Behind one reverse proxy (Render), trust its X-Forwarded-For so req.ip is the real sender.
+  // Off by default: without a proxy, trusting that header lets any caller fake its IP.
+  TRUST_PROXY: booleanString.default(false),
 });
 
 /**

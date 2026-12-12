@@ -79,4 +79,20 @@ describe('parseEnv', () => {
       expect(env.ALLOW_PRIVATE_TARGETS).toBe(true);
     });
   });
+
+  describe('TRUST_PROXY', () => {
+    it('defaults to false (never trust X-Forwarded-For without a proxy)', () => {
+      expect(parseEnv(base).TRUST_PROXY).toBe(false);
+      expect(parseEnv({ ...base, NODE_ENV: 'production' }).TRUST_PROXY).toBe(false);
+    });
+
+    it('parses "true" and "false" as words', () => {
+      expect(parseEnv({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+      expect(parseEnv({ ...base, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    });
+
+    it('rejects anything else with the key named', () => {
+      expect(() => parseEnv({ ...base, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
+    });
+  });
 });
