@@ -17,7 +17,10 @@ const schema = z.object({
     .regex(/^mongodb(\+srv)?:\/\//, 'must start with mongodb:// or mongodb+srv://'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   CORS_ORIGIN: z.url().default('http://localhost:5173'),
-  PUBLIC_BASE_URL: z.url().default('http://localhost:5000'),
+  // Default filled in after parsing (Render's own URL when hosted there, else localhost).
+  PUBLIC_BASE_URL: z.url().optional(),
+  // Set by Render on every web service; only used as the PUBLIC_BASE_URL fallback.
+  RENDER_EXTERNAL_URL: z.url().optional(),
   BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1048576),
   MAX_HELD_CONNECTIONS: z.coerce.number().int().positive().default(200),
   MAX_HELD_CONNECTIONS_PER_BIN: z.coerce.number().int().positive().default(20),
@@ -47,6 +50,8 @@ export function parseEnv(source) {
   const env = result.data;
   // Replaying to localhost is the core dev use case; in production it is an SSRF hole.
   env.ALLOW_PRIVATE_TARGETS ??= env.NODE_ENV !== 'production';
+  // Hook URLs must point at the backend. On Render that URL is known, so one less var to set by hand.
+  env.PUBLIC_BASE_URL ??= env.RENDER_EXTERNAL_URL ?? 'http://localhost:5000';
   return Object.freeze(env);
 }
 

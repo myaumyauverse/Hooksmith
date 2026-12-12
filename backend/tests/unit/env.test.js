@@ -95,4 +95,24 @@ describe('parseEnv', () => {
       expect(() => parseEnv({ ...base, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
     });
   });
+
+  describe('PUBLIC_BASE_URL', () => {
+    it('defaults to localhost', () => {
+      expect(parseEnv(base).PUBLIC_BASE_URL).toBe('http://localhost:5000');
+    });
+
+    it("falls back to Render's RENDER_EXTERNAL_URL when hosted there", () => {
+      const env = parseEnv({ ...base, RENDER_EXTERNAL_URL: 'https://hooksmith-api.onrender.com' });
+      expect(env.PUBLIC_BASE_URL).toBe('https://hooksmith-api.onrender.com');
+    });
+
+    it('an explicit PUBLIC_BASE_URL wins over the Render URL', () => {
+      const env = parseEnv({
+        ...base,
+        PUBLIC_BASE_URL: 'https://hooks.example.com',
+        RENDER_EXTERNAL_URL: 'https://hooksmith-api.onrender.com',
+      });
+      expect(env.PUBLIC_BASE_URL).toBe('https://hooks.example.com');
+    });
+  });
 });
