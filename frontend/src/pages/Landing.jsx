@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createBin } from '../api/endpoints.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
@@ -6,6 +6,7 @@ import { useBinStatus } from '../hooks/useBinStatus.js';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import FeatureGrid from '../components/landing/FeatureGrid.jsx';
+import HowItWorks from '../components/landing/HowItWorks.jsx';
 import ThemeToggle from '../components/common/ThemeToggle.jsx';
 
 // The list is the only copy of each bin's manage token (the server keeps just a hash), so forgetting
@@ -17,14 +18,32 @@ const confirmForget = (slug) =>
       "You won't be able to change its response or clear its requests from this browser again.",
   );
 
-export default function Landing() {
+export default function Landing({ scrollTo } = {}) {
   const navigate = useNavigate();
+  const aliasInputRef = useRef(null);
+  const heroRef = useRef(null);
   const { bins, addBin, removeBin } = useLocalBins();
   const status = useBinStatus(bins.map((b) => b.slug));
   const missing = bins.filter((b) => status[b.slug] === 'missing');
   const [alias, setAlias] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (scrollTo !== 'how-it-works') return;
+    const el = document.getElementById('how-it-works');
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [scrollTo]);
+
+  function handleTryStep(suggestedAlias) {
+    if (suggestedAlias) setAlias(suggestedAlias);
+    if (heroRef.current && typeof heroRef.current.scrollIntoView === 'function') {
+      heroRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+    aliasInputRef.current?.focus();
+  }
 
   async function handleCreate(event) {
     event.preventDefault();
@@ -43,9 +62,36 @@ export default function Landing() {
   }
 
   return (
-    <main className="relative mx-auto max-w-5xl px-6 py-16">
-      <ThemeToggle className="absolute top-4 right-6" />
-      <section aria-labelledby="hero-title" className="max-w-2xl">
+    <main className="mx-auto max-w-5xl px-6 pt-6 pb-16">
+      <header className="mb-10 flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="flex items-center gap-6">
+          <Link to="/" className="text-sm font-semibold tracking-tight text-slate-900">
+            Hooksmith
+          </Link>
+          <nav
+            aria-label="Landing navigation"
+            className="hidden items-center gap-4 text-sm sm:flex"
+          >
+            <a href="#features" className="text-slate-600 hover:text-slate-900">
+              Features
+            </a>
+            <a href="#how-it-works" className="text-slate-600 hover:text-slate-900">
+              How it works
+            </a>
+          </nav>
+        </div>
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <a
+            href="#how-it-works"
+            className="text-xs font-medium text-indigo-600 hover:underline sm:hidden"
+          >
+            How it works
+          </a>
+        </div>
+      </header>
+
+      <section ref={heroRef} aria-labelledby="hero-title" className="max-w-2xl">
         <p className="text-sm font-semibold tracking-wide text-indigo-600 uppercase">Hooksmith</p>
         <h1 id="hero-title" className="mt-2 text-4xl font-semibold tracking-tight">
           A webhook playground you control
@@ -59,6 +105,7 @@ export default function Landing() {
           <label className="flex flex-col text-sm">
             <span className="mb-1 text-slate-600">Custom alias (optional)</span>
             <input
+              ref={aliasInputRef}
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               placeholder="my-stripe-test"
@@ -136,12 +183,14 @@ export default function Landing() {
         </section>
       )}
 
-      <section aria-labelledby="features-title" className="mt-14">
+      <section id="features" aria-labelledby="features-title" className="mt-14">
         <h2 id="features-title" className="sr-only">
           What you can do
         </h2>
         <FeatureGrid />
       </section>
+
+      <HowItWorks onTryStep={handleTryStep} />
     </main>
   );
 }

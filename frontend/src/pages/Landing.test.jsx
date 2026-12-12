@@ -106,4 +106,23 @@ describe('Landing', () => {
     await screen.findByRole('link', { name: 'maybe' });
     expect(screen.queryByText('expired, or not on this server')).toBeNull();
   });
+
+  it('renders the How it works walkthrough, switches steps, and pre-fills alias on Try it', async () => {
+    renderLanding();
+    expect(
+      screen.getByRole('heading', { name: 'Your first webhook bin in 2 minutes' }),
+    ).toBeInTheDocument();
+
+    const stepButton = screen.getByRole('button', { name: /05.*Automate with rules/i });
+    await userEvent.click(stepButton);
+    expect(stepButton).toHaveAttribute('aria-current', 'step');
+
+    const tryButtons = screen.getAllByRole('button', { name: /Try it/i });
+    expect(tryButtons).toHaveLength(6);
+    await userEvent.click(tryButtons[2]);
+
+    const aliasInput = screen.getByPlaceholderText('my-stripe-test');
+    expect(aliasInput).toHaveValue('chaos-lab');
+    expect(aliasInput).toHaveFocus();
+  });
 });

@@ -6,6 +6,12 @@ const FEATURES = [
   ['Templating', 'Echo values from the request into the reply with {{request.body.id}}.'],
   ['Replay', 'Send a captured request again to any URL, with header and body overrides.'],
   ['Signatures', 'Check GitHub, Stripe and HMAC signatures on arrival with your secret.'],
+  [
+    'Automation',
+    'Run conditional respond overrides, retries, Slack/Discord alerts and webhook forwards.',
+  ],
+  ['Localhost CLI', 'Bridge live SSE hits straight to localhost:3000 with zero dependencies.'],
+  ['Export & privacy', 'Redact sensitive fields on ingest and download JSON, CSV or HAR anytime.'],
 ];
 
 export default function FeatureGrid() {
