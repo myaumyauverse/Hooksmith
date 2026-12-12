@@ -29,7 +29,8 @@
 
 ## From manual testing
 
-- **(Scheduled in M10.5 as share links.)** **Show and import the manage token:** a "Show manage token" (copy) action for the browser that owns a bin, and an "Import manage token" field on the bin page or Landing that checks the token against the server and saves it to `hooksmith.bins`. Lets the owner manage a bin from a second browser or recover after clearing site data. Today the token lives only in the creating browser's localStorage (see the Forget-warning entry in `docs/BUGS.md`). Needs a cheap token check (e.g. `HEAD`/`GET` with `X-Manage-Token`) so a wrong token is rejected before it is saved.
+- **(Done in M10.5 as share links: `ShareModal` + `#manage=` import.)** ~~**Show and import the manage token:** a "Show manage token" (copy) action for the browser that owns a bin, and an "Import manage token" field on the bin page or Landing that checks the token against the server and saves it to `hooksmith.bins`. Lets the owner manage a bin from a second browser or recover after clearing site data. Today the token lives only in the creating browser's localStorage (see the Forget-warning entry in `docs/BUGS.md`). Needs a cheap token check (e.g. `HEAD`/`GET` with `X-Manage-Token`) so a wrong token is rejected before it is saved.~~
+- **Revocable edit links / token rotation:** an edit link cannot be revoked today; rotating the manage token (new token, old hash replaced) would invalidate links already shared.
 
 ## From code review
 

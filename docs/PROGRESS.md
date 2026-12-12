@@ -21,19 +21,22 @@
 - **M8.5:** hosted. UI on Vercel (https://hooksmith-black.vercel.app, Root Directory `frontend`, SPA fallback, security headers), API on Render (https://hooksmith-api.onrender.com, `render.yaml` blueprint), MongoDB on Atlas. `VITE_API_BASE_URL` (build time) prefixes API and stream URLs; `TRUST_PROXY` hop count (Render = 3, found from a live header); `PUBLIC_BASE_URL` falls back to `RENDER_EXTERNAL_URL`. Live checks passed: health with DB up, CORS from the Vercel origin, hook URL on Render, capture, SSE event cross-origin, replay to httpbin 200, replay to 127.0.0.1 / localhost / 169.254.169.254 → `BLOCKED_TARGET`. Guide: `docs/DEPLOY.md`. Now 471 backend + 169 frontend tests.
 - **M9:** `diffService` (Code0 Task 2: own keys only, depth guard at 64 that never throws; 24 tests, 4 mutation checks each caught). `lib/curlBuilder.js` (single-quote escaping proven by running commands in `/bin/sh`; binary via `base64 -d`; proxy/hop-by-hop headers dropped). `signatureService` (GitHub, Stripe with multi-`v1` and 300s tolerance, generic HMAC, `auto` incl. Razorpay; byte compare with `timingSafeEqual` behind a length guard; never throws), checked on arrival on the received bytes when enabled. Endpoints: `GET /api/requests/:id/curl?bin=`, `GET /api/requests/diff?bin=&a=&b=` (slug required: ObjectIds are guessable), `POST /api/requests/:id/verify-signature` (manage token), `signature.*` in PATCH (secret write-only). UI: Copy as cURL, Compare with… → DiffModal (colored tree, unchanged hidden, 2000-node cap), ✔/✘ sig badge, Signature tab with Verify now, Signatures settings modal. Real-curl round-trip test. Now 585 backend + 202 frontend tests.
 
+- **M10.5 (done before M10, at the owner's request):** share links: `GET /api/bins/:slug/manage` (204 or 401/403/404, `no-store`); `ShareModal` with view and edit links; opening `/b/<slug>#manage=<token>` checks the token, saves it only on 204 and strips the fragment either way. Landing redesign (hero, "Create playground", feature grid), app shell with a bins sidebar (lg+) and a status strip (live/polling, count, reply status, chaos, delay, view-only). Getting started panel for empty bins (cURL/fetch/Python snippets, quoting proven in `/bin/sh`; signed samples). Inspector: Pretty (capped JSON tree, text only) / Raw / cURL views, metadata card, copy buttons on values and headers. Response presets (Stripe success, 500 flaky, slow 5s, 429 + Retry-After, 204). Client-side quick filter, `j`/`k` and `/`. Dark mode as one theme layer (Tailwind colour variables remapped under `html.dark`, no flash), skeletons, focus rings. Now 596 backend + 295 frontend tests.
+
 ## In progress
 
-- Nothing. Code0 Task 2 is logged (independent checks + mutation table in `CODE0_LOG.md`). No Code0 task is due at M10; next is Task 4 at M13.
+- Nothing. No Code0 task was due at M10.5; next is Task 4 at M13.
 
 ## Next
 
-- M10 (search, export, retention, redaction; redaction must also cover curl/diff), M10.5 (playground UI, share links, dark mode), M14 docs.
+- M10 (search, export, retention, redaction; redaction must also cover curl/diff and the new cURL view), M14 docs.
 
 ## Known limitations
 
 - `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay, curl, diff, signatures and the catcher's response pipeline; the M1/M2 endpoints still need entries.
 - `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
-- Replay and the M9 UI (diff modal, signature settings) were not clicked through in a browser by Claude; covered by component and integration tests.
+- Replay, the M9 UI and the M10.5 UI (share links, dark mode, keyboard nav) were not clicked through in a browser by Claude; covered by component and integration tests.
+- Edit links cannot be revoked (no token rotation yet; see BACKLOG).
 - Only the newest 50 requests are shown (no "load more" yet). No cap yet on open live streams.
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
