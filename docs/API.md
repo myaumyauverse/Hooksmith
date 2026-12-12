@@ -32,6 +32,22 @@ curl "http://localhost:5000/api/bins/my-bin/requests?method=POST&status=5xx&q=pa
 
 Search is bounded: every query is scoped to one bin (at most 5000 requests), `q` is escaped to a literal, and the query has a 2s time limit (`503 SEARCH_TIMEOUT`).
 
+## Tags, pin and note; delete one request
+
+`PATCH /api/requests/:id` with `X-Manage-Token` (the token of the request's bin). Any of:
+
+- `tags`: up to 10, each 1–32 of `a-z 0-9 . _ -` (lowercased, duplicates dropped)
+- `pinned`: `true` keeps the request past the bin's cap and expiry; `false` restores the bin's expiry, counted from when it was received
+- `note`: up to 1000 characters (searchable with `?q=`)
+
+```bash
+curl -X PATCH http://localhost:5000/api/requests/$ID -H "X-Manage-Token: $TOKEN" \
+  -H 'content-type: application/json' -d '{"tags":["stripe"],"pinned":true,"note":"first failure"}'
+curl -X DELETE http://localhost:5000/api/requests/$ID -H "X-Manage-Token: $TOKEN"
+```
+
+Returns `{ request }` / `{ deleted: 1, id }`. Open live streams get an `updated` or `deleted` event.
+
 ## Check a manage token (share links)
 
 `GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.

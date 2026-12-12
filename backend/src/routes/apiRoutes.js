@@ -16,6 +16,7 @@ import {
   diffQuerySchema,
   replaySchema,
   requestIdParamsSchema,
+  updateRequestSchema,
   verifySignatureSchema,
 } from '../validators/requestSchemas.js';
 import * as binController from '../controllers/binController.js';
@@ -113,4 +114,18 @@ apiRoutes.post(
   validate({ params: requestIdParamsSchema, body: verifySignatureSchema }),
   requireRequestManageToken,
   asyncHandler(requestController.verifySignature),
+);
+
+// The owner's annotations (tags, pin, note) and deleting one request: manage token required.
+apiRoutes.patch(
+  '/requests/:id',
+  validate({ params: requestIdParamsSchema, body: updateRequestSchema }),
+  requireRequestManageToken,
+  asyncHandler(requestController.updateRequest),
+);
+apiRoutes.delete(
+  '/requests/:id',
+  validate({ params: requestIdParamsSchema }),
+  requireRequestManageToken,
+  asyncHandler(requestController.deleteRequest),
 );

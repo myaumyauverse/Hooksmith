@@ -1,4 +1,4 @@
-// Why: input rules for routes that act on one captured request (replay now; tags, pin and delete later).
+// Why: input rules for routes that act on one captured request (replay, signature, tags/pin/note).
 import { z } from 'zod';
 import {
   HEADER_NAME_MAX,
@@ -74,3 +74,25 @@ export const replaySchema = z.strictObject({
   // The /api JSON parser already caps the whole request at 256kb.
   overrideBody: z.string().optional(),
 });
+
+export const TAG_MAX = 10;
+const TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/;
+
+// Partial update of the owner's annotations; the captured data itself is never editable.
+export const updateRequestSchema = z
+  .strictObject({
+    tags: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(TAG_RE, 'must be 1-32 characters: letters, digits, . _ -'),
+      )
+      .max(TAG_MAX, `at most ${TAG_MAX} tags`)
+      .transform((tags) => [...new Set(tags)]),
+    pinned: z.boolean(),
+    note: z.string().max(1000, 'must be at most 1000 characters'),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });

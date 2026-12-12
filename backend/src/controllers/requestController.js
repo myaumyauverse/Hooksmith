@@ -30,3 +30,16 @@ export async function verifySignature(req, res) {
     requestService.verifyStoredSignature(res.locals.capturedRequest, res.locals.bin, req.body),
   );
 }
+
+export async function updateRequest(req, res) {
+  const request = await requestService.updateRequest(
+    res.locals.capturedRequest,
+    res.locals.bin,
+    req.body,
+  );
+  res.json({ request });
+}
+
+export async function deleteRequest(req, res) {
+  res.json(await requestService.deleteRequest(res.locals.capturedRequest, res.locals.bin));
+}

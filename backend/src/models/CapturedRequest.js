@@ -67,6 +67,8 @@ const capturedRequestSchema = new Schema(
     actionResults: { type: [actionResultSchema], default: [] },
     replayHistory: { type: [replaySchema], default: [] },
     tags: { type: [String], default: [] },
+    // Free text from the bin owner (M10); searchable with ?q=.
+    note: { type: String, maxlength: 1000, default: '' },
     pinned: { type: Boolean, default: false },
     receivedAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, default: () => new Date(Date.now() + DEFAULT_TTL_MS) },

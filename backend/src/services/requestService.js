@@ -9,6 +9,7 @@ import { CapturedRequest } from '../models/CapturedRequest.js';
 import { AppError } from '../lib/AppError.js';
 import { buildCurl } from '../lib/curlBuilder.js';
 import { buildRequestFilter } from '../lib/requestFilter.js';
+import { expiresAtFor } from '../lib/retention.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { findActiveBin } from './binService.js';
 import { diffRequests } from './diffService.js';
@@ -114,4 +115,41 @@ export function verifyStoredSignature(captured, bin, overrides) {
     headers: captured.headers,
     config: { ...saved, ...overrides },
   });
+}
+
+/**
+ * Tags, pin and note on one request (the owner's annotations; captured data never changes).
+ * Pinning clears expiresAt so the TTL index keeps the request; unpinning restores the bin's expiry,
+ * counted from when the request was received. Open streams get an `updated` event.
+ * @param {object} captured  lean request (from requireRequestManageToken)
+ * @param {object} bin       its bin document
+ * @param {{ tags?: string[], pinned?: boolean, note?: string }} patch
+ */
+export async function updateRequest(captured, bin, patch) {
+  const set = { ...patch };
+  if (patch.pinned === true) set.expiresAt = null;
+  if (patch.pinned === false) {
+    set.expiresAt = expiresAtFor(bin.retention?.expiry, new Date(captured.receivedAt));
+  }
+  const doc = await CapturedRequest.findOneAndUpdate(
+    { _id: captured._id, binSlug: bin.slug },
+    { $set: set },
+    { returnDocument: 'after', lean: true },
+  );
+  if (!doc) throw new AppError(404, 'REQUEST_NOT_FOUND', 'Request not found');
+  const request = toPublicRequest(doc);
+  requestEvents.publish(bin.slug, { event: 'updated', data: request });
+  return request;
+}
+
+/** Deletes one request; open streams get a `deleted` event with its id. */
+export async function deleteRequest(captured, bin) {
+  const { deletedCount } = await CapturedRequest.deleteOne({
+    _id: captured._id,
+    binSlug: bin.slug,
+  });
+  if (!deletedCount) throw new AppError(404, 'REQUEST_NOT_FOUND', 'Request not found');
+  const id = String(captured._id);
+  requestEvents.publish(bin.slug, { event: 'deleted', data: { id } });
+  return { deleted: 1, id };
 }
