@@ -27,3 +27,6 @@ Thumbs.db
 
 # Code0 task records (local tool state)
 .code0/
+
+# Vercel CLI project link (local)
+.vercel

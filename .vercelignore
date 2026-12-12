@@ -1,10 +1,11 @@
-# Never upload local secrets or tool state with `vercel deploy`.
+# Never upload local secrets, tool state or build output with `vercel deploy`.
 .env
 .env.*
 !.env.example
 .claude
 .code0
 .husky
+.vercel
 node_modules
 **/node_modules
 **/dist
