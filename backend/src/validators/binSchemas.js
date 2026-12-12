@@ -14,6 +14,7 @@ import {
 import { MAX_DELAY_MS } from '../lib/delay.js';
 import { Q_MAX, SORTS } from '../lib/requestFilter.js';
 import { EXPIRY_MODES } from '../lib/retention.js';
+import { isValidPath } from '../lib/redact.js';
 import { ALGOS, ENCODINGS, SCHEMES } from '../services/signatureService.js';
 
 export const createBinSchema = z.strictObject({
@@ -108,6 +109,36 @@ const retentionConfigSchema = z
   })
   .partial();
 
+// Redaction applies to requests captured after the change (it runs at ingest).
+const redactionConfigSchema = z
+  .strictObject({
+    headers: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .min(1)
+          .max(HEADER_NAME_MAX)
+          .refine(isSafeHeaderName, 'must be a valid header name (letters, digits, -)'),
+      )
+      .max(20, 'at most 20 headers')
+      .transform((list) => [...new Set(list)]),
+    bodyPaths: z
+      .array(
+        z
+          .string()
+          .trim()
+          .refine(
+            isValidPath,
+            'must be dot-separated keys or *, e.g. card.number or items.*.token',
+          ),
+      )
+      .max(20, 'at most 20 paths')
+      .transform((list) => [...new Set(list)]),
+  })
+  .partial();
+
 const hasKeys = (obj) => Boolean(obj) && Object.keys(obj).length > 0;
 
 // Partial update: only the fields sent are changed, so it must contain at least one.
@@ -118,6 +149,7 @@ export const updateBinSchema = z
     chaos: chaosConfigSchema.optional(),
     signature: signatureConfigSchema.optional(),
     retention: retentionConfigSchema.optional(),
+    redaction: redactionConfigSchema.optional(),
   })
   .refine(
     (v) =>
@@ -125,7 +157,8 @@ export const updateBinSchema = z
       hasKeys(v.response) ||
       hasKeys(v.chaos) ||
       hasKeys(v.signature) ||
-      hasKeys(v.retention),
+      hasKeys(v.retention) ||
+      hasKeys(v.redaction),
     {
       message: 'Nothing to update',
     },

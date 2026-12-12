@@ -9,6 +9,7 @@ import { requestEvents } from '../lib/eventHub.js';
 import { buildResponse } from './responseService.js';
 import { verify as verifySignature } from './signatureService.js';
 import { expiresAtFor } from '../lib/retention.js';
+import { redactRecord } from '../lib/redact.js';
 import { toPublicRequest } from './requestService.js';
 
 /**
@@ -100,26 +101,32 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
   const headers = incoming.headers ?? {};
   const parsed = parseBody(incoming.body, headers['content-type']);
 
-  const saved = await saveRecord({
-    binSlug: bin.slug,
-    seq,
-    method: incoming.method,
-    path: incoming.path || '/',
-    fullUrl: incoming.fullUrl,
-    query: incoming.query ?? {},
-    headers,
-    contentType: headers['content-type'],
-    ...parsed,
-    ip: incoming.ip,
-    userAgent: headers['user-agent'],
-    responseStatus:
-      outcome.responseStatus === undefined ? buildResponse(bin).status : outcome.responseStatus,
-    responseLatencyMs: outcome.responseLatencyMs ?? 0,
-    chaosTriggered: outcome.chaosTriggered ?? false,
-    chaosReason: outcome.chaosReason ?? null,
-    signature: signatureCheck(bin, headers, incoming.body),
-    expiresAt: expiresAtFor(bin.retention?.expiry),
-  });
+  // Redaction runs here, before the write and before the stream event, so the secret is never stored
+  // or broadcast. The signature field is computed from the original bytes first, as it must be.
+  const record = redactRecord(
+    {
+      binSlug: bin.slug,
+      seq,
+      method: incoming.method,
+      path: incoming.path || '/',
+      fullUrl: incoming.fullUrl,
+      query: incoming.query ?? {},
+      headers,
+      contentType: headers['content-type'],
+      ...parsed,
+      ip: incoming.ip,
+      userAgent: headers['user-agent'],
+      responseStatus:
+        outcome.responseStatus === undefined ? buildResponse(bin).status : outcome.responseStatus,
+      responseLatencyMs: outcome.responseLatencyMs ?? 0,
+      chaosTriggered: outcome.chaosTriggered ?? false,
+      chaosReason: outcome.chaosReason ?? null,
+      signature: signatureCheck(bin, headers, incoming.body),
+      expiresAt: expiresAtFor(bin.retention?.expiry),
+    },
+    bin.redaction?.toObject?.() ?? bin.redaction,
+  );
+  const saved = await saveRecord(record);
 
   // After the write, so a stream never shows a request the database does not have. The event id is
   // the seq, which is what a reconnecting client sends back as Last-Event-ID.

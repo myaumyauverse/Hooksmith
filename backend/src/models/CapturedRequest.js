@@ -66,6 +66,8 @@ const capturedRequestSchema = new Schema(
     },
     actionResults: { type: [actionResultSchema], default: [] },
     replayHistory: { type: [replaySchema], default: [] },
+    // True when the bin's redaction settings masked a header or body value at ingest (M10).
+    redacted: { type: Boolean, default: false },
     tags: { type: [String], default: [] },
     // Free text from the bin owner (M10); searchable with ?q=.
     note: { type: String, maxlength: 1000, default: '' },

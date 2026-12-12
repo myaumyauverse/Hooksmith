@@ -68,6 +68,16 @@ Part of `PATCH /api/bins/:slug` (manage token): `{ "retention": { "maxRequests":
 - Lowering `maxRequests` deletes the oldest unpinned requests at once. Pinned requests never count toward the cap and never expire.
 - A sweep every `CLEANUP_INTERVAL_MS` (default 10 min) removes requests whose bin no longer exists.
 
+## Redaction (privacy at ingest)
+
+Part of `PATCH /api/bins/:slug` (manage token): `{ "redaction": { "headers": ["authorization"], "bodyPaths": ["card.number", "items.*.cvc"] } }`.
+
+- Matching header values and body values become `[REDACTED]` **before** the request is saved or streamed, so they never reach MongoDB, the live stream, exports, cURL or diff.
+- Paths are dot-separated keys or array indexes; `*` matches every key or index at one level. Up to 20 headers and 20 paths. `__proto__`, `constructor` and `prototype` are refused.
+- JSON bodies are written back compactly after masking; form bodies are rebuilt. Bodies that cannot be parsed (and binary ones) are stored as received, so paths cannot apply to them.
+- The signature check runs on the original bytes first, so signed webhooks still verify.
+- Applies to requests captured after the change. Send empty lists to turn it off. The UI's "Redact auth headers" preset adds `authorization`, `proxy-authorization`, `cookie`, `x-api-key`, `x-auth-token`, `api-key`.
+
 ## Check a manage token (share links)
 
 `GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.

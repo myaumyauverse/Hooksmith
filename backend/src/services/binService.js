@@ -70,7 +70,7 @@ export async function getPublicBin(slug) {
 function toSetPaths(patch) {
   const set = {};
   if (patch.name !== undefined) set.name = patch.name;
-  for (const group of ['response', 'chaos', 'signature', 'retention']) {
+  for (const group of ['response', 'chaos', 'signature', 'retention', 'redaction']) {
     for (const [key, value] of Object.entries(patch[group] ?? {})) set[`${group}.${key}`] = value;
   }
   if (Object.keys(patch.chaos ?? {}).length > 0) set['chaos.hits'] = 0;
