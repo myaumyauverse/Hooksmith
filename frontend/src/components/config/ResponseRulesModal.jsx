@@ -5,6 +5,7 @@
 // textarea.
 import { useEffect, useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
+import { RESPONSE_PRESETS } from '../../lib/responsePresets.js';
 import Button from '../common/Button.jsx';
 // The same engine the catcher uses, so the preview matches what senders get.
 import { buildContext, render } from '../../../../backend/src/lib/templating.js';
@@ -400,6 +401,21 @@ export default function ResponseRulesModal({
             Response
           </h2>
           <p className="text-sm text-slate-500">What every request to this bin gets back.</p>
+        </div>
+
+        <div role="group" aria-label="Presets" className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Presets:</span>
+          {RESPONSE_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              title={p.hint}
+              onClick={() => form.applyPreset(p.id)}
+              className="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300"
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
 
         <div role="tablist" className="flex gap-1 border-b border-slate-200 text-sm">

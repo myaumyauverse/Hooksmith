@@ -32,6 +32,25 @@ beforeEach(() => {
 });
 
 describe('ResponseRulesModal', () => {
+  it('fills the form from a preset and saves it', async () => {
+    updateBin.mockResolvedValue({ bin: { slug: 'abc', response: RESPONSE } });
+    const { user } = renderModal();
+    await user.click(screen.getByRole('button', { name: '429 rate limited' }));
+    expect(screen.getByLabelText('Status code')).toHaveValue('429');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(updateBin).toHaveBeenCalledWith(
+      'abc',
+      {
+        response: {
+          status: 429,
+          body: '{"error":"rate_limited","retry_after":30}',
+          headers: [{ key: 'Retry-After', value: '30' }],
+        },
+      },
+      'tok',
+    );
+  });
+
   it('shows the current values', () => {
     renderModal();
     expect(screen.getByLabelText('Status code')).toHaveValue('200');

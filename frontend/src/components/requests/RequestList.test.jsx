@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RequestList from './RequestList.jsx';
 
@@ -12,7 +12,9 @@ describe('RequestList', () => {
   it('renders one row per request and reports selection', async () => {
     const onSelect = vi.fn();
     render(<RequestList requests={reqs} selectedId="a" onSelect={onSelect} />);
-    const rows = screen.getAllByRole('button');
+    const rows = within(screen.getByRole('list', { name: 'Captured requests' })).getAllByRole(
+      'button',
+    );
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('POST');
     expect(rows[0]).toHaveTextContent('/orders');
@@ -67,5 +69,78 @@ describe('RequestList', () => {
     expect(screen.queryByText('Updates every few seconds')).not.toBeInTheDocument();
     rerender(<RequestList requests={reqs} mode="polling" onSelect={() => {}} />);
     expect(screen.getByText('Updates every few seconds')).toBeInTheDocument();
+  });
+});
+
+describe('RequestList: quick filter and keyboard', () => {
+  const three = [
+    { id: 'c', seq: 3, method: 'POST', path: '/pay', responseStatus: 500, receivedAt: new Date() },
+    ...reqs,
+  ];
+  const rowsIn = () =>
+    within(screen.getByRole('list', { name: 'Captured requests' })).getAllByRole('button');
+
+  it('filters rows in the browser and says when nothing matches', async () => {
+    const user = userEvent.setup();
+    render(<RequestList requests={three} onSelect={() => {}} />);
+    await user.type(screen.getByLabelText('Filter requests'), 'post 500');
+    expect(rowsIn()).toHaveLength(1);
+    expect(rowsIn()[0]).toHaveTextContent('/pay');
+    await user.clear(screen.getByLabelText('Filter requests'));
+    await user.type(screen.getByLabelText('Filter requests'), 'delete');
+    expect(screen.getByText(/No requests match/)).toBeInTheDocument();
+  });
+
+  it('Escape clears the filter', async () => {
+    const user = userEvent.setup();
+    render(<RequestList requests={three} onSelect={() => {}} />);
+    const input = screen.getByLabelText('Filter requests');
+    await user.type(input, 'pay');
+    await user.keyboard('{Escape}');
+    expect(input).toHaveValue('');
+    expect(rowsIn()).toHaveLength(3);
+  });
+
+  it('j and k move the selection through the shown rows', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const { rerender } = render(<RequestList requests={three} onSelect={onSelect} />);
+    await user.keyboard('j');
+    expect(onSelect).toHaveBeenLastCalledWith('c'); // nothing selected yet: first row
+    rerender(<RequestList requests={three} selectedId="c" onSelect={onSelect} />);
+    await user.keyboard('j');
+    expect(onSelect).toHaveBeenLastCalledWith('b');
+    rerender(<RequestList requests={three} selectedId="b" onSelect={onSelect} />);
+    await user.keyboard('k');
+    expect(onSelect).toHaveBeenLastCalledWith('c');
+    onSelect.mockClear();
+    rerender(<RequestList requests={three} selectedId="c" onSelect={onSelect} />);
+    await user.keyboard('k'); // already at the top
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('"/" focuses the filter without typing a slash into it', async () => {
+    const user = userEvent.setup();
+    render(<RequestList requests={three} onSelect={() => {}} />);
+    await user.keyboard('/');
+    const input = screen.getByLabelText('Filter requests');
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('');
+  });
+
+  it('ignores j/k while typing in the filter, with modifiers, or with a dialog open', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<RequestList requests={three} onSelect={onSelect} />);
+    await user.type(screen.getByLabelText('Filter requests'), 'j');
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'j', ctrlKey: true });
+    expect(onSelect).not.toHaveBeenCalled();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+    fireEvent.keyDown(document.body, { key: 'j' });
+    expect(onSelect).not.toHaveBeenCalled();
+    dialog.remove();
   });
 });

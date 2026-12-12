@@ -4,6 +4,7 @@
 // same fields. Inputs hold strings; numbers are parsed only when validating and saving.
 import { useState } from 'react';
 import { updateBin } from '../api/endpoints.js';
+import { applyPreset as presetValues } from '../lib/responsePresets.js';
 
 export const RESPONSE_BODY_MAX = 100 * 1024;
 export const MAX_HEADERS = 20;
@@ -179,6 +180,12 @@ export function useResponseForm({ slug, manageToken, bin, onSaved }) {
     );
   };
 
+  const applyPreset = (presetId) => {
+    setValues((v) => presetValues(v, presetId));
+    setErrors({});
+    setFormError(null);
+  };
+
   /** @returns {Promise<Record<string,string>|true>} true when saved (or nothing changed), else errors */
   async function save() {
     const found = validateResponseForm(values);
@@ -206,5 +213,16 @@ export function useResponseForm({ slug, manageToken, bin, onSaved }) {
     }
   }
 
-  return { values, errors, formError, saving, setField, setHeader, addHeader, removeHeader, save };
+  return {
+    values,
+    errors,
+    formError,
+    saving,
+    setField,
+    setHeader,
+    addHeader,
+    removeHeader,
+    applyPreset,
+    save,
+  };
 }

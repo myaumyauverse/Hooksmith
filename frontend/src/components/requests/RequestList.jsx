@@ -1,7 +1,10 @@
+import { useMemo, useRef, useState } from 'react';
 import RequestRow from './RequestRow.jsx';
 import EmptyState from '../common/EmptyState.jsx';
 import Spinner from '../common/Spinner.jsx';
 import { useNow } from '../../hooks/useNow.js';
+import { useListKeyboard } from '../../hooks/useListKeyboard.js';
+import { matchesQuickFilter } from '../../lib/quickFilter.js';
 
 export default function RequestList({
   requests,
@@ -13,6 +16,14 @@ export default function RequestList({
   hookUrl,
 }) {
   const now = useNow();
+  const [query, setQuery] = useState('');
+  const filterRef = useRef(null);
+  const shown = useMemo(
+    () => requests.filter((r) => matchesQuickFilter(r, query)),
+    [requests, query],
+  );
+  const ids = useMemo(() => shown.map((r) => r.id), [shown]);
+  useListKeyboard({ ids, selectedId, onSelect, filterRef });
 
   if (loading) {
     return (
@@ -58,17 +69,42 @@ export default function RequestList({
           Updates every few seconds
         </p>
       )}
-      <ul aria-label="Captured requests" className="divide-y divide-slate-100">
-        {requests.map((r) => (
-          <RequestRow
-            key={r.id}
-            request={r}
-            now={now}
-            selected={r.id === selectedId}
-            onSelect={onSelect}
-          />
-        ))}
-      </ul>
+      <div className="border-b border-slate-100 p-2 dark:border-slate-800">
+        <input
+          ref={filterRef}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQuery('');
+              e.currentTarget.blur();
+            }
+          }}
+          aria-label="Filter requests"
+          placeholder="Filter: method, path, status  ( / )"
+          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+        />
+        <p className="sr-only">Press j and k to move through requests, slash to filter.</p>
+      </div>
+      {shown.length === 0 ? (
+        <p className="px-3 py-4 text-sm text-slate-500">No requests match “{query}”.</p>
+      ) : (
+        <ul
+          aria-label="Captured requests"
+          className="divide-y divide-slate-100 dark:divide-slate-800"
+        >
+          {shown.map((r) => (
+            <RequestRow
+              key={r.id}
+              request={r}
+              now={now}
+              selected={r.id === selectedId}
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
+      )}
     </>
   );
 }
