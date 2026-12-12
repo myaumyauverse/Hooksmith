@@ -1,5 +1,6 @@
 // Why: lets the bin owner choose what /hook/:slug sends back: status, content type and body (Basic),
-// custom headers and CORS (Headers), and how long to wait first (Delay). Form logic lives in
+// custom headers and CORS (Headers), how long to wait first (Delay), and deliberate failures (Chaos),
+// so a sender's retry logic can be tested. Form logic lives in
 // useResponseForm; this file is layout. The body is edited as plain text in a textarea.
 import { useEffect, useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
@@ -18,12 +19,14 @@ const TABS = [
   { id: 'basic', label: 'Basic' },
   { id: 'headers', label: 'Headers' },
   { id: 'delay', label: 'Delay' },
+  { id: 'chaos', label: 'Chaos' },
 ];
 
 /** Which tab shows a field, so a failed save can switch to where the error is. */
 export function tabOfField(field) {
   if (field.startsWith('headers') || field === 'cors') return 'headers';
   if (field === 'delayMs' || field === 'jitterPct') return 'delay';
+  if (field.startsWith('fail') || field === 'dropConnection') return 'chaos';
   return 'basic';
 }
 
@@ -240,7 +243,49 @@ function DelayTab({ id, form }) {
   );
 }
 
-const PANELS = { basic: BasicTab, headers: HeadersTab, delay: DelayTab };
+function ChaosTab({ id, form }) {
+  return (
+    <>
+      <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        Saving any chaos setting restarts the count, so &quot;fail the first N&quot; means the first
+        N requests after you save.
+      </p>
+      <Field
+        id={`${id}-first-n`}
+        label="Fail the first N requests"
+        name="failFirstN"
+        form={form}
+        inputMode="numeric"
+        hint="0 to 50. Good for testing retries: they fail, then succeed."
+      />
+      <Field
+        id={`${id}-rate`}
+        label="Failure rate (%)"
+        name="failRatePct"
+        form={form}
+        inputMode="numeric"
+        hint="After the first N, each request fails with this chance, 0 to 100."
+      />
+      <Field
+        id={`${id}-fail-status`}
+        label="Fail with status"
+        name="failStatus"
+        form={form}
+        inputMode="numeric"
+        hint='400 to 599. The body is {"ok":false,"chaos":...}.'
+      />
+      <Toggle
+        id={`${id}-drop`}
+        label="Drop the connection instead"
+        checked={form.values.dropConnection}
+        onChange={(v) => form.setField('dropConnection', v)}
+        hint="Failing requests get a reset connection and no response at all, like a crashed server."
+      />
+    </>
+  );
+}
+
+const PANELS = { basic: BasicTab, headers: HeadersTab, delay: DelayTab, chaos: ChaosTab };
 
 export default function ResponseRulesModal({ slug, manageToken, bin, onClose, onSaved }) {
   const id = useId();

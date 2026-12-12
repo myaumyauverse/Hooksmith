@@ -124,3 +124,38 @@ describe('mapServerError', () => {
     });
   });
 });
+
+describe('chaos fields', () => {
+  it('reads chaos settings from the bin with defaults', () => {
+    expect(toFormValues({})).toMatchObject({
+      failFirstN: '0',
+      failRatePct: '0',
+      failStatus: '503',
+      dropConnection: false,
+    });
+  });
+
+  it('puts chaos changes in the chaos group', () => {
+    const bin = {
+      chaos: { failFirstN: 0, failRatePct: 0, failStatus: 503, dropConnection: false },
+    };
+    const values = { ...toFormValues(bin), failRatePct: '25', dropConnection: true };
+    expect(changedFields(values, bin)).toEqual({
+      chaos: { failRatePct: 25, dropConnection: true },
+    });
+  });
+
+  it.each([
+    ['failFirstN', '51'],
+    ['failRatePct', '101'],
+    ['failStatus', '399'],
+    ['failStatus', '600'],
+  ])('rejects %s = %p', (field, value) => {
+    expect(validateResponseForm({ ...valid, [field]: value })).toHaveProperty([field]);
+  });
+
+  it('maps chaos server errors onto fields', () => {
+    const err = { status: 400, details: [{ path: 'chaos.failStatus', message: 'too small' }] };
+    expect(mapServerError(err).fieldErrors).toEqual({ failStatus: 'too small' });
+  });
+});

@@ -39,8 +39,18 @@ export const NUMBER_FIELDS = {
   },
   delayMs: { group: 'response', min: 0, max: 30_000, message: 'Delay must be 0 to 30000 ms' },
   jitterPct: { group: 'response', min: 0, max: 50, message: 'Jitter must be 0 to 50 %' },
+  failFirstN: { group: 'chaos', min: 0, max: 50, message: 'Fail first N must be 0 to 50' },
+  failRatePct: { group: 'chaos', min: 0, max: 100, message: 'Failure rate must be 0 to 100 %' },
+  failStatus: { group: 'chaos', min: 400, max: 599, message: 'Fail status must be 400 to 599' },
 };
-const NUMBER_DEFAULTS = { status: 200, delayMs: 0, jitterPct: 0 };
+const NUMBER_DEFAULTS = {
+  status: 200,
+  delayMs: 0,
+  jitterPct: 0,
+  failFirstN: 0,
+  failRatePct: 0,
+  failStatus: 503,
+};
 
 const parseWhole = (text) => (/^\d+$/.test(String(text).trim()) ? Number(text) : NaN);
 
@@ -52,6 +62,7 @@ export function toFormValues(bin = {}) {
     body: response.body ?? '',
     headers: (response.headers ?? []).map(({ key, value }) => ({ key, value })),
     cors: response.cors ?? true,
+    dropConnection: bin.chaos?.dropConnection ?? false,
   };
   for (const [name, { group }] of Object.entries(NUMBER_FIELDS)) {
     values[name] = String(bin[group]?.[name] ?? NUMBER_DEFAULTS[name]);
@@ -112,6 +123,9 @@ export function changedFields(values, bin = {}) {
   }
   if (values.body !== saved.body) put('response', 'body', values.body);
   if (values.cors !== saved.cors) put('response', 'cors', values.cors);
+  if (values.dropConnection !== saved.dropConnection) {
+    put('chaos', 'dropConnection', values.dropConnection);
+  }
   const headers = filledHeaders(values.headers);
   if (JSON.stringify(headers) !== JSON.stringify(saved.headers))
     put('response', 'headers', headers);

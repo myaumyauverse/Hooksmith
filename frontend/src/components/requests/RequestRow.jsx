@@ -2,6 +2,31 @@ import { methodColor } from '../../lib/methodColors.js';
 import { formatBytes, formatRelativeTime } from '../../lib/format.js';
 import Badge from '../common/Badge.jsx';
 
+/** What the catcher answered: a status, a chaos failure, or a dropped connection. */
+export function ResponseBadge({ request }) {
+  if (request.chaosReason === 'drop') {
+    return (
+      <Badge className="bg-red-100 text-red-700" title="Chaos: connection dropped">
+        dropped
+      </Badge>
+    );
+  }
+  if (request.responseStatus == null) return null;
+  const chaos = request.chaosTriggered;
+  const failed = request.responseStatus >= 400;
+  const color = chaos
+    ? 'bg-amber-100 text-amber-800'
+    : failed
+      ? 'bg-red-50 text-red-700'
+      : 'bg-slate-100 text-slate-600';
+  const why = request.chaosReason === 'failFirstN' ? 'fail first N' : 'failure rate';
+  return (
+    <Badge className={color} title={chaos ? `Chaos: ${why}` : 'Response status sent'}>
+      {chaos ? `chaos ${request.responseStatus}` : `→ ${request.responseStatus}`}
+    </Badge>
+  );
+}
+
 export default function RequestRow({ request, now, selected, onSelect }) {
   return (
     <li>
@@ -16,7 +41,10 @@ export default function RequestRow({ request, now, selected, onSelect }) {
         <span className="flex items-center gap-2">
           <Badge className={methodColor(request.method)}>{request.method}</Badge>
           <span className="truncate font-mono text-sm">{request.path}</span>
-          <span className="ml-auto text-xs text-slate-400">#{request.seq}</span>
+          <span className="ml-auto flex items-center gap-2">
+            <ResponseBadge request={request} />
+            <span className="text-xs text-slate-400">#{request.seq}</span>
+          </span>
         </span>
         <span className="flex gap-2 text-xs text-slate-500">
           <span>{formatRelativeTime(request.receivedAt, now)}</span>

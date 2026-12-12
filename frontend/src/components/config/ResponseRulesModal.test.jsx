@@ -172,4 +172,38 @@ describe('ResponseRulesModal', () => {
     expect(screen.getByRole('tab', { name: 'Delay' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Delay must be 0 to 30000 ms')).toBeInTheDocument();
   });
+
+  it('saves chaos settings on the Chaos tab', async () => {
+    updateBin.mockResolvedValue({ bin: { slug: 'abc' } });
+    const { user, onClose } = renderModal({
+      bin: {
+        response: RESPONSE,
+        chaos: { failFirstN: 0, failRatePct: 0, failStatus: 503, hits: 4 },
+      },
+    });
+    await user.click(screen.getByRole('tab', { name: 'Chaos' }));
+    expect(screen.getByText(/restarts the count/)).toBeInTheDocument();
+    const firstN = screen.getByLabelText('Fail the first N requests');
+    await user.clear(firstN);
+    await user.type(firstN, '2');
+    await user.click(screen.getByLabelText('Drop the connection instead'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateBin).toHaveBeenCalledWith(
+      'abc',
+      { chaos: { failFirstN: 2, dropConnection: true } },
+      'tok',
+    );
+  });
+
+  it('validates the chaos fields', async () => {
+    const { user } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Chaos' }));
+    const status = screen.getByLabelText('Fail with status');
+    await user.clear(status);
+    await user.type(status, '200');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Fail status must be 400 to 599')).toBeInTheDocument();
+    expect(updateBin).not.toHaveBeenCalled();
+  });
 });
