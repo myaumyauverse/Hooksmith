@@ -173,3 +173,12 @@ Entry template:
 - Fix: the 429 no longer sends `details` (the `Retry-After` header already carries the wait), and `ApiError` keeps `details` only when it is an array, so no future error shape can break the forms.
 - Regression test: `frontend/src/components/config/ResponseRulesModal.test.jsx` › `shows a rate-limit error with the wait time and keeps the form open`; `frontend/src/api/client.test.js` › `keeps details only when they are a list…`; `backend/tests/integration/hardening.integration.test.js` › `catcher: 429 + Retry-After…` (asserts the exact error body).
 - Commit: `fix: keep api error details a list so a 429 cannot break form errors`
+
+### `npm ci` failed on every fresh clone
+
+- Found by: the M13 fresh-clone check (a clean `node:20` container), before CI existed.
+- Symptom: `npm ci` stopped with `EUSAGE … Missing: @hooksmith/cli@0.1.1 from lock file`, so a new contributor, the planned GitHub Actions job and the Docker build could not install anything. Local machines never noticed because they already had `node_modules`.
+- Root cause: M12 added the `cli` workspace to the root `package.json`, but `package-lock.json` was committed without its entry.
+- Fix: regenerate the lock with `npm install`; CI now runs `npm ci`, so a lock out of step fails the build at once.
+- Regression check: `npm ci --dry-run` succeeds; the CI workflow runs `npm ci` on every push.
+- Commit: `fix(build): add the cli workspace to package-lock.json`
