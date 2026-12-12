@@ -69,3 +69,12 @@ export const verifySignature = (id, overrides, manageToken) =>
 /** Resolves (204) when the token manages this bin; rejects with ApiError 401/403/404 otherwise. */
 export const checkManageToken = (slug, manageToken, opts) =>
   request(`/api/bins/${enc(slug)}/manage`, { manageToken, ...opts });
+
+/**
+ * The form builder's "test submit": posts the preview's fields to the bin's own hook URL as
+ * application/x-www-form-urlencoded, just like the pasted form would. Returns the HTTP status.
+ */
+export async function submitForm(hookUrl, fields) {
+  const res = await fetch(hookUrl, { method: 'POST', body: new URLSearchParams(fields) });
+  return res.status;
+}
