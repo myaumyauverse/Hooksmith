@@ -1,9 +1,9 @@
-// Why: the JSON management API under /api, plus the live stream of a bin. Export routes come later.
+// Why: the JSON management API under /api, plus the live stream of a bin and request replay.
 import { Router } from 'express';
 import { isDBConnected } from '../config/db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
-import { requireManageToken } from '../middleware/requireManageToken.js';
+import { requireManageToken, requireRequestManageToken } from '../middleware/requireManageToken.js';
 import {
   createBinSchema,
   listRequestsQuerySchema,
@@ -11,6 +11,7 @@ import {
   testWebhookSchema,
   updateBinSchema,
 } from '../validators/binSchemas.js';
+import { replaySchema, requestIdParamsSchema } from '../validators/requestSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
 import * as streamController from '../controllers/streamController.js';
@@ -67,4 +68,13 @@ apiRoutes.get(
   '/bins/:slug/stream',
   validate({ params: slugParamsSchema }),
   asyncHandler(streamController.streamRequests),
+);
+
+// Manage token required: replay makes this server send HTTP to a URL of the caller's choice, so
+// without it anyone who knows a slug could use the server as a proxy (into localhost in dev mode).
+apiRoutes.post(
+  '/requests/:id/replay',
+  validate({ params: requestIdParamsSchema, body: replaySchema }),
+  requireRequestManageToken,
+  asyncHandler(requestController.replayRequest),
 );
