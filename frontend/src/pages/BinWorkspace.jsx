@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
@@ -142,13 +142,6 @@ export default function BinWorkspace() {
         <Button variant="secondary" onClick={() => setSharing(true)}>
           Share
         </Button>
-        <Link
-          to={`/b/${encodeURIComponent(slug)}/form`}
-          title="Build an HTML form that posts to this bin"
-          className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Form
-        </Link>
         <Button
           variant="secondary"
           onClick={() => setEditingForward(true)}

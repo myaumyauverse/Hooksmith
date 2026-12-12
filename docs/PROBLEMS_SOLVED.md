@@ -231,14 +231,6 @@ Entry template:
 - Proof: `backend/tests/integration/redaction.integration.test.js` › `never lets a secret reach the database, the live stream, export, curl or diff`, `checks the signature on the original bytes`; `m10Edges` › `a templated reply cannot echo a redacted header`; `backend/tests/unit/redact.test.js` › `never follows or writes prototypes`.
 - Commit: f5ea276
 
-### A form builder whose output is pasted into other people's sites
-
-- Why it's hard: every label, name, placeholder, option and hidden value is typed by the user, and the output is HTML that ends up on a real page. A label like `"><script>` must stay text in both the copied HTML and the live preview, and the preview must not look different from what gets pasted.
-- Options considered: (1) build the HTML string and show it in the preview with `dangerouslySetInnerHTML` or an iframe `srcdoc`; (2) build the HTML from a fixed template where every value goes through one `escapeHtml`, and render the preview separately as React elements from the same field model.
-- Decision and why: (2). CLAUDE.md bans `dangerouslySetInnerHTML`, and one model behind two renderers keeps them in step without ever parsing user text as markup. `escapeHtml` covers `& < > " '`, all attributes are double-quoted, field names must match `^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`, and Copy/Send stay disabled while anything is invalid. Preview colours are inline styles, not Tailwind classes, because dark mode remaps the palette and the preview must look like the pasted form. Submitting the preview sends a real urlencoded POST to the bin.
-- Proof: `frontend/src/lib/formBuilder.test.js` › `escapes every user value, so nothing can break out into markup` (parsed with `DOMParser`: no `<script>`, values intact); `frontend/src/pages/FormBuilder.test.jsx` › `shows user text as text in the preview, never as markup`.
-- Commit: f881756
-
 ### Forwarding to localhost without opening an SSRF hole
 
 - Why it's hard: people want captured webhooks delivered to `http://localhost:3000` on their own machine. The server cannot reach that, and must not: its outbound HTTP goes through `safeFetch`, which blocks private addresses on purpose. Forwarding from the browser solves reachability, but brings new risks. A target that is itself a bin creates an endless loop. A burst of webhooks can hammer the target. Loading older pages or switching forwarding on must not re-send history.

@@ -55,11 +55,6 @@ describe('app smoke', () => {
     );
   });
 
-  it('renders the form builder with the real API module', async () => {
-    renderAt('/b/smoke1/form');
-    expect(await screen.findByTestId('form-html')).toHaveTextContent('/hook/smoke1');
-  });
-
   it('renders the landing page', () => {
     renderAt('/');
     expect(screen.getAllByText(/Hooksmith/).length).toBeGreaterThan(0);

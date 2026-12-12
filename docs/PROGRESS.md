@@ -25,7 +25,7 @@
 
 - **M10:** server search (`q` literal + method/status/class/since/until/pinned/tag, both sort orders, 2s limit → `503 SEARCH_TIMEOUT`); tags, pin, note and single delete (`PATCH`/`DELETE /api/requests/:id`, `updated`/`deleted` stream events); **free** streamed export JSON/CSV/HAR with the list's filters and CSV formula neutralising; retention (`maxRequests` 10–5000, expiry `1h…30d|never`, sliding on activity, recomputed on change, pins kept, cleanup sweep); ingest-time redaction of headers and JSON/form body paths (also covers stream, export, curl, diff and templated replies). UI: list header (count, sort, search panel, export menu), "Load older", pin/tags/note/delete in the inspector, Privacy modal. Now 678 backend + 319 frontend tests.
 
-- **M10.6:** Copy menu (hook URL, slug, view/edit links, cURL; keyboard-operable menu). Inbox counter `stored / kept` (server `total` on the first page), unread dots, a "Mark N read" button, unread count in the tab title and sidebar. Form builder at `/b/:slug/form`: 8 field types, required flag, reorder, 3 themes. Output is escaped HTML and the preview is rendered as React elements; test submit, Copy HTML. Forward from this browser: per-bin target saved in localStorage, new requests only, "Forward now", result badges, guards against loops (hook URLs refused), at most 4 in flight, auto-off past 60 a minute. CSV export stays free (M10). Now 678 backend + 371 frontend tests.
+- **M10.6:** Copy menu (hook URL, slug, view/edit links, cURL; keyboard-operable menu). Inbox counter `stored / kept` (server `total` on the first page), unread dots, a "Mark N read" button, unread count in the tab title and sidebar. Forward from this browser: per-bin target saved in localStorage, new requests only, "Forward now", result badges, guards against loops (hook URLs refused), at most 4 in flight, auto-off past 60 a minute. CSV export stays free (M10). (The optional form builder was removed after M10.6 to keep the workspace focused.) Now 679 backend + 366 frontend tests.
 
 ## In progress
 
@@ -39,7 +39,7 @@
 
 - `docs/API.md` covers test-webhook, `PATCH /api/bins/:slug`, the stream, replay, curl, diff, signatures and the catcher's response pipeline; the M1/M2 endpoints still need entries.
 - `safeFetch` has a DNS-rebinding gap (checked IP is not pinned for the connection); for Code0 Task 4.
-- Replay, the M9 UI, the M10.5 UI and the M10.6 UI (form builder, browser forwarding) were not clicked through in a browser by Claude; covered by component and integration tests.
+- Replay, the M9 UI, the M10.5 UI and the M10.6 UI (browser forwarding) were not clicked through in a browser by Claude; covered by component and integration tests.
 - Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the M12 CLI covers the rest).
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
 - No cap yet on open live streams.

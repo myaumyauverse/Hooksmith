@@ -71,15 +71,6 @@ export const checkManageToken = (slug, manageToken, opts) =>
   request(`/api/bins/${enc(slug)}/manage`, { manageToken, ...opts });
 
 /**
- * The form builder's "test submit": posts the preview's fields to the bin's own hook URL as
- * application/x-www-form-urlencoded, just like the pasted form would. Returns the HTTP status.
- */
-export async function submitForm(hookUrl, fields) {
-  const res = await fetch(hookUrl, { method: 'POST', body: new URLSearchParams(fields) });
-  return res.status;
-}
-
-/**
  * "Forward from this browser": sends a captured request on to the user's own target with fetch.
  * Never throws: returns { status, latencyMs } or { error, latencyMs }.
  */

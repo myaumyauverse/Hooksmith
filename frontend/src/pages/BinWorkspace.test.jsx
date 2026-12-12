@@ -270,16 +270,8 @@ describe('BinWorkspace: counter and unread', () => {
   });
 });
 
-describe('BinWorkspace: form builder and browser forwarding', () => {
+describe('BinWorkspace: browser forwarding', () => {
   beforeEach(() => localStorage.clear());
-
-  it('links to the form builder for this bin', async () => {
-    renderWorkspace();
-    expect(await screen.findByRole('link', { name: 'Form' })).toHaveAttribute(
-      'href',
-      '/b/abc/form',
-    );
-  });
 
   it('saves a forward target and shows forwarding as on', async () => {
     const user = renderWorkspace();
