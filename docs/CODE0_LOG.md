@@ -29,13 +29,28 @@
 - Bugs / issues I found or fixed:
 - Final outcome (files, commit hash):
 
-### Task 3: replayService.js refactor
+### Task 3: replayService.js
 
-- Goal / prompt used:
-- What Code0 produced:
-- What I independently verified (commands, tests, manual checks):
+- Goal / prompt used: implement `backend/src/services/replayService.js`: `replayRequest(capturedRequest, { targetUrl, overrideHeaders, overrideBody })` sends only through `lib/safeFetch.js`, aborts after a timeout, strips hop-by-hop headers (`lib/headers.js`), returns `{ status, latencyMs, headers, bodySnippet, error }` without throwing, and appends to `replayHistory`. Unit tests required. Prompt in `docs/CODE0_PLAYBOOK.md`.
+- What Code0 produced: a plan first (Plans & Tasks, 3 tasks), approved by me, then run in Coffee Mode:
+  - `replayService.js`: merges overrides over captured headers (case-insensitive), drops `HOP_BY_HOP` plus `expect`, decodes binary bodies from base64, sends via `safeFetch` with a 10s timeout, saves history with one `$push` + `$slice: -50`, logs and ignores a failed history write.
+  - `replayService.test.js`: 24 tests against a local HTTP server and the in-memory DB (written before the service).
+  - Decisions it made on its own (all listed in its report): it used safeFetch's own `AbortController` instead of a second one, capped the history at 50, added a third `options` argument (`timeoutMs`, `allowPrivate`, `fetchImpl`) for tests, and added the `INVALID_REQUEST` and `REPLAY_FAILED` codes.
+- What I independently verified (commands, tests, manual checks). Run through Claude Code at my request; I reviewed the output:
+  - `npm test` → 460/460 backend and 165/165 frontend pass; `npm run lint` clean.
+  - Playbook check: a script calling `replayRequest` with an in-memory MongoDB (not the browser):
+    - replay to `http://127.0.0.1:59999` → `ECONNREFUSED` in 9 ms, no crash
+    - replay to a server that answers after 15s → `TIMEOUT` after 10003 ms
+    - both saved in `replayHistory` as `["ECONNREFUSED","TIMEOUT"]`
+  - Mutation checks on `replayService.js` (each reverted with `git checkout`):
+    - B: removed `$slice: -REPLAY_HISTORY_MAX` → only "keeps only the newest 50 entries" failed
+    - C: removed the try/catch around the history write → only "still returns the result when the history write fails" failed
+    - A: stopped stripping hop-by-hop headers in the service → **no test failed** (see issues below). With the same stripping also disabled in `safeFetch`, "strips hop-by-hop headers and expect" failed.
 - Bugs / issues I found or fixed:
-- Final outcome (files, commit hash):
+  - Test gap, not a bug: hop-by-hop headers are stripped twice, in `replayService` and again in `safeFetch.sanitizeHeaders`. The tests only see what reaches the target, so they cannot tell when the service's own stripping is missing. Behaviour stays safe because `safeFetch` is the last layer. Kept both layers on purpose (the M11 actions will call `safeFetch` directly).
+  - One test command was refused by Code0's sandbox because it contained `$`. It re-ran the command without it.
+  - `format:check` failed on long lines. The plan did not allow `prettier --write`, so it rewrapped the lines by hand, which took two rounds.
+- Final outcome (files, commit hash): `backend/src/services/replayService.js`, `backend/tests/unit/replayService.test.js`, commit f33c9d3
 
 ### Task 4: Security/concurrency review of safeFetch/ssrfGuard
 
