@@ -43,6 +43,7 @@ export default function MetaCard({ request }) {
           'not triggered'
         )}
       </Row>
+      {request.redacted && <Row label="Privacy">values redacted at ingest</Row>}
       <Row label="User agent">{request.userAgent || request.headers?.['user-agent'] || 'none'}</Row>
     </dl>
   );

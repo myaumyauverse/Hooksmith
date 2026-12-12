@@ -1,0 +1,44 @@
+// Why: the strip above the request list: how many are shown, sort order, search and export.
+import ExportMenu from './ExportMenu.jsx';
+
+export default function ListHeader({
+  count,
+  searching,
+  sort,
+  onSort,
+  searchOpen,
+  onToggleSearch,
+  slug,
+  filters,
+}) {
+  return (
+    <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5 text-xs">
+      <span data-testid="list-count" className="font-medium text-slate-700">
+        {searching
+          ? `${count} match${count === 1 ? '' : 'es'}`
+          : `${count} request${count === 1 ? '' : 's'}`}
+      </span>
+      <button
+        type="button"
+        onClick={() => onSort(sort === 'asc' ? 'desc' : 'asc')}
+        aria-label={`Sort: ${sort === 'asc' ? 'oldest' : 'newest'} first. Change order`}
+        className="rounded px-2 py-0.5 text-slate-600 hover:bg-slate-100"
+      >
+        {sort === 'asc' ? 'Oldest first' : 'Newest first'} ⇅
+      </button>
+      <span className="ml-auto flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={searchOpen}
+          onClick={onToggleSearch}
+          className={`rounded px-2 py-0.5 hover:bg-slate-100 ${
+            searching ? 'font-medium text-indigo-700' : 'text-slate-600'
+          }`}
+        >
+          Search{searching ? ' •' : ''}
+        </button>
+        <ExportMenu slug={slug} filters={filters} sort={sort} />
+      </span>
+    </div>
+  );
+}

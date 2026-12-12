@@ -1,6 +1,7 @@
 // Why: named functions for each backend route, so components never build URLs themselves.
 import { request } from './client.js';
 import { apiUrl } from './baseUrl.js';
+import { toQueryParams } from '../lib/requestFilters.js';
 
 const enc = encodeURIComponent;
 
@@ -8,13 +9,22 @@ export const createBin = (input = {}) => request('/api/bins', { method: 'POST', 
 
 export const getBin = (slug, opts) => request(`/api/bins/${enc(slug)}`, opts);
 
-export const listRequests = (slug, { limit, cursor } = {}, opts) => {
-  const params = new URLSearchParams();
-  if (limit) params.set('limit', String(limit));
-  if (cursor) params.set('cursor', String(cursor));
-  const qs = params.toString();
+/** query: { limit?, cursor?, filters?, sort? } (filters: see lib/requestFilters.js) */
+export const listRequests = (slug, query = {}, opts) => {
+  const qs = toQueryParams(query);
   return request(`/api/bins/${enc(slug)}/requests${qs ? `?${qs}` : ''}`, opts);
 };
+
+/** Download link for the free export; public like the list, same filters. */
+export const exportUrl = (slug, format, { filters, sort } = {}) =>
+  apiUrl(`/api/bins/${enc(slug)}/export?${toQueryParams({ format, filters, sort })}`);
+
+/** patch: { tags?, pinned?, note? } → { request } */
+export const updateRequest = (id, patch, manageToken) =>
+  request(`/api/requests/${enc(id)}`, { method: 'PATCH', body: patch, manageToken });
+
+export const deleteRequest = (id, manageToken) =>
+  request(`/api/requests/${enc(id)}`, { method: 'DELETE', manageToken });
 
 /** URL for EventSource (it cannot go through request()). lastEventId = newest seq already shown. */
 export const streamUrl = (slug, lastEventId) =>

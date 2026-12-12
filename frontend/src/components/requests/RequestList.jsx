@@ -11,6 +11,7 @@ export default function RequestList({
   loading,
   error,
   mode,
+  searching = false,
   selectedId,
   onSelect,
   hookUrl,
@@ -32,6 +33,13 @@ export default function RequestList({
     return (
       <EmptyState title="Could not load requests">
         <span role="alert">{error.message}</span>
+      </EmptyState>
+    );
+  }
+  if (requests.length === 0 && searching) {
+    return (
+      <EmptyState title="No requests match this search">
+        Change the filters or clear the search.
       </EmptyState>
     );
   }

@@ -28,26 +28,41 @@ export function mergeLatest(prev, page) {
   return same ? prev : page;
 }
 
-/** Adds one pushed request in seq order (newest first); duplicates are ignored. Keeps PAGE_SIZE. */
+/**
+ * Adds one pushed request in seq order (newest first); duplicates are ignored. The list keeps its
+ * length (at least PAGE_SIZE), so older pages loaded with "Load older" are not dropped.
+ */
 export function addRequest(prev, item) {
   if (prev.some((r) => r.id === item.id)) return prev;
   const next = [...prev];
   const at = next.findIndex((r) => r.seq < item.seq);
   next.splice(at === -1 ? next.length : at, 0, item);
-  return next.slice(0, PAGE_SIZE);
+  return next.slice(0, Math.max(PAGE_SIZE, prev.length));
+}
+
+/** Older items appended after the list, skipping any already present. */
+export function appendOlder(prev, items) {
+  const have = new Set(prev.map((r) => r.id));
+  return [...prev, ...items.filter((r) => !have.has(r.id))];
 }
 
 /**
  * @returns {{ requests: object[], loading: boolean, error: Error|null,
  *   mode: 'connecting'|'live'|'polling', refresh: () => void,
- *   updateRequest: (id: string, update: (request: object) => object) => void }}
+ *   updateRequest: (id: string, update: (request: object) => object) => void,
+ *   removeRequest: (id: string) => void, hasOlder: boolean, loadingOlder: boolean,
+ *   loadOlder: () => Promise<void> }}
  */
 export function useRequests(slug, { enabled = true } = {}) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [mode, setMode] = useState('connecting');
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const refreshRef = useRef(null);
+  const requestsRef = useRef(requests);
+  requestsRef.current = requests;
 
   useEffect(() => {
     let timer = null;
@@ -57,6 +72,7 @@ export function useRequests(slug, { enabled = true } = {}) {
     let polling = typeof EventSource === 'undefined';
 
     setRequests([]);
+    setHasOlder(false);
     setLoading(true);
     setError(null);
     setMode(polling ? 'polling' : 'connecting');
@@ -69,8 +85,13 @@ export function useRequests(slug, { enabled = true } = {}) {
       controller?.abort();
       controller = new AbortController();
       let items;
+      let nextCursor;
       try {
-        ({ items } = await listRequests(slug, { limit: PAGE_SIZE }, { signal: controller.signal }));
+        ({ items, nextCursor } = await listRequests(
+          slug,
+          { limit: PAGE_SIZE },
+          { signal: controller.signal },
+        ));
       } catch (err) {
         if (stopped || err.name === 'AbortError') return;
         setError(err); // keep the list and keep trying: the server may come back
@@ -80,7 +101,13 @@ export function useRequests(slug, { enabled = true } = {}) {
         return;
       }
       if (stopped) return;
-      setRequests((prev) => mergeLatest(prev, items));
+      // A poll only refreshes the newest page; once older pages are loaded, merge instead of replacing.
+      setRequests((prev) =>
+        prev.length > PAGE_SIZE
+          ? items.reduceRight((acc, r) => addRequest(acc, r), prev)
+          : mergeLatest(prev, items),
+      );
+      setHasOlder((had) => had || nextCursor !== null);
       setError(null);
       setLoading(false);
       if (polling) schedule();
@@ -110,6 +137,23 @@ export function useRequests(slug, { enabled = true } = {}) {
         }
       });
       source.addEventListener('cleared', () => setRequests([]));
+      // Tags, pin or note changed (in any tab), or one request was deleted.
+      source.addEventListener('updated', (e) => {
+        try {
+          const item = JSON.parse(e.data);
+          setRequests((prev) => prev.map((r) => (r.id === item.id ? { ...r, ...item } : r)));
+        } catch {
+          // ignore a malformed event
+        }
+      });
+      source.addEventListener('deleted', (e) => {
+        try {
+          const { id } = JSON.parse(e.data);
+          setRequests((prev) => prev.filter((r) => r.id !== id));
+        } catch {
+          // ignore a malformed event
+        }
+      });
       source.onerror = () => {
         errors += 1;
         const closed = source.readyState === EventSource.CLOSED;
@@ -168,5 +212,41 @@ export function useRequests(slug, { enabled = true } = {}) {
     [],
   );
 
-  return { requests, loading, error, mode, refresh, updateRequest };
+  const removeRequest = useCallback(
+    (id) => setRequests((prev) => prev.filter((r) => r.id !== id)),
+    [],
+  );
+
+  /** Fetches the page before the oldest request shown and appends it. */
+  const loadOlder = useCallback(async () => {
+    const list = requestsRef.current;
+    const oldest = list[list.length - 1];
+    if (!oldest) return;
+    setLoadingOlder(true);
+    try {
+      const { items, nextCursor } = await listRequests(slug, {
+        limit: PAGE_SIZE,
+        cursor: oldest.seq,
+      });
+      setRequests((prev) => appendOlder(prev, items));
+      setHasOlder(nextCursor !== null);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [slug]);
+
+  return {
+    requests,
+    loading,
+    error,
+    mode,
+    refresh,
+    updateRequest,
+    removeRequest,
+    hasOlder,
+    loadingOlder,
+    loadOlder,
+  };
 }

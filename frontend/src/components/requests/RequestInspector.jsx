@@ -8,6 +8,7 @@ import CopyCurlButton from './CopyCurlButton.jsx';
 import SignatureBadge from './SignatureBadge.jsx';
 import SignaturePanel from './SignaturePanel.jsx';
 import MetaCard from './MetaCard.jsx';
+import Annotations from './Annotations.jsx';
 
 const TABS = ['Body', 'Headers', 'Query', 'Signature', 'Replay'];
 
@@ -37,6 +38,8 @@ export default function RequestInspector({
   slug,
   manageToken,
   onReplayed,
+  onAnnotated,
+  onDeleted,
   others = [],
   onCompare,
 }) {
@@ -67,8 +70,14 @@ export default function RequestInspector({
           </div>
         )}
       </header>
-      <div className="mt-3">
+      <div className="mt-3 space-y-3">
         <MetaCard request={request} />
+        <Annotations
+          request={request}
+          manageToken={manageToken}
+          onChanged={onAnnotated}
+          onDeleted={onDeleted}
+        />
       </div>
 
       <div role="tablist" className="mt-4 flex gap-1 border-b border-slate-200">

@@ -55,10 +55,30 @@ export default function RequestRow({ request, now, selected, onSelect }) {
             <span className="text-xs text-slate-400">#{request.seq}</span>
           </span>
         </span>
-        <span className="flex gap-2 text-xs text-slate-500">
+        <span className="flex items-center gap-2 text-xs text-slate-500">
+          {request.pinned && (
+            <span className="font-medium text-amber-700" title="Pinned: kept past cap and expiry">
+              pinned
+            </span>
+          )}
           <span>{formatRelativeTime(request.receivedAt, now)}</span>
           <span>·</span>
           <span>{formatBytes(request.sizeBytes)}</span>
+          {request.redacted && (
+            <span title="Some values were redacted at ingest" className="text-slate-400">
+              · redacted
+            </span>
+          )}
+          {request.note && (
+            <span title={request.note} className="text-slate-400">
+              · note
+            </span>
+          )}
+          {request.tags?.slice(0, 3).map((t) => (
+            <span key={t} className="rounded bg-slate-100 px-1 text-slate-600">
+              {t}
+            </span>
+          ))}
         </span>
       </button>
     </li>

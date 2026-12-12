@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import BinWorkspace from './BinWorkspace.jsx';
@@ -16,6 +16,9 @@ import {
 
 vi.mock('../api/endpoints.js', () => ({
   checkManageToken: vi.fn(),
+  exportUrl: (slug, format) => `/api/bins/${slug}/export?format=${format}`,
+  updateRequest: vi.fn(),
+  deleteRequest: vi.fn(),
   getBin: vi.fn(),
   listRequests: vi.fn(),
   sendTestWebhook: vi.fn(),
@@ -190,5 +193,48 @@ describe('BinWorkspace: share links', () => {
     expect(screen.getByTestId('share-edit')).toHaveValue(
       `${window.location.origin}/b/abc#manage=${TOKEN}`,
     );
+  });
+});
+
+describe('BinWorkspace: search and sort', () => {
+  it('searches the server and shows matches instead of the live list, then clears', async () => {
+    const user = renderWorkspace();
+    await screen.findByRole('button', { name: /GET/ });
+    listRequests.mockImplementation(async (slug, query) =>
+      query.filters
+        ? { items: [req(9, 'POST')], nextCursor: null }
+        : { items: [...stored], nextCursor: null },
+    );
+    await user.click(screen.getByRole('button', { name: /^Search/ }));
+    await user.type(screen.getByLabelText('Search text'), 'payment');
+    await user.click(within(screen.getByRole('search')).getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('1 match')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /POST/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /GET \// })).toBeNull();
+    expect(listRequests).toHaveBeenLastCalledWith(
+      'abc',
+      expect.objectContaining({ filters: expect.objectContaining({ q: 'payment' }) }),
+      expect.anything(),
+    );
+    await user.click(within(screen.getByRole('search')).getByRole('button', { name: 'Clear' }));
+    expect(await screen.findByText('1 request')).toBeInTheDocument();
+  });
+
+  it('reverses the live list with the sort toggle', async () => {
+    stored = [req(2, 'POST'), req(1, 'GET')];
+    const user = renderWorkspace();
+    await screen.findByRole('button', { name: /POST/ });
+    const rows = () =>
+      within(screen.getByRole('list', { name: 'Captured requests' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent.slice(0, 4));
+    expect(rows()[0]).toMatch(/POST/);
+    await user.click(screen.getByRole('button', { name: /Sort:/ }));
+    expect(rows()[0]).toMatch(/GET/);
+  });
+
+  it('opens retention & privacy only with the token', async () => {
+    renderWorkspace();
+    expect(await screen.findByRole('button', { name: 'Privacy' })).toBeDisabled();
   });
 });

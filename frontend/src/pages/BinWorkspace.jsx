@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
+import { useRequestSearch } from '../hooks/useRequestSearch.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
 import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
@@ -12,10 +13,11 @@ import StatusStrip from '../components/layout/StatusStrip.jsx';
 import InboxActions from '../components/layout/InboxActions.jsx';
 import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
+import RetentionModal from '../components/config/RetentionModal.jsx';
 import DiffModal from '../components/diff/DiffModal.jsx';
 import ShareModal from '../components/share/ShareModal.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
-import RequestList from '../components/requests/RequestList.jsx';
+import InboxPane from '../components/requests/InboxPane.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import GettingStarted from '../components/requests/GettingStarted.jsx';
@@ -38,6 +40,11 @@ export default function BinWorkspace() {
   const closeSignature = useCallback(() => setEditingSignature(false), []);
   // The two requests being compared, older first: { a, b } or null.
   const [comparing, setComparing] = useState(null);
+  const [editingRetention, setEditingRetention] = useState(false);
+  const closeRetention = useCallback(() => setEditingRetention(false), []);
+  const [sort, setSort] = useState('desc');
+  const [filters, setFilters] = useState(null);
+  const search = useRequestSearch(slug, filters, sort);
   const closeCompare = useCallback(() => setComparing(null), []);
   const { showToast } = useToast();
   useShareImport(slug, {
@@ -47,7 +54,24 @@ export default function BinWorkspace() {
     },
     onRefused: (reason) => showToast(reason, 'error'),
   });
-  const { updateRequest } = inbox;
+  const { updateRequest, removeRequest } = inbox;
+  const { patchResult } = search;
+  const applyChange = useCallback(
+    (updated) => {
+      const merge = (r) => ({ ...r, ...updated });
+      updateRequest(updated.id, merge);
+      patchResult(updated.id, merge);
+    },
+    [updateRequest, patchResult],
+  );
+  const applyDelete = useCallback(
+    (id) => {
+      removeRequest(id);
+      patchResult(id, null);
+      setSelectedId(null);
+    },
+    [removeRequest, patchResult],
+  );
   const addReplay = useCallback(
     (id, entry) =>
       updateRequest(id, (r) => ({
@@ -73,7 +97,16 @@ export default function BinWorkspace() {
     );
   }
 
-  const selected = inbox.requests.find((r) => r.id === selectedId) ?? null;
+  // Search results replace the live list while a search is active; the live order can be reversed.
+  const shown = search.active
+    ? search.results
+    : sort === 'asc'
+      ? [...inbox.requests].reverse()
+      : inbox.requests;
+  const selected =
+    shown.find((r) => r.id === selectedId) ??
+    inbox.requests.find((r) => r.id === selectedId) ??
+    null;
 
   return (
     <AppShell bins={bins} currentSlug={slug}>
@@ -111,6 +144,18 @@ export default function BinWorkspace() {
             {bin.signature?.enabled ? 'on' : 'off'}
           </span>
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => setEditingRetention(true)}
+          disabled={!manageToken}
+          title={
+            manageToken
+              ? 'How long requests are kept, and what is never stored'
+              : 'Only a browser with the manage token can change retention and privacy'
+          }
+        >
+          Privacy
+        </Button>
         <InboxActions
           slug={slug}
           manageToken={manageToken}
@@ -132,9 +177,16 @@ export default function BinWorkspace() {
       />
       <SplitPane
         left={
-          <RequestList
-            {...inbox}
+          <InboxPane
+            slug={slug}
             hookUrl={bin.hookUrl}
+            inbox={inbox}
+            search={search}
+            shown={shown}
+            sort={sort}
+            onSort={setSort}
+            filters={filters}
+            onFilters={setFilters}
             selectedId={selected?.id}
             onSelect={setSelectedId}
           />
@@ -147,6 +199,8 @@ export default function BinWorkspace() {
               slug={slug}
               manageToken={manageToken}
               onReplayed={(entry) => addReplay(selected.id, entry)}
+              onAnnotated={applyChange}
+              onDeleted={applyDelete}
               others={inbox.requests}
               onCompare={(otherId) => {
                 const other = inbox.requests.find((r) => r.id === otherId);
@@ -156,7 +210,7 @@ export default function BinWorkspace() {
                 );
               }}
             />
-          ) : !inbox.loading && inbox.requests.length === 0 ? (
+          ) : !search.active && !inbox.loading && inbox.requests.length === 0 ? (
             <GettingStarted
               slug={slug}
               hookUrl={bin.hookUrl}
@@ -173,6 +227,18 @@ export default function BinWorkspace() {
         }
       />
       {sharing && <ShareModal slug={slug} manageToken={manageToken} onClose={closeShare} />}
+      {editingRetention && (
+        <RetentionModal
+          slug={slug}
+          manageToken={manageToken}
+          bin={bin}
+          onClose={closeRetention}
+          onSaved={(updated) => {
+            setBin(updated);
+            showToast('Retention and privacy saved', 'success');
+          }}
+        />
+      )}
       {comparing && (
         <DiffModal slug={slug} a={comparing.a} b={comparing.b} onClose={closeCompare} />
       )}

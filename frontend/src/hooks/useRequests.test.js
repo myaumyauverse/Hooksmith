@@ -5,6 +5,7 @@ import {
   PAGE_SIZE,
   POLL_MS,
   addRequest,
+  appendOlder,
   mergeLatest,
   useRequests,
 } from './useRequests.js';
@@ -33,6 +34,13 @@ describe('mergeLatest', () => {
     const prev = page(1).items;
     expect(mergeLatest(prev, page(2, 1).items).map((r) => r.seq)).toEqual([2, 1]);
     expect(mergeLatest(prev, [])).toEqual([]);
+  });
+});
+
+describe('appendOlder', () => {
+  it('appends without duplicates', () => {
+    const r = (seq) => ({ id: `r${seq}`, seq });
+    expect(appendOlder([r(3), r(2)], [r(2), r(1)]).map((x) => x.seq)).toEqual([3, 2, 1]);
   });
 });
 
@@ -219,6 +227,29 @@ describe('useRequests (live over EventSource)', () => {
     latest().emit('request', { id: 'r3', seq: 3 });
     latest().emit('request', { id: 'r2', seq: 2 });
     expect(seqs(result)).toEqual([3, 2, 1]);
+  });
+
+  it('applies updated and deleted events from any tab', async () => {
+    const { result } = await startLive();
+    latest().emit('updated', { id: 'r1', seq: 1, pinned: true, tags: ['x'] });
+    expect(result.current.requests[1]).toMatchObject({ id: 'r1', pinned: true, tags: ['x'] });
+    latest().emit('deleted', { id: 'r2' });
+    expect(seqs(result)).toEqual([1]);
+  });
+
+  it('loads older pages with the cursor and keeps them when new requests arrive', async () => {
+    listRequests.mockResolvedValueOnce({ ...page(4, 3), nextCursor: 3 });
+    const { result } = renderHook(() => useRequests('abc'));
+    await tick(0);
+    latest().open();
+    expect(result.current.hasOlder).toBe(true);
+    listRequests.mockResolvedValueOnce(page(2, 1));
+    await act(() => result.current.loadOlder());
+    expect(listRequests).toHaveBeenLastCalledWith('abc', { limit: PAGE_SIZE, cursor: 3 });
+    expect(seqs(result)).toEqual([4, 3, 2, 1]);
+    expect(result.current.hasOlder).toBe(false);
+    latest().emit('request', { id: 'r5', seq: 5 });
+    expect(seqs(result)).toEqual([5, 4, 3, 2, 1]);
   });
 
   it('empties the list on a cleared event', async () => {
