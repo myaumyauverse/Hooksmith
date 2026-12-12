@@ -4,7 +4,10 @@
 // new webhooks arriving while someone pages would shift offsets and show duplicates, and skip gets slower
 // the deeper you go. seq is unique per bin and backed by the {binSlug, seq} index, so each page is one
 // index range scan. receivedAt could tie between two requests in the same millisecond; seq cannot.
+import { env } from '../config/env.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
+import { AppError } from '../lib/AppError.js';
+import { buildCurl } from '../lib/curlBuilder.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { findActiveBin } from './binService.js';
 
@@ -53,4 +56,23 @@ export async function clearRequests(slug) {
   const { deletedCount } = await CapturedRequest.deleteMany({ binSlug: slug });
   requestEvents.publish(slug, { event: 'cleared', data: { deleted: deletedCount } });
   return { deleted: deletedCount };
+}
+
+/**
+ * One request, only if it belongs to the given bin. Request ids are ObjectIds, which can be guessed
+ * from a neighbouring id (timestamp + per-process random + counter), so read-only routes by id also
+ * require the bin's slug, the same read secret the request list uses.
+ * @returns {Promise<object>} lean document
+ */
+export async function getRequestInBin(id, slug) {
+  const bin = await findActiveBin(slug);
+  const doc = await CapturedRequest.findOne({ _id: id, binSlug: bin.slug }).lean();
+  if (!doc) throw new AppError(404, 'REQUEST_NOT_FOUND', 'Request not found in this bin');
+  return doc;
+}
+
+/** "Copy as cURL": the command re-sends the request to this server's hook URL. */
+export async function getCurl(id, slug) {
+  const doc = await getRequestInBin(id, slug);
+  return { curl: buildCurl(doc, env.PUBLIC_BASE_URL) };
 }

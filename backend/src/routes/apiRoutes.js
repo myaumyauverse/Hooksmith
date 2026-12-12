@@ -11,7 +11,11 @@ import {
   testWebhookSchema,
   updateBinSchema,
 } from '../validators/binSchemas.js';
-import { replaySchema, requestIdParamsSchema } from '../validators/requestSchemas.js';
+import {
+  binQuerySchema,
+  replaySchema,
+  requestIdParamsSchema,
+} from '../validators/requestSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
 import * as streamController from '../controllers/streamController.js';
@@ -77,4 +81,11 @@ apiRoutes.post(
   validate({ params: requestIdParamsSchema, body: replaySchema }),
   requireRequestManageToken,
   asyncHandler(requestController.replayRequest),
+);
+
+// Read-only, like the request list: no manage token, but the bin's slug must match (?bin=).
+apiRoutes.get(
+  '/requests/:id/curl',
+  validate({ params: requestIdParamsSchema, query: binQuerySchema }),
+  asyncHandler(requestController.getCurl),
 );

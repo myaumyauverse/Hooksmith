@@ -7,6 +7,11 @@ export const requestIdParamsSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/i, 'must be a request id'),
 });
 
+// Read-only routes on a request by id also name its bin (see requestService.getRequestInBin).
+const binSlug = z.string({ error: 'is required' }).trim().toLowerCase().min(1).max(64);
+
+export const binQuerySchema = z.object({ bin: binSlug });
+
 const isHttpUrl = (value) => {
   try {
     const { protocol } = new URL(value);

@@ -15,3 +15,7 @@ export async function clearRequests(req, res) {
 export async function replayRequest(req, res) {
   res.json(await replayService.replayRequest(res.locals.capturedRequest, req.body));
 }
+
+export async function getCurl(req, res) {
+  res.json(await requestService.getCurl(req.params.id, req.query.bin));
+}
