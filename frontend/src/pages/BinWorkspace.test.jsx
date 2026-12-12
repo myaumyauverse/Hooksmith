@@ -71,6 +71,15 @@ describe('BinWorkspace', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server down');
   });
 
+  it('recovers from the error page with Retry once the server is back', async () => {
+    getBin
+      .mockRejectedValueOnce(Object.assign(new Error('Server down'), { status: 502 }))
+      .mockResolvedValue({ bin: BIN });
+    const user = renderWorkspace();
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('hook-url')).toHaveTextContent(BIN.hookUrl);
+  });
+
   it('opens a request in the inspector when clicked', async () => {
     const user = renderWorkspace();
     await user.click(await screen.findByRole('button', { name: /GET/ }));

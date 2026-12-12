@@ -9,12 +9,13 @@ import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import NotFound from './NotFound.jsx';
 
 export default function BinWorkspace() {
   const { slug } = useParams();
-  const { bin, loading, error, notFound } = useBin(slug);
+  const { bin, loading, error, notFound, retry } = useBin(slug);
   const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
   // Read once per bin, not on every render (polls re-render the page every 2s).
@@ -31,7 +32,11 @@ export default function BinWorkspace() {
   if (error) {
     return (
       <EmptyState title="Could not load this bin">
-        <span role="alert">{error.message}</span>
+        <p role="alert">{error.message}</p>
+        <p className="mt-1">Retrying automatically…</p>
+        <Button variant="secondary" className="mt-4" onClick={retry}>
+          Retry
+        </Button>
       </EmptyState>
     );
   }
