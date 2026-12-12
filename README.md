@@ -1,391 +1,281 @@
 # Hooksmith
 
-**A self-hostable webhook playground on the MERN stack.** Get a URL, point any webhook at it and watch requests arrive live. Then script the reply, break it on purpose, replay it to your own app, diff two deliveries, verify the signature and copy it as cURL.
+[![CI](https://github.com/myaumyauverse/Hooksmith/actions/workflows/ci.yml/badge.svg)](https://github.com/myaumyauverse/Hooksmith/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Live:** https://hooksmith-black.vercel.app · **API and hook URLs:** https://hooksmith-api.onrender.com (free tier: the first request after ~15 idle minutes takes about a minute while the server wakes)
+**A self-hostable webhook inspector, simulator, automation rules engine, and replay tool on the MERN stack.** Get an instant URL, stream requests live, script responses and failures, trigger durable queued workflows, verify signatures, diff deliveries, and forward webhooks cleanly to `localhost` — with no signup, no 50-request cap, and your data staying in your own MongoDB.
 
-**Contents:** [Description](#1-name-and-description) · [Features](#2-features) · [Technologies](#3-technologies) · [Architecture](#4-architecture) · [Setup](#5-setup-and-installation) · [Run](#6-run) · [Screenshots](#7-screenshots-and-demo) · [AI development](#8-ai-development-experience) · [AI tasks](#9-tasks-where-code0-was-used) · [Security](#security-design) · [Testing](#testing-strategy) · [Problem-solving log](#problem-solving-log) · [In numbers](#project-in-numbers) · [Known limitations](#known-limitations) · [Roadmap](#roadmap)
+**Live demo:** https://hooksmith-black.vercel.app · **API & Hook origin:** https://hooksmith-api.onrender.com (free tier sleeps after ~15 idle minutes; Swagger UI at `/api/docs`)
+
+**Contents:** [Description](#1-name-and-description) · [Prior art & gap analysis](#2-prior-art-and-whats-different) · [Features](#3-features) · [Technologies](#4-technologies) · [Architecture](#5-architecture) · [Setup & Docker](#6-setup-and-installation) · [Run & CLI](#7-run) · [Screenshots & demo](#8-screenshots-and-demo) · [AI development](#9-ai-development-experience) · [Code0 tasks](#10-tasks-where-code0-was-used) · [Security](#11-security-design) · [Testing](#12-testing-strategy) · [Problem-solving log](#13-problem-solving-log) · [In numbers](#14-project-in-numbers) · [FAQ & privacy](#15-faq-and-data-handling) · [Known limitations](#16-known-limitations) · [Roadmap](#17-roadmap)
 
 ---
 
 ## 1. Name and description
 
-**Hooksmith.** Webhook integrations are hard to build against. The sender is someone else's server (Stripe, GitHub, Razorpay, another team's service), it only fires when something real happens, and you can't see what it sent, make it send again, or make your endpoint fail on purpose to test its retries.
+**Hooksmith.** Webhook integrations are slow to develop and test. The sender lives on someone else's infrastructure (Stripe, GitHub, Razorpay, another microservice), only triggers on real state changes, and hides how your code reacts to timeouts, `503` retries, malformed payloads, or signature mismatches.
 
-Hooksmith gives you a URL that catches anything, shows it live, and lets you control what the sender gets back:
+Hooksmith gives you an instant URL that captures any HTTP hit and puts you in full control:
 
-| Step         | What you do                                 | What Hooksmith does                                                                                                 |
-| ------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Capture**  | Point a webhook or `curl` at `/hook/<slug>` | Stores any method, path, query, headers and body (raw bytes kept, JSON/form parsed) and pushes it to the open inbox |
-| **Inspect**  | Click a request                             | Body, headers, query, size, sender IP, response sent, signature result                                              |
-| **Respond**  | Set status, headers, body                   | Answers every hit with it, optionally after a delay or with `{{ }}` values from the request                         |
-| **Break it** | Turn on chaos                               | Fails the first N hits, fails X % of hits, or drops the connection                                                  |
-| **Replay**   | Pick a target URL                           | Re-sends the captured request (with overrides) and records the result                                               |
-| **Compare**  | Pick two requests                           | Field-by-field diff of bodies and headers                                                                           |
-| **Verify**   | Enter the shared secret                     | Checks GitHub, Stripe or generic HMAC signatures                                                                    |
-| **Share**    | Copy as cURL                                | A shell-safe command that sends the same request again                                                              |
+| Step         | What you do                                 | What Hooksmith does                                                                                                          |
+| ------------ | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Capture**  | Point a webhook or `curl` at `/hook/<slug>` | Stores raw bytes, JSON/form parsed body, headers, and query; verifies HMAC signatures; redacts secrets; pushes live over SSE |
+| **Inspect**  | Open a request                              | Pretty JSON tree, Raw/cURL views, metadata, annotations (tags/pin/note), free JSON/CSV/HAR export                            |
+| **Simulate** | Configure response, delay, or chaos         | Custom status/headers/body, CORS preflights, jittered delay (0–30 s), `{{ }}` safe templating, failFirstN/failRate/drop      |
+| **Automate** | Add declarative rules + `{{vars.*}}`        | Conditional synchronous `respond` overrides or durable Mongo-queued `forward`, `http_request`, and Slack/Discord alerts      |
+| **Forward**  | Run `hooksmith listen` or Browser Forward   | Stream live webhooks directly to `http://localhost:3000` with zero dependencies or open firewall ports                       |
+| **Compare**  | Select two deliveries or copy cURL          | Structural recursive diff tree (`diffService`) and shell-safe single-quoted cURL commands                                    |
+| **Replay**   | Re-send one request to a public target      | Outbound `safeFetch` with DNS IP pinning, manual redirect checks, overrides, and capped 50-entry history                     |
 
-**What it stores, stated plainly:**
+---
 
-- Every captured request is stored in **your** MongoDB (the hosted demo uses MongoDB Atlas). Requests and bins **expire after 7 days** (MongoDB TTL index), and the newest 1,000 requests per bin are kept.
-- There are **no accounts**. A bin's slug lets you read it; a **manage token**, shown once when the bin is created and stored only as a SHA-256 hash, lets you change or clear it.
-- Signature secrets are **write-only**: the API never returns them.
+## 2. Prior art and what's different
 
-## 2. Features
+Hosted webhook inspectors such as **webhook.site**, **RequestBin**, and **Beeceptor** either cap free bins at low volumes/short lifetimes or lock automation workflows, global variables, CSV exports, custom retention, and localhost forwarding behind paid plans ($9–$69/month) while storing payloads on third-party servers.
 
-**Capture**
+Hooksmith provides the complete developer workflow out of the box with no accounts required:
 
-- [x] Any HTTP method, any sub-path (`/hook/<slug>/orders/42`), any content type, up to 1 MB (larger → `413`, nothing stored)
-- [x] Malformed JSON is still captured: the raw body is kept and the parsed view is `null`; binary bodies are stored as base64
-- [x] Random 8-character slugs or a custom alias (3–32 lowercase letters, digits, hyphens; reserved names refused)
-- [x] Atomic per-bin sequence numbers (`#1, #2, …`) even under concurrent hits
-- [x] Oldest requests pruned automatically past 1,000 per bin
-- [x] **Send test webhook**: one click drops a **signed** Stripe, GitHub or Razorpay sample into the inbox
+| webhook.site feature                  | Their plan          | Hooksmith answer                                                                                                | Status |
+| ------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------- | ------ |
+| 50-request cap / 1-week expiry        | Paid to remove      | Configurable retention (`10–5000` requests/bin, expiry `1h`, `1d`, `7d`, `30d`, or `never`)                     | Done   |
+| Custom URLs (`/yourname`)             | Paid                | Free custom alias at bin creation (`3–32` chars)                                                                | Done   |
+| Export to CSV                         | Paid                | Free streamed JSON, CSV (with formula-injection neutralization), and HAR 1.2 export matching active filters     | Done   |
+| Notes, counter, sort, mark read       | Free UI             | Tags, pins, searchable notes, `stored / kept` counter, asc/desc sort, unread tracking + mark all read           | Done   |
+| Copy menu (hook URL, ID, cURL)        | Free UI             | Copy hook URL, slug, view link, `#manage=` edit link, sample cURL; keyboard-operable menu                       | Done   |
+| XHR Redirect / Redirect Now           | Free UI             | **Forward from this browser** (tab auto-forward + "Forward now" with loop guard) + CLI for reliable tunneling   | Done   |
+| Full REST API                         | Paid                | Full REST API documented in `docs/API.md` + OpenAPI 3 / Swagger UI at `/api/docs`; `X-Manage-Token` header auth | Done   |
+| Custom Actions & Queued Workflows     | Paid                | Declarative rules (`eq`, `neq`, `contains`, `startsWith`, `exists`, `gt`, `lt`, `in`), Mongo queue + retries    | Done   |
+| Replay workflows over past requests   | Paid                | One-click rule re-run over up to 200 recent matching requests with deduplicated `rerunKey`                      | Done   |
+| Global Variables & Rule Templates     | Docs / Paid         | Write-only masked per-bin `{{vars.name}}` + built-in starter templates                                          | Done   |
+| Localhost forwarding via CLI          | Paid                | Zero-dependency `@hooksmith/cli` (`hooksmith listen <slug> --forward :3000`) over SSE with `Last-Event-ID`      | Done   |
+| Data-privacy controls                 | Paid / Options      | Ingest-time header & JSON/form body-path redaction (`[REDACTED]`) before DB save, stream, diff, or export       | Done   |
+| Chaos simulation, diff, HMAC verifier | Partial / Not built | Built in: `failFirstN`, `failRatePct`, connection drop, recursive structural diff, Stripe/GitHub/Razorpay HMAC  | Done   |
+| Token-creation & abuse rate limits    | Platform            | Per-IP catcher/API rate limits (`429` + `Retry-After`), daily bin limit (`20/day`), `BLOCKED_IPS`, stream caps  | Done   |
+| Hold & Respond (`listen`) / Monitors  | API / Paid          | Planned stretch milestones (not claimed in v1.0)                                                                | M15–16 |
+| Accounts, SAML SSO, Email/DNS hooks   | Enterprise          | Deliberately out of scope (capability-token model)                                                              | n/a    |
 
-**Live inbox**
+---
 
-- [x] Server-Sent Events: new requests appear without refreshing
-- [x] Resume after a dropped connection (`Last-Event-ID`) with no gaps and no duplicates
-- [x] Falls back to polling only when a stream can't work (blocked by a proxy, or the bin is gone)
-- [x] Request list with method, path, status sent, chaos result, signature badge and relative time
+## 3. Features
 
-**Respond**
+**Capture & Live Inbox**
 
-- [x] Status code, content type, body, up to 20 custom headers (header injection and framing headers refused)
-- [x] CORS on by default, with automatic preflight answers
-- [x] Delay 0–30 s with ± jitter; held connections capped per bin and overall (`503` + `Retry-After`)
-- [x] Templating: `{{request.body.order.id}}`, `{{request.headers.x-id}}`, `{{request.query.x}}`, `{{request.method}}`, `{{request.path}}`, `{{hit}}`, `{{uuid}}`, `{{now}}`, `{{timestamp}}`, `{{random.int 1 6}}`, with a live preview against the newest request
+- Any HTTP method and sub-path (`/hook/<slug>/orders/42`), any content type up to 1 MB (`413` past limit); malformed JSON is kept raw and binary payloads are stored base64-encoded.
+- Atomic per-bin sequence numbers (`#1, #2, …`) via `$inc` with unique `{binSlug, seq}` backstop.
+- Real-time SSE inbox (`/api/bins/:slug/stream`) with 25 s heartbeat, `Last-Event-ID` replay resume (10-event overlap window), and polling fallback.
+- Search by literal text, method, response status/class (`5xx`), date range, pinned flag, or tag (`503 SEARCH_TIMEOUT` 2 s query cap); free JSON/CSV/HAR export.
+- **Send test webhook:** internal signed Stripe, GitHub, and Razorpay samples (zero outbound calls).
 
-**Break it (chaos)**
+**Simulation & Templating**
 
-- [x] Fail the first N hits after saving, fail a percentage of hits, or reset the connection
-- [x] Each failed request is marked in the list with the reason
+- Configurable status, content type, up to 20 custom headers (CR/LF & framing headers refused), automatic CORS preflights (`204`), and `Content-Security-Policy: sandbox` on every hook response.
+- Delay `0–30 s` with ± jitter and global + per-bin held-connection caps (`503` + `Retry-After: 5`).
+- Chaos mode (`failFirstN`, `failRatePct`, `failStatus`, or socket reset) tracked per save.
+- Safe `{{ }}` templating (`{{request.body.*}}`, `{{request.headers.*}}`, `{{request.query.*}}`, `{{hit}}`, `{{uuid}}`, `{{now}}`, `{{timestamp}}`, `{{random.int 1 6}}`, `{{vars.*}}`) with no `eval`, `new Function`, or user regex.
 
-**Debug**
+**Automation, CLI & Debugging**
 
-- [x] **Replay** to any URL (`localhost:3000` in development) with header and body overrides; the last 50 results are kept per request
-- [x] **Compare**: recursive body and header diff with dot paths (`data.object.amount: 999 → 1099`), shown as a colored tree
-- [x] **Signatures**: GitHub `X-Hub-Signature-256`, Stripe `Stripe-Signature` (5-minute tolerance, several `v1` values), generic HMAC (SHA-1/256/512, hex/base64, prefix), auto-detect; checked on arrival and on demand
-- [x] **Copy as cURL** with shell-safe quoting
+- Declarative rules (up to 10/bin) with `respond` synchronous overrides and queued `forward`, `http_request`, and Slack/Discord/generic `notify` actions backed by MongoDB locking, per-rule concurrency + token-bucket limits, jittered exponential backoff, dead-letter + manual retry, and `x-hooksmith-hops` loop protection (`MAX_RULE_HOPS=3`).
+- Rule re-run over up to 200 historical requests and write-only masked variables (`{{vars.name}}`).
+- Zero-dependency `@hooksmith/cli` (`cli/bin.js listen`) streaming live requests via `fetch` to `http://localhost:3000` with reconnect resume and hop-by-hop header sanitization.
+- Browser Forward (`Forward from this browser` + `Forward now`), recursive JSON/header diff viewer, shell-safe cURL export (tested in `/bin/sh`), and HMAC signature verification (GitHub, Stripe, Razorpay, generic).
+- Collapsible recent-bins sidebar, dark mode theme, shareable view/edit links, accessible dialogs, and permanent bin deletion (`DELETE /api/bins/:slug`).
 
-**Planned next** (see [Roadmap](#roadmap))
+---
 
-- [ ] Search and filters, tags and pins, JSON/CSV/HAR export, retention and redaction settings
-- [ ] Playground UI: app shell, share links, JSON tree, dark mode
+## 4. Technologies
 
-## 3. Technologies
+| Tech                                       | Role                                                                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **MongoDB 7 + Mongoose 9**                 | Request & job storage, TTL expiry indexes, atomic `$inc` counters, atomic `findOneAndUpdate` job locking |
+| **Express 4**                              | Separate `/hook` (`express.raw`) and `/api` (`express.json`, CORS, rate limits, Swagger UI `/api/docs`)  |
+| **React 18 + React Router + Tailwind 4**   | Componentized SPA (`pages/` → `components/` → `hooks/` → `api/`) built with Vite 8                       |
+| **Node.js 20+ (ESM)**                      | `node:crypto` HMAC & `timingSafeEqual`, native `fetch`, SSE streams, zero-dep CLI (`cli/`)               |
+| **zod 4**                                  | Request/query validation and fail-fast startup env schema (`backend/src/config/env.js`)                  |
+| **helmet, cors, pino, pino-http**          | Security headers, API CORS origin enforcement, structured logging                                        |
+| **swagger-ui-express**                     | Serves interactive OpenAPI 3.0.3 API docs at `/api/docs` from `docs/openapi.yaml`                        |
+| **Jest, Supertest, mongodb-memory-server** | Backend unit & integration tests against real in-memory `mongod`                                         |
+| **Vitest, React Testing Library**          | Frontend helper, hook, and component suites                                                              |
+| **node:test**                              | Zero-dependency unit & local-server integration tests for `@hooksmith/cli`                               |
+| **Docker Compose + Nginx**                 | Multi-container stack (`mongo:7`, `backend`, `frontend` Nginx SPA + unbuffered SSE proxy)                |
+| **GitHub Actions, ESLint 9, Prettier**     | CI checks on Node 20 and 22, coverage threshold (≥ 80% on `services/` & `lib/`), pre-commit lint/format  |
 
-| Tech                                    | Why                                                                                                                                                                                                                   |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **MongoDB** + **Mongoose 9**            | Requests are documents with free-form headers and bodies. Used for TTL indexes (expiry), atomic `$inc` (sequence numbers), a unique compound index (no duplicate numbers), `$push` + `$slice` (capped replay history) |
-| **Express 4**                           | Minimal HTTP layer. The webhook catcher reads raw bytes (`express.raw`), the API reads JSON (`express.json`, 256 KB)                                                                                                  |
-| **React 18** + React Router             | Single-page UI built from small components, with state in hooks                                                                                                                                                       |
-| **Node.js 20** (ESM)                    | `node:crypto` for HMAC, tokens and constant-time compares; native `fetch` for replay; long-lived responses for SSE                                                                                                    |
-| Vite + Tailwind CSS 4                   | Fast dev server and build; consistent styling without a component library                                                                                                                                             |
-| zod                                     | Validates every request body, query and param, and the environment at startup (unknown keys rejected)                                                                                                                 |
-| helmet, cors                            | Secure default headers; the API only answers the app's own origin                                                                                                                                                     |
-| pino, pino-http                         | Structured logs, one line per request                                                                                                                                                                                 |
-| Jest, Supertest, mongodb-memory-server  | Backend unit and HTTP tests against a **real** MongoDB started in memory                                                                                                                                              |
-| Vitest, React Testing Library           | Frontend component, hook and helper tests                                                                                                                                                                             |
-| ESLint 9, Prettier, Husky + lint-staged | Lint and format every commit                                                                                                                                                                                          |
-| Vercel, Render, MongoDB Atlas           | Hosting: static UI, Node API, database                                                                                                                                                                                |
+---
 
-No other runtime dependencies: diffing, templating, the SSRF guard, signatures and cURL quoting are written in the project and unit-tested.
+## 5. Architecture
 
-## 4. Architecture
+Full diagrams and details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```mermaid
 flowchart LR
   Sender["Webhook sender<br/>(Stripe, GitHub, curl)"]
+  CLI["@hooksmith/cli<br/>hooksmith listen --forward :3000"]
   subgraph Browser
     UI["React SPA<br/>pages → components → hooks"]
-    APIC["src/api/<br/>(only place that calls fetch)"]
+    APIC["src/api/ (sole fetch boundary)"]
     UI --> APIC
   end
-  subgraph Node["Node + Express (Render)"]
-    HOOK["/hook/:slug<br/>hookRoutes → hookController"]
-    API["/api<br/>apiRoutes → zod validate → controllers"]
-    SVC["services/<br/>capture · response · chaos · replay<br/>diff · signature · stream · bin · request"]
-    LIB["lib/<br/>parseBody · templating · ssrfGuard · safeFetch<br/>curlBuilder · eventHub · heldConnections"]
+  subgraph Node["Node + Express API & Worker"]
+    HOOK["/hook/:slug (express.raw)"]
+    API["/api (zod + abuse guards + /api/docs)"]
+    SVC["services/ (capture · response · chaos · rule<br/>queue · actionRunner · replay · diff · signature · stream)"]
+    LIB["lib/ (parseBody · templating · urlTemplate · ssrfGuard<br/>safeFetch · jsonPath · rateLimiter · curlBuilder · eventHub)"]
     HOOK --> SVC
     API --> SVC
     SVC --> LIB
   end
-  DB[("MongoDB Atlas<br/>bins · capturedrequests")]
-  Target["Your app<br/>(replay target)"]
-  Sender -- "ANY method" --> HOOK
-  APIC -- "JSON" --> API
+  DB[("MongoDB<br/>bins · capturedrequests · jobs")]
+  Target["Outbound Target / Local Dev App"]
+
+  Sender -- "ANY /hook/:slug" --> HOOK
+  APIC -- "JSON + X-Manage-Token" --> API
   API -. "SSE stream" .-> APIC
+  API -. "SSE stream (Last-Event-ID)" .-> CLI
+  CLI -- "http://localhost forwarding" --> Target
   SVC --> DB
-  LIB -- "safeFetch only" --> Target
+  LIB -- "safeFetch (pinned DNS IP)" --> Target
 ```
 
-**Rules the code follows** (written down in [CLAUDE.md](CLAUDE.md) and [PROJECT_SPEC.md](PROJECT_SPEC.md) before any code):
-
-- **Layers:** `routes → controllers → services → models`. Controllers are a few lines of HTTP glue; services hold the logic and never touch `req`/`res`, so they are tested without HTTP.
-- **Validation:** every input goes through a zod schema in `validators/`. Config is read once from `config/env.js`, also zod-validated; nothing else reads `process.env`.
-- **Errors:** code throws `AppError(status, code, message)`, async handlers are wrapped, and one `errorHandler` formats every error.
-- **The catcher must never fail** because of a bad body, template or target.
-- **All outbound HTTP** goes through `lib/safeFetch.js`.
-- **Frontend:** components render, hooks hold state and effects, `src/api/` is the only place that calls `fetch`. Request data is always rendered as text, never `dangerouslySetInnerHTML`.
-
-**Layout (npm workspaces):**
+**Workspace layout:**
 
 | Path                       | Responsibility                                                                      |
 | -------------------------- | ----------------------------------------------------------------------------------- |
-| `backend/src/config/`      | `env.js` (zod-validated settings), `db.js` (Mongo connection), `logger.js`          |
-| `backend/src/routes/`      | `/api` (JSON, CORS) and `/hook` (raw body) mounted separately                       |
-| `backend/src/middleware/`  | zod `validate`, manage-token checks, 404, central error handler                     |
-| `backend/src/controllers/` | HTTP glue only                                                                      |
-| `backend/src/services/`    | Business logic, framework-free                                                      |
-| `backend/src/lib/`         | Pure helpers with unit tests                                                        |
-| `backend/src/models/`      | Mongoose schemas and indexes                                                        |
-| `backend/tests/`           | `unit/`, `integration/` (Supertest + in-memory MongoDB), `helpers/`                 |
-| `frontend/src/`            | `pages/`, `components/`, `hooks/`, `api/`, `lib/`, each with tests next to the code |
-| `docs/`                    | API reference, architecture, bugs, problem-solving log, limitations, Code0 log      |
+| `backend/src/config/`      | `env.js` (sole `process.env` reader), `db.js`, `logger.js`                          |
+| `backend/src/routes/`      | `/api` (JSON, abuse limits, `/api/docs`), `/hook` (raw bytes)                       |
+| `backend/src/middleware/`  | `validate`, `requireManageToken`, `abuse` (rate limits, stream cap, IP block), 404  |
+| `backend/src/controllers/` | Thin HTTP glue                                                                      |
+| `backend/src/services/`    | Framework-free domain logic (`capture`, `rule`, `queue`, `actionRunner`, `diff`...) |
+| `backend/src/lib/`         | Pure helpers (`ssrfGuard`, `safeFetch`, `templating`, `urlTemplate`, `rateLimiter`) |
+| `backend/scripts/seed.js`  | Dev seed script (refuses `NODE_ENV=production`)                                     |
+| `frontend/src/`            | `pages/`, `components/`, `hooks/`, `api/`, `lib/`                                   |
+| `cli/`                     | Zero-dependency `@hooksmith/cli` (`bin.js`, `src/sseClient.js`, `src/forwarder.js`) |
+| `docs/`                    | `openapi.yaml`, `API.md`, `ARCHITECTURE.md`, `BUGS.md`, `PROBLEMS_SOLVED.md`, etc.  |
 
-### Key flows
+---
 
-**1. Catching a webhook** (`ALL /hook/:slug` and `/hook/:slug/*`)
+## 6. Setup and installation
 
-```mermaid
-sequenceDiagram
-  participant S as Sender
-  participant H as hookRoutes / hookController
-  participant C as captureService
-  participant M as MongoDB
-  participant E as eventHub
-  S->>H: POST /hook/my-shop/orders
-  H->>M: findActiveBin (before reading the body)
-  alt unknown or expired
-    H-->>S: 404 BIN_NOT_FOUND
-  end
-  H->>H: express.raw (any type, ≤ 1 MB, else 413)
-  alt CORS preflight
-    H->>C: store (status 204)
-    H-->>S: 204 + CORS headers (no chaos, no delay)
-  end
-  H->>M: $inc requestCount + chaos.hits (atomic)
-  H->>H: chaosService.decide, computeDelay
-  alt delayed and held-connection cap reached
-    H->>C: store (status 503)
-    H-->>S: 503 + Retry-After
-  end
-  H->>C: storeRequest
-  C->>C: parseBody (never throws) + signature check on the raw bytes
-  C->>M: CapturedRequest.create
-  C->>E: publish (only if a stream is open)
-  C->>M: prune oldest past the cap (errors logged, never fatal)
-  H->>H: wait delay (stops if the sender hangs up)
-  alt chaos: drop
-    H-->>S: connection reset
-  else
-    H-->>S: configured or chaos status + body (templated)
-  end
-```
-
-The request is stored **before** the delay and the response, so it shows in the inbox while the sender is still waiting, and a sender that gets an answer can trust it was saved. The only failure a capture can't avoid is MongoDB being down (500).
-
-**2. Live inbox with resume**
-
-```mermaid
-sequenceDiagram
-  participant UI as Browser (useRequests)
-  participant API as streamController
-  participant Hub as eventHub (in memory)
-  participant DB as MongoDB
-  UI->>API: GET /api/bins/:slug/requests?limit=50
-  UI->>API: GET /api/bins/:slug/stream?lastEventId=<newest seq>
-  API->>Hub: subscribe, hold live events
-  API->>DB: requests with seq > lastEventId − 10, in batches
-  API-->>UI: replayed events, then held events (no duplicates)
-  loop every capture
-    Hub-->>API: request event
-    API-->>UI: id: seq · event: request
-  end
-  Note over API,UI: heartbeat every 25 s · retry: 3000 · browser resends Last-Event-ID on reconnect
-```
-
-**3. Replay without becoming an SSRF proxy**
-
-```mermaid
-sequenceDiagram
-  participant UI as Browser
-  participant R as replayService
-  participant F as safeFetch
-  participant G as ssrfGuard
-  participant T as Target
-  UI->>R: POST /api/requests/:id/replay {targetUrl} + X-Manage-Token
-  R->>R: strip hop-by-hop headers, apply overrides
-  R->>F: send (10 s budget for the whole exchange)
-  loop each hop, at most 3 redirects
-    F->>G: http/https only, no credentials, resolve DNS
-    G-->>F: refuse if any address is private (prod)
-    F->>T: request (redirect: manual)
-  end
-  F-->>R: status, headers, first 2 KB (stream cancelled after)
-  R->>R: $push result, keep last 50
-  R-->>UI: 200 {status, latencyMs, headers, bodySnippet, error}
-```
-
-**4. Signature check on arrival**
-
-```mermaid
-flowchart LR
-  A["Raw bytes<br/>+ headers"] --> B{"checks on?"}
-  B -- no --> N["not checked"]
-  B -- yes --> C["pick scheme<br/>auto: Stripe / GitHub /<br/>Razorpay header"]
-  C --> D["HMAC(secret, body)<br/>Stripe: t + '.' + body"]
-  D --> E{"header decodes?<br/>hex / base64"}
-  E -- no --> M1["✘ malformed_header"]
-  E -- yes --> F{"same length +<br/>timingSafeEqual?"}
-  F -- no --> M2["✘ mismatch"]
-  F -- yes --> G{"Stripe: t within<br/>300 s?"}
-  G -- no --> M3["✘ stale_timestamp"]
-  G -- yes --> OK["✔ valid"]
-```
-
-### Data model (MongoDB)
-
-| Collection         | Fields (abridged)                                                                                                                                                                                                                                                                                                                                          | Indexes                                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `bins`             | `slug`, `manageTokenHash` (never selected by default), `name`, `response {status, contentType, body, headers[], cors, templating, delayMs, jitterPct}`, `chaos {failFirstN, failRatePct, failStatus, dropConnection, hits}`, `signature {enabled, secret, scheme, header, algo, encoding, prefix}`, `retention {maxRequests}`, `requestCount`, `expiresAt` | unique `slug`; TTL `expiresAt`                                    |
-| `capturedrequests` | `binSlug`, `seq`, `method`, `path`, `fullUrl`, `query`, `headers`, `contentType`, `rawBody`, `isBinary`, `parsedBody`, `sizeBytes`, `ip`, `responseStatus`, `responseLatencyMs`, `chaosTriggered`, `chaosReason`, `signature {checked, valid, reason, scheme}`, `replayHistory[≤50]`, `pinned`, `receivedAt`, `expiresAt`                                  | unique `{binSlug, seq}`; `{binSlug, receivedAt}`; TTL `expiresAt` |
-
-- **Sequence numbers** come from one atomic `$inc` on the bin, so two simultaneous hits never get the same number; the unique `{binSlug, seq}` index is a backstop.
-- **Pruning** finds the boundary request with one indexed query and deletes everything older in one `deleteMany`. Pinned requests are never pruned.
-- **Partial updates** turn `{response: {status}}` into a dotted `$set` (`'response.status'`), so saving one field never overwrites the others.
-- **Expiry** is per document (`expiresAt` + a TTL index with `expireAfterSeconds: 0`); reads also check `expiresAt`, because MongoDB's TTL sweep runs about once a minute.
-
-### API
-
-JSON routes are under `/api`. The manage token goes in the `X-Manage-Token` header, never in the URL. Full reference with curl examples: [docs/API.md](docs/API.md).
-
-| Method | Path                                    | Token | Purpose                                                                    |
-| ------ | --------------------------------------- | ----- | -------------------------------------------------------------------------- |
-| GET    | `/api/health`                           | –     | `200` with DB up, `503` when MongoDB is unreachable                        |
-| POST   | `/api/bins`                             | –     | Create a bin (optional `name`, `alias`). Returns the manage token **once** |
-| GET    | `/api/bins/:slug`                       | –     | Settings, hook URL, `hasSecret` (never the token or the secret)            |
-| PATCH  | `/api/bins/:slug`                       | ✔     | Partial update of `name`, `response.*`, `chaos.*`, `signature.*`           |
-| GET    | `/api/bins/:slug/requests?limit&cursor` | –     | Newest first, cursor = `seq`                                               |
-| DELETE | `/api/bins/:slug/requests`              | ✔     | Clear the inbox (open streams are told)                                    |
-| GET    | `/api/bins/:slug/stream`                | –     | Server-Sent Events                                                         |
-| POST   | `/api/bins/:slug/test-webhook`          | –     | Capture a signed Stripe/GitHub/Razorpay sample                             |
-| POST   | `/api/requests/:id/replay`              | ✔     | Re-send to `targetUrl` with overrides                                      |
-| GET    | `/api/requests/diff?bin&a&b`            | –     | Diff two requests of the same bin                                          |
-| GET    | `/api/requests/:id/curl?bin`            | –     | The request as a cURL command                                              |
-| POST   | `/api/requests/:id/verify-signature`    | ✔     | Check with a given secret/scheme; nothing saved                            |
-| ANY    | `/hook/:slug[/*]`                       | –     | The webhook URL                                                            |
-
-**Error shape (every API error):** `{ "error": { "code", "message", "details?" } }`
-
-| Code                                                | HTTP | When                                                                     |
-| --------------------------------------------------- | ---- | ------------------------------------------------------------------------ |
-| `VALIDATION_ERROR`                                  | 400  | Bad body, query or params (unknown keys too); `details` lists each field |
-| `INVALID_JSON`                                      | 400  | `/api` body is not valid JSON                                            |
-| `MANAGE_TOKEN_REQUIRED`                             | 401  | No `X-Manage-Token`                                                      |
-| `INVALID_MANAGE_TOKEN`                              | 403  | Token does not match this bin                                            |
-| `BIN_NOT_FOUND` · `REQUEST_NOT_FOUND` · `NOT_FOUND` | 404  | Unknown or expired bin; request not in that bin; unknown route           |
-| `ALIAS_TAKEN`                                       | 409  | Custom alias already used                                                |
-| `PAYLOAD_TOO_LARGE`                                 | 413  | Captured body over 1 MB                                                  |
-| `TOO_MANY_HELD_CONNECTIONS`                         | 503  | Delayed-response cap reached (`Retry-After: 5`)                          |
-| `SLUG_EXHAUSTED`                                    | 503  | No free random slug after 5 tries                                        |
-| `INTERNAL_ERROR`                                    | 500  | Anything unexpected (no stack traces in responses)                       |
-
-A replay that gets no answer still returns `200` with `error.code` (`ECONNREFUSED`, `TIMEOUT`, `ENOTFOUND`, `BLOCKED_TARGET`, `BLOCKED_PORT`, `TOO_MANY_REDIRECTS`): the replay ran, and that is its result.
-
-**Limits:** captured body 1 MB · `/api` body 256 KB · response body 100 KB · 20 custom headers · delay 30 s · held connections 200 overall, 20 per bin · replay 10 s and 2 KB read, 3 redirects, 50 results kept · 1,000 requests per bin · 7-day expiry · signature secret 256 chars.
-
-## 5. Setup and installation
-
-**Prerequisites:** Node 20 or newer, and a MongoDB (local, Docker or an Atlas URI).
+### Option A: Docker Compose (fastest)
 
 ```bash
 git clone https://github.com/myaumyauverse/Hooksmith.git
 cd Hooksmith
-npm install                 # backend + frontend (npm workspaces)
+docker compose up --build
+```
+
+- UI + reverse proxy: `http://localhost:8080`
+- Swagger API Docs: `http://localhost:8080/api/docs`
+- Optional dev sample seed (creates 1 bin, 1 starter rule, and Stripe/GitHub/Razorpay webhooks):
+
+```bash
+docker compose exec -e NODE_ENV=development backend node scripts/seed.js
+```
+
+### Option B: Manual local setup
+
+Prerequisites: **Node.js >= 20** (Node 22+ for Vite/Vitest dev & build) and a MongoDB instance.
+
+```bash
+git clone https://github.com/myaumyauverse/Hooksmith.git
+cd Hooksmith
+npm ci
 cp .env.example .env
 ```
 
-No MongoDB yet? Start one with Docker:
+Optional MongoDB container + dev seed:
 
 ```bash
 docker run -d --name hooksmith-mongo -p 27017:27017 mongo:7
+npm run seed
 ```
 
-`.env` keys (all validated at startup; the server refuses to start on bad values):
+**Environment variables (`.env.example`, validated by `backend/src/config/env.js`):**
 
-| Key                                                    | Default                               | Purpose                                                                      |
-| ------------------------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `MONGODB_URI`                                          | `mongodb://127.0.0.1:27017/hooksmith` | Database                                                                     |
-| `PORT`                                                 | `5000`                                | API port                                                                     |
-| `CORS_ORIGIN`                                          | `http://localhost:5173`               | The UI's origin                                                              |
-| `PUBLIC_BASE_URL`                                      | `http://localhost:5000`               | Used to build hook URLs and cURL commands                                    |
-| `ALLOW_PRIVATE_TARGETS`                                | `true`                                | Replay to `localhost`/private IPs. Set `false` in production (SSRF)          |
-| `BODY_LIMIT_BYTES`                                     | `1048576`                             | Max captured body                                                            |
-| `MAX_HELD_CONNECTIONS`, `MAX_HELD_CONNECTIONS_PER_BIN` | `200`, `20`                           | Caps for delayed responses                                                   |
-| `TRUST_PROXY`                                          | `0`                                   | Proxy hops in front of the API, so `req.ip` is the real sender (Render: `3`) |
-| `LOG_LEVEL`, `SSE_HEARTBEAT_MS`                        | `info`, `25000`                       | Logging, stream keep-alive                                                   |
-| `VITE_API_BASE_URL`                                    | empty                                 | Frontend build only: API origin when hosted separately                       |
+| Key                                                    | Default                               | Purpose                                                      |
+| ------------------------------------------------------ | ------------------------------------- | ------------------------------------------------------------ |
+| `NODE_ENV`                                             | `development`                         | `development \| test \| production`                          |
+| `PORT`                                                 | `5000`                                | Backend listen port                                          |
+| `MONGODB_URI`                                          | `mongodb://127.0.0.1:27017/hooksmith` | MongoDB connection string                                    |
+| `LOG_LEVEL`                                            | `info`                                | Pino log verbosity                                           |
+| `CORS_ORIGIN`                                          | `http://localhost:5173`               | Allowed UI origin for `/api`                                 |
+| `PUBLIC_BASE_URL`                                      | `http://localhost:5000`               | Public hook URL prefix (falls back to `RENDER_EXTERNAL_URL`) |
+| `BODY_LIMIT_BYTES`                                     | `1048576`                             | Max captured webhook payload size (`1 MB`)                   |
+| `MAX_HELD_CONNECTIONS`, `MAX_HELD_CONNECTIONS_PER_BIN` | `200`, `20`                           | Global / per-bin delayed connection caps                     |
+| `ALLOW_PRIVATE_TARGETS`                                | `true` in dev, `false` in prod        | Allow replay/rule requests to localhost/private targets      |
+| `MAX_REQUESTS_CEILING`                                 | `5000`                                | Upper bound on bin `retention.maxRequests`                   |
+| `CLEANUP_INTERVAL_MS`, `SSE_HEARTBEAT_MS`              | `600000`, `25000`                     | Orphaned request cleanup interval; SSE keep-alive interval   |
+| `TRUST_PROXY`                                          | `0`                                   | Reverse-proxy hop count (e.g. `1` behind Nginx, `3` Render)  |
+| `RATE_LIMIT_HOOK_PER_MIN`, `RATE_LIMIT_API_PER_MIN`    | `120`, `300`                          | Per-IP limits (`0` disables; off by default in `test`)       |
+| `BIN_CREATE_PER_DAY`, `MAX_STREAMS_PER_IP`             | `20`, `10`                            | Daily bin creation limit and concurrent SSE cap per IP       |
+| `BLOCKED_IPS`                                          | empty                                 | Comma-separated exact IPv4/IPv6 deny list (`403 BLOCKED_IP`) |
+| `VITE_API_BASE_URL`                                    | empty                                 | Frontend build-time API origin when UI and API are separated |
 
-Deploying your own copy (Vercel + Render + Atlas): [docs/DEPLOY.md](docs/DEPLOY.md).
+Hosted guide (Vercel + Render + Atlas): [docs/DEPLOY.md](docs/DEPLOY.md).
 
-## 6. Run
+---
+
+## 7. Run
 
 ```bash
-npm run dev                 # API on http://localhost:5000, UI on http://localhost:5173 (Vite proxies /api and /hook)
+npm run dev                 # API on :5000, UI on :5173 (Vite proxies /api and /hook)
 ```
 
-Open http://localhost:5173, click **Create bin**, then send something to its URL:
+Forward live webhooks from a hosted or local bin to your local app (`:3000`) with the zero-dependency CLI (details in [cli/README.md](cli/README.md)):
 
 ```bash
-curl -X POST 'http://localhost:5000/hook/<slug>/orders?source=test' \
-  -H 'Content-Type: application/json' -d '{"order":{"id":42,"amount":999}}'
+node cli/bin.js listen <slug> --forward :3000 --server http://localhost:5000 --path-prefix /webhooks
 ```
 
-Tests and checks:
+### API Overview
 
-```bash
-npm test                    # backend (Jest, real in-memory MongoDB) + frontend (Vitest)
-npm run lint                # ESLint
-npm run format:check        # Prettier
-```
+Full curl reference: [docs/API.md](docs/API.md) · Interactive Swagger UI: `http://localhost:5000/api/docs` · Spec: [docs/openapi.yaml](docs/openapi.yaml). Mutating/private endpoints take `X-Manage-Token`.
 
-| Command                     | What it does                       |
-| --------------------------- | ---------------------------------- |
-| `npm run dev`               | Both apps with reload              |
-| `npm start -w backend`      | API without reload                 |
-| `npm run build -w frontend` | Static UI build in `frontend/dist` |
+| Endpoint                                                    | Token | Purpose                                                                    |
+| ----------------------------------------------------------- | ----- | -------------------------------------------------------------------------- |
+| `ALL /hook/:slug[/*]`                                       | –     | Public webhook catcher                                                     |
+| `GET /api/health`, `GET /api/docs`                          | –     | DB healthcheck; Swagger UI + `openapi.yaml`                                |
+| `POST /api/bins`, `GET /api/bins/:slug`                     | –     | Create bin (returns one-time `manageToken`); read public bin config        |
+| `PATCH /api/bins/:slug`, `DELETE /api/bins/:slug`           | ✔     | Partial config update (response, chaos, sig, retention, redaction); delete |
+| `GET /api/bins/:slug/manage`                                | ✔     | Verify manage token (`204`, `Cache-Control: no-store`)                     |
+| `POST /api/bins/:slug/test-webhook`                         | –     | Capture internal signed Stripe/GitHub/Razorpay sample                      |
+| `GET /api/bins/:slug/requests`, `/export`, `/stream`        | –     | Scoped search/filter list, JSON/CSV/HAR export, SSE stream                 |
+| `DELETE /api/bins/:slug/requests`                           | ✔     | Clear all bin requests                                                     |
+| `PATCH` / `DELETE /api/requests/:id`                        | ✔     | Update tags/pin/note or delete one request                                 |
+| `POST /api/requests/:id/replay`, `/verify-signature`        | ✔     | SSRF-guarded replay; on-demand HMAC verification                           |
+| `GET /api/requests/:id/curl`, `/requests/diff`              | –     | cURL builder (`?bin=`), structural diff (`?bin=&a=&b=`)                    |
+| `GET/POST/PATCH/DELETE /api/bins/:slug/rules`, `/rerun`     | ✔     | Automation rules CRUD and past-request re-run (`cap 200`)                  |
+| `GET /api/bins/:slug/jobs`, `POST /api/jobs/:id/retry`      | ✔     | List queued/dead jobs; manual dead-letter retry                            |
+| `GET/PATCH /api/bins/:slug/vars`, `GET /api/rule-templates` | ✔ / – | Write-only masked bin variables; starter rule templates                    |
 
-## 7. Screenshots and demo
+---
 
-App screenshots will be added after the UI redesign (next milestone). Code0 screenshots from development are below.
+## 8. Screenshots and demo
+
+Code0 screenshots from development:
 
 |                                                                                                                           |                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | ![Code0 Graph](docs/screenshots/code0/code-graph.png) Code0 **Graph**: file dependencies, checked against the layer rules | ![Code0 Functions](docs/screenshots/code0/functions.png) Code0 **Functions**: features traced through files         |
-| ![Code0 plan, first draft](docs/screenshots/code0/diff-1-plan.png) Code0's first plan for `diffService`                   | ![Code0 plan, revised](docs/screenshots/code0/diff-3-revised-plan.png) The plan after my review (two gaps fixed)    |
-| ![Code0 report](docs/screenshots/code0/diff-5-report.png) Code0's report, listing every decision it made on its own       | ![Code0 Git Tree](docs/screenshots/code0/git-workspace.png) Code0 **Git Tree**: the Code0 commit and the M9 commits |
+| ![Code0 plan, first draft](docs/screenshots/code0/diff-1-plan.png) Code0's first plan for `diffService`                   | ![Code0 plan, revised](docs/screenshots/code0/diff-3-revised-plan.png) The plan after review (two gaps fixed)       |
+| ![Code0 report](docs/screenshots/code0/diff-5-report.png) Code0's report, listing every decision it made on its own       | ![Code0 Git Tree](docs/screenshots/code0/git-workspace.png) Code0 **Git Tree**: the Code0 commit and M9 commits     |
+| ![Code0 Task 4 Review](docs/screenshots/code0/task4-review.png) Code0 **Task 4**: security review findings                | ![Code0 Task 4 Git](docs/screenshots/code0/task4-git-workspace.png) Code0 **Task 4**: DNS pinning & queue lock diff |
 
-**60-second demo** (reproduce it by hand on the live URL):
+**2-minute demo walkthrough:**
 
-| Time | Step                                                                                                                                |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00 | Open the app and **Create bin**. Copy the hook URL.                                                                                 |
-| 0:05 | `curl` it from a terminal (command above): the request appears in the inbox without a refresh.                                      |
-| 0:12 | **Send test webhook** → Stripe. Open it: parsed body, headers, `stripe-signature`.                                                  |
-| 0:18 | **Signatures** → on, secret `whsec_hooksmith_demo`. Send GitHub and Razorpay samples: both show **✔ sig**.                          |
-| 0:25 | **Response** → status `500`, then **Chaos** → fail first 2. `curl` three times: `503`, `503`, then `500`.                           |
-| 0:35 | **Response → Template**: body `{"got": "{{request.body.order.id}}", "hit": {{hit}}}`; the preview fills in from the newest request. |
-| 0:42 | Select a request → **Compare with…** another one: changed values in amber, added in green, removed in red.                          |
-| 0:50 | **Copy as cURL**, paste into a terminal: the same request arrives again.                                                            |
-| 0:55 | **Replay** tab → `http://169.254.169.254/` on the hosted demo: refused with `BLOCKED_TARGET`.                                       |
+1. Create a bin (or run `npm run seed`) and copy the `/hook/<slug>` URL.
+2. Send a test webhook (Stripe) and inspect headers, parsed JSON, and signature status.
+3. Configure chaos (`failFirstN: 2`, status `503`) and fire `curl` three times -> `503`, `503`, then configured `200`.
+4. Select two requests -> **Compare with…** to view the diff tree, then **Copy as cURL** to resend byte-identically.
+5. Add an automation rule (`body.type == 'invoice.payment_failed'` -> forward to a dead local port in dev) -> observe retries, `dead` state in the Jobs tab, then revive with **Retry**.
+6. Run `node cli/bin.js listen <slug> --forward :3000` and confirm incoming hits stream to localhost in real time.
 
-## 8. AI development experience
+---
+
+## 9. AI development experience
 
 Two AI tools were used. Neither wrote anything I didn't review, run and test.
 
-**Code0** (Frigga's VS Code extension) was used for 4 logged tasks: understanding the capture flow, two services and a test suite. Its plan-first workflow (**Plans & Tasks**) was the most useful part: I could reject a plan before any code existed. Each write-up is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md): what I asked, what it produced, what I checked, and what it got wrong.
+**Code0** (Frigga's VS Code extension) was used for logged tasks covering flow understanding, core services, test scaffolding, and security review. Its plan-first workflow (**Plans & Tasks**) was the most useful part: I could reject a plan before any code existed. Each write-up is in [docs/CODE0_LOG.md](docs/CODE0_LOG.md): what I asked, what it produced, what I checked, and what it got wrong.
 
 **Where it helped:**
 
@@ -402,22 +292,27 @@ Two AI tools were used. Neither wrote anything I didn't review, run and test.
 
 **How I verified everything:** reran `npm test`, `npm run lint` and the format check after every task; checked each file:line claim against the code; logged the real order of the capture pipeline at runtime; wrote my own test cases before reading Code0's; and **broke its code on purpose** (mutation checks). Each mutation had to make a specific test fail, and the tables are in the log.
 
-**Claude Code** (Anthropic) was used for most implementation and scaffolding, inside rules I wrote first ([CLAUDE.md](CLAUDE.md), [PROJECT_SPEC.md](PROJECT_SPEC.md)): one milestone at a time, a plan approved before code, tests with or before logic, `npm test` and lint before every commit, Conventional Commits, and the Code0 files left to me. Problems it solved are logged with the options considered and the proving test in [docs/PROBLEMS_SOLVED.md](docs/PROBLEMS_SOLVED.md).
+**Claude Code** (Anthropic) and follow-up agent sessions worked inside explicit project rules ([CLAUDE.md](CLAUDE.md), [PROJECT_SPEC.md](PROJECT_SPEC.md)): one milestone at a time, tests with or before logic, `npm test` and lint before every commit, Conventional Commits, and Code0 tasks paused for human verification. Solutions and regressions are recorded in [docs/PROBLEMS_SOLVED.md](docs/PROBLEMS_SOLVED.md) and [docs/BUGS.md](docs/BUGS.md).
 
-## 9. Tasks where Code0 was used
+---
+
+## 10. Tasks where Code0 was used
 
 | #   | Task                                                                               | What Code0 did                                                           | What I verified → outcome                                                                                                                                                                   |
 | --- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | **Understand the capture flow** (`POST /hook/<slug>`, step by step with file:line) | Step table, flowchart, failure points; **Graph** and **Functions** views | 6 of its references were wrong; confirmed the real order with runtime logs. → Corrected [ARCHITECTURE.md](docs/ARCHITECTURE.md) diagram, and found a real bug (fixed test-first, `3f9e44a`) |
 | 2   | **`diffService.js`** (recursive JSON diff)                                         | Plan, then 24 tests, then the service                                    | Sent back its first plan (crash-prone depth guard, `__proto__`); 6 tests of my own; 4 mutations, all caught. → Adopted, `a682486`                                                           |
 | 3   | **`replayService.js`** (re-send a request safely)                                  | 3-task plan, 24 tests, the service                                       | Dead port and 15 s target checked by hand; 3 mutations, one exposed an untested layer. → Adopted, `f33c9d3`                                                                                 |
-| 4   | **Catcher integration tests**                                                      | 13 tests, after several fix rounds                                       | Fixed its errors; 115/115 pass; 3 mutations, each caught. → Adopted, `d84545b`                                                                                                              |
+| 4   | **Security & concurrency review** (`safeFetch`, `ssrfGuard`, `queueService`)       | 13 findings table + repro snippets (`task4-review.png`)                  | Confirmed DNS rebinding TOCTOU (`safeFetch` pinned lookup fix) + `releaseDeferredJob` `ownedBy` guard; rejected false positives with tests (`6755b80`, `46841da`)                           |
+| 5   | **Catcher integration tests**                                                      | 13 tests, after several fix rounds                                       | Fixed its errors; 115/115 pass; 3 mutations, each caught. → Adopted, `d84545b`                                                                                                              |
 
-Full write-ups, including everything Code0 got wrong: [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
+Full write-ups, including verified findings and rejected false positives: [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
 
-## Security design
+---
 
-**Capability model, no accounts.** A bin's slug grants **read** (list, stream, inspect, diff, cURL). A 32-byte random **manage token** grants **write** (settings, clear, replay, verify). Only its SHA-256 hash is stored, and it is compared with `crypto.timingSafeEqual`.
+## 11. Security design
+
+**Capability model, no accounts.** A bin's slug grants read access; a 32-byte random `X-Manage-Token` grants write/replay/rule/variable privileges. Only the SHA-256 hash is stored and compared via `crypto.timingSafeEqual`.
 
 ```mermaid
 sequenceDiagram
@@ -435,89 +330,86 @@ sequenceDiagram
   A-->>B: 200 / 401 no token / 403 wrong token
 ```
 
-| Threat                                                   | Mitigation                                                                                                                                                                                                                                                                                                                                            |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server used as a proxy into private networks (SSRF)      | One outbound path (`safeFetch`): http/https only, no credentials in URLs, every DNS answer checked (IPv4 ranges, IPv6, IPv4-mapped/NAT64, decimal/hex/octal literals), every redirect hop re-checked, cross-origin redirects drop `Authorization`/`Cookie`; private targets blocked when `ALLOW_PRIVATE_TARGETS=false`; replay needs the manage token |
-| Code execution through templates                         | No `eval`/`new Function`: a small scanner with fixed helper names; own-property lookups only, `__proto__`/`constructor`/`prototype` refused; output capped at 100 KB; never throws                                                                                                                                                                    |
-| Prototype pollution through bodies                       | `JSON.parse` keeps `__proto__` as data; the diff and template code read own keys only (tested)                                                                                                                                                                                                                                                        |
-| Header injection / response splitting                    | Custom header names must be HTTP tokens, values can't contain CR/LF/NUL, framing headers refused; content type checked against a strict pattern                                                                                                                                                                                                       |
-| A bin's HTML response running script on the app's origin | Every hook response carries `Content-Security-Policy: sandbox` (found and fixed as a bug, see [BUGS.md](docs/BUGS.md))                                                                                                                                                                                                                                |
-| XSS through captured data                                | Bodies, headers and diff values rendered as React text only; tests feed `<script>`/`<img onerror>` payloads and check no element is created                                                                                                                                                                                                           |
-| Forged webhooks                                          | HMAC compared as bytes with `timingSafeEqual` behind a length check; strict hex/base64 decoding; Stripe timestamp tolerance                                                                                                                                                                                                                           |
-| Shell injection through "Copy as cURL"                   | Every value single-quoted (`'` → `'\''`); tested by running the output in `/bin/sh`                                                                                                                                                                                                                                                                   |
-| Reading other bins' requests by guessing ids             | Read routes by request id also require the bin's slug (ObjectIds are partly predictable)                                                                                                                                                                                                                                                              |
-| Brute-forcing secrets                                    | `verify-signature` needs the manage token; secrets are write-only                                                                                                                                                                                                                                                                                     |
-| Resource exhaustion                                      | 1 MB body limit (checked before buffering); unknown bins rejected before reading the body; held-connection caps with `503` + `Retry-After`; slots released exactly once, even on hang-up; replay timeout and 2 KB read                                                                                                                                |
-| Faked sender IPs                                         | `TRUST_PROXY` is a fixed hop count, never `true`, so `X-Forwarded-For` can't be spoofed                                                                                                                                                                                                                                                               |
-| Leaked config                                            | zod-validated env, `.env` git-ignored and excluded from Vercel uploads, no credentials in the repo                                                                                                                                                                                                                                                    |
+- **SSRF & DNS Rebinding:** All outbound requests flow through `lib/safeFetch.js`: HTTP/HTTPS only, credentials rejected, `ssrfGuard` checks every resolved DNS IP against loopback/private/link-local/NAT64/reserved ranges, pins validated IPs onto the HTTP(S) `lookup` callback to prevent TOCTOU DNS rebinding, enforces `redirect: 'manual'` (up to 3 hops re-checked), strips `Authorization`/`Cookie` cross-origin, and caps reads + timeouts.
+- **No dynamic code execution / ReDoS:** Templating (`lib/templating.js`), rule matching (`ruleEngine.js`), and search filters (`q` literal regex escaping) avoid `eval`, `new Function`, and user-built regexes. Own-key checks block `__proto__`, `constructor`, and `prototype`.
+- **URL template & loop protection:** Rule action URLs (`http_request`, `notify`) enforce fixed hosts (`lib/urlTemplate.js`), reject `/hook/` targets on `PUBLIC_BASE_URL`, and propagate `x-hooksmith-hops` up to `MAX_RULE_HOPS=3`.
+- **XSS, header injection, CSV formulas & abuse:** Hook responses send `Content-Security-Policy: sandbox`; React renders untrusted payload values as text only; header names/values reject framing headers and CR/LF/NUL; CSV exports quote formula prefixes; fixed-window rate limits, daily bin caps, concurrent stream limits, and `BLOCKED_IPS` protect the service.
 
-## Testing strategy
+---
 
-No database mocks: backend integration tests run against a real `mongod` started by `mongodb-memory-server`, so indexes, atomic updates and TTL fields behave as in production.
+## 12. Testing strategy
 
-| Layer                | What                                                                                                                                                                                                                                                                                                         | Tools                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Unit (backend)       | `parseBody`, templating safety, chaos decisions, delay/jitter, SSRF guard (every range and spelling), `safeFetch` (timeouts, endless bodies, redirects), diff (30 cases), signatures (valid, tampered, wrong secret, stale, malformed, several `v1`), cURL quoting, header rules, slugs, tokens, env parsing | Jest                                                         |
-| Integration          | Every endpoint's success path and error codes over HTTP, and what was written to MongoDB; catcher with every method, malformed JSON, 413, chaos, delay, held-connection caps, hang-ups, preflight; SSE resume without gaps or duplicates; replay against a local server                                      | Jest, Supertest, mongodb-memory-server                       |
-| Shell and end to end | Generated cURL commands run in `/bin/sh` with hostile input; the real `curl` re-sends a signed webhook and the copy is byte-identical and still verifies                                                                                                                                                     | Jest, `/bin/sh`, curl                                        |
-| Frontend             | Components, hooks and helpers: forms and validation, live/polling fallback, replay, diff tree caps, signature badge, clipboard; hostile bodies render as text                                                                                                                                                | Vitest, React Testing Library                                |
-| Mutation checks      | Code deliberately broken to prove a specific test fails (Code0 tasks 2–4, Task 1 runtime check)                                                                                                                                                                                                              | by hand, logged in [CODE0_LOG.md](docs/CODE0_LOG.md)         |
-| Manual               | Browser click-through of the main flows; live checks on the hosted deploy (CORS, SSE across origins, replay to httpbin, SSRF targets refused)                                                                                                                                                                | [PROGRESS.md](docs/PROGRESS.md), [DEPLOY.md](docs/DEPLOY.md) |
+No database mocks: backend integration suites run against a real in-memory `mongod` via `mongodb-memory-server`.
 
-Every bug found is fixed with a **failing test first**, then logged with its root cause in [docs/BUGS.md](docs/BUGS.md) (12 so far, e.g. a capture crashing when its bin was deleted mid-request, a bin's HTML response able to run script on the app origin, the hosted API recording the proxy's IP as every sender's).
+```bash
+npm test                          # All 3 workspaces (backend + frontend + cli)
+npm run test:coverage -w backend  # Backend coverage report + >=80% gate on services/ and lib/
+npm run lint                      # ESLint 9 across the monorepo
+npm run format:check              # Prettier formatting check
+npm run build -w frontend         # Production Vite bundle check
+```
 
-## Problem-solving log
+GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend + CLI tests on **Node 20**, and lint, Prettier check, backend coverage gate, frontend Vitest suite, CLI tests, and frontend Vite build on **Node 22**.
 
-The hardest problems, each with the options considered, the decision, the proving test and the commit, are in [docs/PROBLEMS_SOLVED.md](docs/PROBLEMS_SOLVED.md). Among the 20 entries:
+---
 
-- Unique, ordered request numbers under concurrent webhooks
-- Capturing any body without crashing
-- Partial config updates that keep every other setting
-- Releasing a held-connection slot exactly once, even when the caller hangs up
-- Resuming a live stream without losing or repeating requests
-- Falling back to polling only when live updates really cannot work
-- Response templating that can read the request but never run code
-- Replay without turning the server into an SSRF proxy, bounded in time and memory
-- Hosting a long-running, stateful backend on free tiers
-- Signature checks that don't leak through timing and match what providers really send
-- "Copy as cURL" that is safe to paste, proven by a real shell
+## 13. Problem-solving log
 
-## Project in numbers
+Every significant architectural trade-off and bug fix is recorded with alternatives considered and verifying tests/commands in [docs/PROBLEMS_SOLVED.md](docs/PROBLEMS_SOLVED.md) and [docs/BUGS.md](docs/BUGS.md). Highlights include:
 
-Counted on 2026-12-13 from the repository.
+- Atomic per-bin sequence counters (`$inc`) and out-of-order replay overlap in SSE resume
+- DNS IP pinning via custom `node:http`/`https` `lookup` in `safeFetch`
+- Lock-guarded atomic job claims (`ownedBy` checks) and token-bucket per-rule concurrency control
+- Fixed-host URL template verification (`urlTemplate.js`) and loop prevention (`x-hooksmith-hops`)
+- Shell-safe cURL quoting proven in `/bin/sh` and CSV formula-injection neutralization
 
-| What                                             | Count                 |
-| ------------------------------------------------ | --------------------- |
-| Backend tests (Jest)                             | 591, in 38 files      |
-| Frontend tests (Vitest)                          | 202, in 26 files      |
-| API endpoints                                    | 13, plus the catcher  |
-| Bugs found, fixed test-first and logged          | 12                    |
-| Code0 tasks logged with independent verification | 4                     |
-| Runtime dependencies                             | backend 7, frontend 3 |
-| Commits (Conventional Commits)                   | 107                   |
+---
 
-## Known limitations
+## 14. Project in numbers
 
-Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md). The main ones:
+Measured directly from this repository (`npm test && npm run test:coverage -w backend`):
 
-- **Single instance.** Live updates (in-memory pub/sub) and the held-connection caps live in one process. Scaling out needs Redis pub/sub or MongoDB change streams and a shared counter.
-- **The hosted API sleeps** after ~15 idle minutes (Render free tier); a sender with a short timeout may give up on the first request.
-- **Hosted replay can't reach `localhost`** (SSRF policy). Run Hooksmith locally to replay to your machine.
-- **DNS rebinding:** `safeFetch` checks the addresses a host resolves to, then `fetch` resolves it again to connect. The fix (pin the checked IP) is planned for the security review.
-- **A slug is a weak read secret:** random slugs are 8 hex characters (about 4.3 billion values), and there is no rate limiting yet.
-- **Signature secrets are stored in plain text** in MongoDB (HMAC needs the secret itself); the API never returns them.
-- **Losing the manage token means losing control** of the bin (no accounts, by design).
-- Diffing two large bodies returns every unchanged leaf too, so the response can be large (the UI shows at most 2,000 entries, changes first). A key containing a dot looks like nesting in diff paths.
-- The inbox shows the newest 50 requests (no "load more" yet). No search or export yet.
+| Metric                                            | Count / Measurement                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| Backend tests (Jest + Supertest + real MongoDB)   | `797` passed across `69` suites                                    |
+| Backend `services/` + `lib/` coverage             | `94.97%` stmts · `86.82%` branches · `96.42%` fns · `96.84%` lines |
+| Frontend tests (Vitest + React Testing Library)   | `414` passed across `61` files                                     |
+| CLI tests (`node --test`, zero dependencies)      | `19` passed across `10` suites (`3` files)                         |
+| Bugs caught, tested first, and logged (`BUGS.md`) | `23` entries                                                       |
+| Documented problems solved (`PROBLEMS_SOLVED.md`) | `34` entries                                                       |
+| Logged Code0 tasks (`CODE0_LOG.md`)               | `5` tasks (`13` screenshots)                                       |
+| Runtime dependencies                              | backend `8`, frontend `3`, cli `0`                                 |
 
-## Roadmap
+---
 
-Deliberately deferred to keep the core solid (see [docs/BACKLOG.md](docs/BACKLOG.md)):
+## 15. FAQ and data handling
 
-1. **Search, export, retention and privacy:** server-side filters, tags and pins, JSON/CSV/HAR export (with CSV formula-injection protection), per-bin retention and expiry, redaction of secrets at ingest.
-2. **Playground UI:** app shell with a bins sidebar, share links (view and edit), getting-started snippets, JSON tree, response presets, dark mode.
-3. **Automation:** rule-based actions with a durable retry queue; a CLI that forwards webhooks to `localhost`.
-4. **Hardening:** rate limits, a cap on open streams, IP pinning against DNS rebinding.
+- **Do I need an account or API key?** No. Creating a bin returns a capability `slug` (read access) and a one-time `manageToken` (`X-Manage-Token` header / `#manage=` URL fragment) stored only as a SHA-256 hash.
+- **How long is webhook data retained?** By default bins and requests expire automatically after `7 days` via MongoDB TTL indexes, and bins retain up to `1,000` unpinned requests (`10–5000` configurable, expiry `1h`–`30d` or `never`). Deleting a bin removes all requests and jobs immediately.
+- **How do I keep secrets out of stored payloads?** Configure **Privacy / Redaction** headers (`authorization`, `cookie`, `x-api-key`) and JSON/form `bodyPaths`; values are replaced with `[REDACTED]` on arrival before MongoDB persistence, SSE streaming, diffing, or exports.
+- **How do I forward webhooks from a hosted Hooksmith server to my `localhost`?** Run `node cli/bin.js listen <slug> --forward http://localhost:3000 --server https://hooksmith-api.onrender.com` (no inbound firewall ports needed).
+
+---
+
+## 16. Known limitations
+
+Full list: [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Key trade-offs:
+
+- **Single-process pub/sub & limits:** SSE hub, held-connection counters, and rate limiters live in process memory; multi-instance scaling needs Redis pub/sub and shared counters.
+- **IPv6 & shared NAT rate limits:** Per-IP counters treat each address literally (`BLOCKED_IPS` uses exact IPs, no CIDR ranges).
+- **Bearer-token ownership:** Losing a bin's `manageToken` permanently loses write/manage access; tokens cannot yet be rotated without recreating the bin.
+- **At-least-once job delivery:** A crashed worker lock recovers after 60 s and retries; webhook targets for async actions should be idempotent.
+- **In-browser forwarding limits:** Browser-tab forwarding requires the tab to remain open and CORS enabled on the target; use `@hooksmith/cli` for unrestricted local forwarding.
+
+---
+
+## 17. Roadmap
+
+Tracked in [docs/BACKLOG.md](docs/BACKLOG.md):
+
+- **M15 (Stretch):** Hold & Respond interactive mode (`response.listenSeconds` holding incoming requests pending manual reply via `POST /api/requests/:id/respond`).
+- **M16 (Stretch):** Uptime monitors and scheduled checks with transition alerts.
+- **Scale & auth enhancements:** Redis-backed pub/sub & distributed rate limiters, manage-token rotation, CIDR support in `BLOCKED_IPS`.
 
 ## License
 
