@@ -24,3 +24,6 @@ Thumbs.db
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Code0 task records (local tool state)
+.code0/
