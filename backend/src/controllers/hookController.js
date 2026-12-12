@@ -1,7 +1,9 @@
 // Why: HTTP glue for the catcher. Takes the hit's seq, stores the request with the outcome, then sends
 // the bin's configured response (or the chaos failure) after the configured delay.
+import { logger } from '../config/logger.js';
 import * as captureService from '../services/captureService.js';
 import * as chaosService from '../services/chaosService.js';
+import { enqueueRuleActions } from '../services/queueService.js';
 import { matchingRules } from '../services/ruleEngine.js';
 import { computeDelay, sleep } from '../lib/delay.js';
 import { heldConnections } from '../lib/heldConnections.js';
@@ -117,6 +119,12 @@ export async function catchHook(req, res) {
       chaosTriggered: chaos.fail,
       chaosReason: chaos.reason,
     });
+    // Enqueue async actions from matching rules without ever delaying or failing the capture.
+    for (const rule of matched) {
+      enqueueRuleActions({ binSlug: bin.slug, requestId: record._id, rule }).catch((err) =>
+        logger.error({ err, binSlug: bin.slug, ruleId: rule.id }, 'Failed to enqueue rule actions'),
+      );
+    }
     // sleep returns false at once if the caller already hung up; nothing is sent then.
     if (delayMs > 0 && !(await sleep(delayMs, hangUp.signal))) return;
     if (chaos.drop) {
