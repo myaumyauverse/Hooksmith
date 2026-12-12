@@ -35,7 +35,9 @@
 
 ## In progress
 
-- Nothing. Next Code0 task is Task 4 at M13 (`safeFetch`, `ssrfGuard`, `queueService` review).
+- **M13 (2026-12-13), partly done.** Committed: rate limits + bin-creation limit + `BLOCKED_IPS` + `DELETE /api/bins/:slug` + ownership matrix (2c1c4ec); delete-bin UI, `useDialog` focus handling, per-route error boundary, 429 messages (e6a1dfd); error `details` fix (5792544); DiffTree/RequestList/ResponseRulesModal tests (5431e19); lockfile fix (e499420). Now 763 backend + 414 frontend + 19 CLI tests.
+- **Uncommitted, in the working tree:** CI workflow (`.github/workflows/ci.yml`), coverage gate (`backend/jest.config.js`, `test:coverage`), and fixes for 6 `reviewer` findings with `backend/tests/integration/securityReview.integration.test.js` (12/13 pass; the URL-template host test still fails). Handoff plan: `docs/HANDOFF.md`.
+- Code0 Task 4 (human) still due before the final M13 fix commit.
 
 ## Next
 
@@ -52,4 +54,4 @@
 - Redaction applies to requests captured after it is set; body paths cannot apply to bodies that do not parse (or binary ones).
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.
-- `npm run seed` has no script yet (M13). See LIMITATIONS.md for product limitations.
+- `npm run seed` has no script yet (M13, still to do). See LIMITATIONS.md for product limitations.
