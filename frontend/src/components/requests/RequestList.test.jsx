@@ -23,6 +23,31 @@ describe('RequestList', () => {
     expect(onSelect).toHaveBeenCalledWith('b');
   });
 
+  it('renders paths and methods from senders as text, never as markup', () => {
+    const evil = [
+      {
+        id: 'x',
+        seq: 3,
+        method: 'POST',
+        path: '/<img src=x onerror=alert(1)>',
+        sizeBytes: 1,
+        receivedAt: new Date(),
+      },
+    ];
+    const { container } = render(<RequestList requests={evil} onSelect={() => {}} />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText(/<img src=x/)).toBeInTheDocument();
+  });
+
+  it('shows the sequence number of each request', () => {
+    render(<RequestList requests={reqs} onSelect={() => {}} />);
+    const rows = within(screen.getByRole('list', { name: 'Captured requests' })).getAllByRole(
+      'button',
+    );
+    expect(rows[0]).toHaveTextContent('#2');
+    expect(rows[1]).toHaveTextContent('#1');
+  });
+
   it('shows the hook URL when empty', () => {
     render(<RequestList requests={[]} hookUrl="http://x/hook/abc" onSelect={() => {}} />);
     expect(screen.getByText('Waiting for the first request')).toBeInTheDocument();

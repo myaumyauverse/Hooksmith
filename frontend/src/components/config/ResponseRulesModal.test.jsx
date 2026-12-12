@@ -117,6 +117,57 @@ describe('ResponseRulesModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/manage token/);
   });
 
+  it('requires a content type in type/subtype form', async () => {
+    const { user } = renderModal();
+    const type = screen.getByLabelText('Content type');
+    await user.clear(type);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Content type is required')).toBeInTheDocument();
+    await user.type(type, 'json');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/type\/subtype/)).toBeInTheDocument();
+    expect(type).toHaveAttribute('aria-invalid', 'true');
+    expect(updateBin).not.toHaveBeenCalled();
+  });
+
+  it('refuses a body over 100KB before sending it', async () => {
+    const { user } = renderModal();
+    const body = screen.getByLabelText('Body');
+    // fireEvent-free: paste is one input event, typing 100K characters would be slow.
+    await user.clear(body);
+    body.focus();
+    await user.paste('x'.repeat(100 * 1024 + 1));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Body must be at most 100KB')).toBeInTheDocument();
+    expect(updateBin).not.toHaveBeenCalled();
+  });
+
+  it('disables Save while saving, so a double click sends one request', async () => {
+    let finish;
+    updateBin.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { user, onSaved } = renderModal();
+    await user.click(screen.getByRole('button', { name: '500' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const saving = screen.getByRole('button', { name: 'Saving…' });
+    expect(saving).toBeDisabled();
+    await user.click(saving);
+    expect(updateBin).toHaveBeenCalledTimes(1);
+    finish({ bin: { response: { ...RESPONSE, status: 500 } } });
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows a rate-limit error with the wait time and keeps the form open', async () => {
+    updateBin.mockRejectedValue(
+      new ApiError(429, 'RATE_LIMITED', 'Too many requests. Try again in 20 seconds.', {}, 20),
+    );
+    const { user, onClose } = renderModal();
+    await user.click(screen.getByRole('button', { name: '500' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 20 seconds');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
   it('closes on Escape and on Cancel without saving', async () => {
     const { user, onClose } = renderModal();
     await user.keyboard('{Escape}');
