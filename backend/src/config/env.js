@@ -29,9 +29,21 @@ const schema = z.object({
   MAX_REQUESTS_CEILING: z.coerce.number().int().min(10).default(5000),
   // Comment line sent on idle live streams so proxies and load balancers do not close them.
   SSE_HEARTBEAT_MS: z.coerce.number().int().min(10).default(25000),
-  // Behind one reverse proxy (Render), trust its X-Forwarded-For so req.ip is the real sender.
-  // Off by default: without a proxy, trusting that header lets any caller fake its IP.
-  TRUST_PROXY: booleanString.default(false),
+  // How many reverse proxies sit in front of the app; Express then reads req.ip that many entries
+  // from the right of X-Forwarded-For. Render is 3 (Cloudflare, its load balancer, an internal hop).
+  // 0 by default: without a proxy, trusting that header lets any caller fake its IP.
+  // "true"/"false" are kept as 1/0 for single-proxy setups.
+  TRUST_PROXY: z
+    .string()
+    .transform((v) => (v === 'true' ? '1' : v === 'false' ? '0' : v))
+    .pipe(
+      z
+        .string()
+        .regex(/^\d+$/, 'must be a hop count (0-10), "true" or "false"')
+        .transform(Number)
+        .pipe(z.number().max(10, 'must be a hop count (0-10), "true" or "false"')),
+    )
+    .default(0),
 });
 
 /**

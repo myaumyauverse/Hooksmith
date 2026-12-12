@@ -28,7 +28,7 @@ Why not the whole app on Vercel: Vercel runs backend code as short-lived serverl
 
 4. **Apply.** The first build takes a few minutes. Done when the service shows "Live" and `https://<service>.onrender.com/api/health` returns `{"status":"ok","db":"up"}`.
 
-Set by the blueprint (no action): `NODE_ENV=production`, `TRUST_PROXY=true` (so `req.ip` is the real sender behind Render's proxy), `ALLOW_PRIVATE_TARGETS=false` (replay cannot reach private networks), `NODE_VERSION=20`. `PUBLIC_BASE_URL` is optional: it falls back to Render's own `RENDER_EXTERNAL_URL`, so hook URLs point at the backend. Every push to `main` redeploys.
+Set by the blueprint (no action): `NODE_ENV=production`, `TRUST_PROXY=3` (so `req.ip` is the real sender: Render puts Cloudflare, its load balancer and an internal hop in front of the app), `ALLOW_PRIVATE_TARGETS=false` (replay cannot reach private networks), `NODE_VERSION=20`. `PUBLIC_BASE_URL` is optional: it falls back to Render's own `RENDER_EXTERNAL_URL`, so hook URLs point at the backend. Every push to `main` redeploys.
 
 ## 3. Frontend on Vercel (≈2 min)
 

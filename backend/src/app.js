@@ -12,8 +12,9 @@ import { errorHandler } from './middleware/errorHandler.js';
 export const app = express();
 
 app.disable('x-powered-by');
-// One hop: Render's proxy. Never `true`, which would trust any client-supplied X-Forwarded-For chain.
-if (env.TRUST_PROXY) app.set('trust proxy', 1);
+// A fixed hop count, never `true`: `true` would take the leftmost X-Forwarded-For entry, which any
+// caller can write. With N hops, req.ip is the address the outermost trusted proxy saw.
+if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
 app.use(helmet());
 app.use(createHttpLogger(logger));
 app.use(routes);

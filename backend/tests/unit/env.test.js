@@ -80,19 +80,26 @@ describe('parseEnv', () => {
     });
   });
 
-  describe('TRUST_PROXY', () => {
-    it('defaults to false (never trust X-Forwarded-For without a proxy)', () => {
-      expect(parseEnv(base).TRUST_PROXY).toBe(false);
-      expect(parseEnv({ ...base, NODE_ENV: 'production' }).TRUST_PROXY).toBe(false);
+  describe('TRUST_PROXY (number of proxy hops in front of the app)', () => {
+    const hops = (v) => parseEnv({ ...base, TRUST_PROXY: v }).TRUST_PROXY;
+
+    it('defaults to 0 (never trust X-Forwarded-For without a proxy)', () => {
+      expect(parseEnv(base).TRUST_PROXY).toBe(0);
+      expect(parseEnv({ ...base, NODE_ENV: 'production' }).TRUST_PROXY).toBe(0);
     });
 
-    it('parses "true" and "false" as words', () => {
-      expect(parseEnv({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
-      expect(parseEnv({ ...base, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    it('takes a hop count (Render: Cloudflare + its load balancer + one more = 3)', () => {
+      expect(hops('3')).toBe(3);
+      expect(hops('0')).toBe(0);
     });
 
-    it('rejects anything else with the key named', () => {
-      expect(() => parseEnv({ ...base, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
+    it('keeps "true"/"false" as 1/0 for single-proxy setups', () => {
+      expect(hops('true')).toBe(1);
+      expect(hops('false')).toBe(0);
+    });
+
+    it('rejects words, negatives, fractions and absurd counts with the key named', () => {
+      for (const bad of ['yes', '-1', '1.5', '11']) expect(() => hops(bad)).toThrow(/TRUST_PROXY/);
     });
   });
 

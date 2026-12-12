@@ -15,8 +15,9 @@ services:
         value: '20'
       - key: NODE_ENV
         value: production
+      # Cloudflare -> Render load balancer -> internal hop -> app (checked against a live X-Forwarded-For).
       - key: TRUST_PROXY
-        value: 'true'
+        value: '3'
       - key: ALLOW_PRIVATE_TARGETS
         value: 'false'
       - key: LOG_LEVEL

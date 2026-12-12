@@ -111,3 +111,11 @@ Entry template:
 - Fix: `buildResponse` always sets `Content-Security-Policy: sandbox`, after custom headers, so every path that sends `response.headers` (normal, chaos and 503 answers) carries it. A sandboxed document gets an opaque origin, so it cannot reach the app's storage or cookies. The header is now reserved in `lib/headers.js` (PATCH refuses it, and a stored one is skipped) and in the UI's validation.
 - Regression test: `backend/tests/integration/simulation.integration.test.js` › `sandboxes every response so a bin page cannot run on the app origin` (failed before the fix); `backend/tests/unit/responseService.test.js` › `buildResponse headers`.
 - Commit: d75c0b2
+
+### Hosted backend recorded Render's internal IP as every sender's address
+
+- Found by: the M8.5 live check. A webhook sent with a forged `X-Forwarded-For: 6.6.6.6` was stored with IP `10.27.69.11` instead of the sender's public address.
+- Symptom: every captured request on Render showed the same private `10.x` address. The planned M13 rate limits would have treated all senders as one client.
+- Root cause: `TRUST_PROXY=true` mapped to Express `trust proxy = 1`, assuming one proxy. The live header was `6.6.6.6, <client>, <Cloudflare>, <Render LB>`, and the socket peer is a further internal hop, so the real client sits 3 trusted hops in.
+- Fix: `TRUST_PROXY` is now a hop count (0–10; `true`/`false` still mean 1/0), and `render.yaml` sets 3. Never `true` in Express, which would take the leftmost entry the caller controls.
+- Regression test: `backend/tests/unit/env.test.js` › `TRUST_PROXY (number of proxy hops in front of the app)`; `backend/tests/unit/trustProxy.test.js` (the captured Render chain: 3 hops → client, 1 hop → internal address).
