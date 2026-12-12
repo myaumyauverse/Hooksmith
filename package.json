@@ -10,7 +10,8 @@
   },
   "workspaces": [
     "backend",
-    "frontend"
+    "frontend",
+    "cli"
   ],
   "scripts": {
     "dev": "concurrently -n backend,frontend -c blue,magenta \"npm run dev -w backend --if-present\" \"npm run dev -w frontend --if-present\"",

@@ -1,0 +1,16 @@
+{
+  "name": "@hooksmith/cli",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Zero-dependency CLI to forward Hooksmith bin traffic to localhost",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "hooksmith": "./bin.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
