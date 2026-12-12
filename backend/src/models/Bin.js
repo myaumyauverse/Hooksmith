@@ -1,6 +1,6 @@
 // Why: a Bin is one webhook endpoint (/hook/:slug) plus everything that controls how it responds,
-// fails, retains and redacts. Owners prove control with a manage token; only its SHA-256 hash is stored.
-// Fields for deferred milestones (rules, vars, listenSeconds: M11/M15) are added when those land.
+// fails, retains, redacts and automates. Owners prove control with a manage token; only its SHA-256
+// hash is stored. (`listenSeconds` for M15 is added when that lands.)
 import mongoose from 'mongoose';
 
 const { Schema } = mongoose;
@@ -74,6 +74,66 @@ const signatureSchema = new Schema(
   { _id: false },
 );
 
+const conditionSchema = new Schema(
+  {
+    path: { type: String, required: true, trim: true },
+    op: {
+      type: String,
+      required: true,
+      enum: ['eq', 'neq', 'contains', 'startsWith', 'exists', 'gt', 'lt', 'in'],
+    },
+    value: { type: Schema.Types.Mixed, default: '' },
+  },
+  { _id: false },
+);
+
+const actionSchema = new Schema(
+  {
+    type: {
+      type: String,
+      required: true,
+      enum: ['respond', 'forward', 'http_request', 'notify'],
+    },
+    // respond
+    status: { type: Number, min: 200, max: 599 },
+    headers: { type: [headerSchema], default: undefined },
+    contentType: { type: String },
+    body: { type: String },
+    // forward
+    targetUrl: { type: String },
+    // http_request
+    url: { type: String },
+    method: { type: String },
+    // notify
+    provider: { type: String, enum: ['slack', 'discord', 'generic'] },
+    webhookUrl: { type: String },
+    message: { type: String },
+  },
+  { _id: false },
+);
+
+const ruleQueueSchema = new Schema(
+  {
+    concurrency: { type: Number, min: 1, max: 5, default: 1 },
+    ratePerMin: { type: Number, min: 1, max: 600, default: 60 },
+    maxRetries: { type: Number, min: 0, max: 8, default: 3 },
+  },
+  { _id: false },
+);
+
+const ruleSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    enabled: { type: Boolean, default: true },
+    match: { type: String, enum: ['all', 'any'], default: 'all' },
+    conditions: { type: [conditionSchema], default: [] },
+    actions: { type: [actionSchema], default: [] },
+    queue: { type: ruleQueueSchema, default: () => ({}) },
+  },
+  { _id: false },
+);
+
 const binSchema = new Schema(
   {
     // Random 8-hex id, or the custom alias when one was chosen (aliases are stored as the slug).
@@ -85,6 +145,13 @@ const binSchema = new Schema(
     retention: { type: retentionSchema, default: () => ({}) },
     redaction: { type: redactionSchema, default: () => ({}) },
     signature: { type: signatureSchema, default: () => ({}) },
+    rules: {
+      type: [ruleSchema],
+      default: [],
+      validate: [(v) => v.length <= 10, 'at most 10 rules per bin'],
+    },
+    // Per-bin variables ({{vars.name}}); write-only over the public API.
+    vars: { type: Map, of: String, default: () => new Map() },
     // Incremented atomically per hit; also the source of CapturedRequest.seq and chaos.failFirstN.
     requestCount: { type: Number, default: 0 },
     // null = never expires (retention.expiry 'never'); a TTL index ignores documents without a date.

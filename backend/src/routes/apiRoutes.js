@@ -20,8 +20,10 @@ import {
   updateRequestSchema,
   verifySignatureSchema,
 } from '../validators/requestSchemas.js';
+import { createRuleSchema, ruleParamsSchema, updateRuleSchema } from '../validators/ruleSchemas.js';
 import * as binController from '../controllers/binController.js';
 import * as requestController from '../controllers/requestController.js';
+import * as ruleController from '../controllers/ruleController.js';
 import * as streamController from '../controllers/streamController.js';
 
 export const apiRoutes = Router();
@@ -135,4 +137,30 @@ apiRoutes.delete(
   validate({ params: requestIdParamsSchema }),
   requireRequestManageToken,
   asyncHandler(requestController.deleteRequest),
+);
+
+// Automation rules (M11): all endpoints require the manage token so rule targets stay private.
+apiRoutes.get(
+  '/bins/:slug/rules',
+  validate({ params: slugParamsSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.listRules),
+);
+apiRoutes.post(
+  '/bins/:slug/rules',
+  validate({ params: slugParamsSchema, body: createRuleSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.createRule),
+);
+apiRoutes.patch(
+  '/bins/:slug/rules/:ruleId',
+  validate({ params: ruleParamsSchema, body: updateRuleSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.updateRule),
+);
+apiRoutes.delete(
+  '/bins/:slug/rules/:ruleId',
+  validate({ params: ruleParamsSchema }),
+  requireManageToken,
+  asyncHandler(ruleController.deleteRule),
 );

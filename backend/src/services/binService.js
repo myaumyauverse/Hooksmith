@@ -10,15 +10,23 @@ import { pruneBin } from './captureService.js';
 
 const slugExists = async (slug) => Boolean(await Bin.exists({ slug }));
 
-/** The shape clients see: never the manage token hash, never the signing secret itself. */
+/** The shape clients see: never the manage token hash, signing secret, rule targets, or vars. */
 export function toPublicBin(bin) {
   const obj = bin.toObject({ versionKey: false });
   delete obj.manageTokenHash; // select:false hides it on reads, but it is present on a just-created doc
-  const { _id, signature = {}, ...rest } = obj;
+  const { _id, signature = {}, rules = [], vars, ...rest } = obj;
   const { secret, ...signaturePublic } = signature;
+  const varKeys =
+    vars instanceof Map
+      ? [...vars.keys()]
+      : vars && typeof vars === 'object'
+        ? Object.keys(vars)
+        : [];
   return {
     id: String(_id),
     ...rest,
+    rulesCount: rules.length,
+    varKeys,
     signature: { ...signaturePublic, hasSecret: Boolean(secret) },
     hookUrl: `${env.PUBLIC_BASE_URL}/hook/${obj.slug}`,
   };
