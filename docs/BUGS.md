@@ -127,4 +127,4 @@ Entry template:
 - Root cause: the workspace keeps `filters` as `null` until a search is run. `ExportMenu` passes it to `exportUrl` → `toQueryParams({ filters: null })`. A default parameter (`filters = EMPTY_FILTERS`) only replaces `undefined`, so `null.q` threw. The page tests mocked `api/endpoints.js`, including `exportUrl`, so the real code never ran in a test.
 - Fix: `toQueryParams` uses `filters ??= EMPTY_FILTERS`. The workspace test now uses the real `exportUrl`. A new `App.smoke.test.jsx` renders the real app tree with the real API module and only the network faked. An `ErrorBoundary` in `main.jsx` shows the error and a Reload button instead of a blank page.
 - Regression test: `frontend/src/lib/requestFilters.test.js` › `treats null filters (no search yet) as no filters` (failed before the fix); `frontend/src/App.smoke.test.jsx` › `renders the workspace with the real API module`. With the old `requestFilters.js`, 21 workspace and smoke tests fail.
-- Commit: (this commit)
+- Commit: 0846129
