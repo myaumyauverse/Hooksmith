@@ -34,3 +34,4 @@
 ## From code review
 
 - **Working HTML pages from bins:** every hook response is sent with `Content-Security-Policy: sandbox` (see `docs/BUGS.md`), so an HTML reply opened in a browser cannot run JavaScript or submit forms. To allow that safely, serve `/hook/*` from a separate domain (e.g. `hooks.example.com`) so a bin's page never shares an origin with the app, then drop the sandbox for that domain only.
+- **Content-Security-Policy for the hosted frontend:** `vercel.json` sets basic security headers but no CSP yet, because `connect-src` must name the API origin, which differs per deployment. Generate the header at build time from `VITE_API_BASE_URL`.

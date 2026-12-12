@@ -4,6 +4,13 @@ Self-hostable webhook inspector, simulator and replay tool (MERN). Create a bin,
 
 > Full README (features, architecture, screenshots) arrives in M14. This is the v0.1.0 MVP quick start.
 
+## Live demo
+
+- App: _(Vercel URL, added after the first deploy)_
+- API: _(Render URL)_. The free backend sleeps when idle; the first request can take ~1 minute.
+
+Hosting guide: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Quick start
 
 Requirements: Node 20+, a MongoDB URI (Atlas or local Docker).

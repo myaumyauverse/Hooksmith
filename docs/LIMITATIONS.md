@@ -16,3 +16,11 @@
 - The held-connection caps (`MAX_HELD_CONNECTIONS`, `MAX_HELD_CONNECTIONS_PER_BIN`) are counted in memory per server process. With several instances behind a load balancer, each enforces its own caps (scale path: a shared counter in Redis).
 - A delayed response still in progress when the server shuts down is cut off once the forced-exit timer fires; the request itself is already stored.
 - Test webhooks and CORS preflights do not count toward "fail the first N"; chaos applies only to real hits on `/hook/:slug`.
+
+## Hosted demo (Render free + Vercel + Atlas free)
+
+- Render's free tier sleeps after ~15 minutes without traffic. The first request after that waits ~30–60s while it wakes, so a webhook sender with a short timeout may give up and retry.
+- Single instance only: the live stream hub and held-connection caps live in one process's memory (see above). Scaling out needs Redis pub/sub and a shared counter.
+- Only the production Vercel URL is in `CORS_ORIGIN`; Vercel preview deployments cannot call the API.
+- Atlas allows connections from any IP (`0.0.0.0/0`) because Render's free tier has no fixed outbound IP; access relies on the dedicated database user's strong password.
+- Hosted replay cannot reach `localhost` or private networks (`ALLOW_PRIVATE_TARGETS=false`). Forwarding to your own machine is the job of the planned CLI (M12); until then, run Hooksmith locally for that.
