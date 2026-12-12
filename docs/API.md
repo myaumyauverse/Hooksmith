@@ -88,7 +88,7 @@ Counted per client IP (`req.ip`, so `TRUST_PROXY` must be right when hosted), in
 | `/api/*` (not `/api/health`, live streams or preflights) | 300 / minute | `RATE_LIMIT_API_PER_MIN`  | `RATE_LIMITED`       |
 | `POST /api/bins`                                         | 20 / day     | `BIN_CREATE_PER_DAY`      | `BIN_CREATE_LIMITED` |
 
-A refused call gets `429` with `Retry-After` (seconds; exposed to the browser through CORS) and `details.retryAfterSec`. A webhook refused this way is **not stored**. `0` turns a limit off.
+A refused call gets `429` with `Retry-After` (seconds; exposed to the browser through CORS) (no `details`: that field is only ever a list of field errors). A webhook refused this way is **not stored**. `0` turns a limit off.
 
 Addresses in `BLOCKED_IPS` get `403 BLOCKED_IP` on every route, before any body is read.
 

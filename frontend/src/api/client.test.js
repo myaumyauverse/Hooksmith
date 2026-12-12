@@ -89,6 +89,14 @@ describe('request', () => {
   });
 });
 
+describe('ApiError', () => {
+  it('keeps details only when they are a list, so forms can always loop over them', () => {
+    expect(new ApiError(400, 'X', 'm', [{ path: 'a', message: 'b' }]).details).toHaveLength(1);
+    expect(new ApiError(429, 'X', 'm', { retryAfterSec: 5 }).details).toBeUndefined();
+    expect(new ApiError(500, 'X', 'm', 'text').details).toBeUndefined();
+  });
+});
+
 describe('formatWait', () => {
   it('uses the largest sensible unit, rounding up', () => {
     expect(formatWait(1)).toBe('1 second');

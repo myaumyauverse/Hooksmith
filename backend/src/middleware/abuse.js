@@ -33,7 +33,8 @@ export function rateLimit({
     const result = limiter.hit(key(req));
     if (result.allowed) return next();
     res.set('Retry-After', String(result.retryAfterSec));
-    return next(new AppError(429, code, message, { retryAfterSec: result.retryAfterSec }));
+    // No `details`: in this API it is always a list of field errors. Retry-After carries the wait.
+    return next(new AppError(429, code, message));
   }
   rateLimitMiddleware.limiter = limiter;
   return rateLimitMiddleware;

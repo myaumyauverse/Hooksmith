@@ -8,7 +8,8 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
-    this.details = details;
+    // Always a list of { path, message } (or undefined): forms loop over it to place field errors.
+    this.details = Array.isArray(details) ? details : undefined;
     /** Seconds to wait before trying again (from Retry-After on a 429), else null. */
     this.retryAfterSec = retryAfterSec;
   }

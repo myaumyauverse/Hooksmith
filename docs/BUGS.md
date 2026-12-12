@@ -164,3 +164,12 @@ Entry template:
 - Found by: the M12 review. `hooksmith listen` printed `Listening to <server>/h/<slug>`, but hook URLs are `/hook/<slug>`. The integration test asserted the wrong text, so it kept the bug in place.
 - Fix: print `/hook/<slug>`, correct the README example and the test.
 - Commit: 182cf8c
+
+### A rate-limit 429 broke form error handling
+
+- Found by: a new M13 component test (`ResponseRulesModal` › `shows a rate-limit error with the wait time…`) before the code shipped. It failed with `TypeError: object is not iterable` and no alert on screen.
+- Symptom: after the new limiter refused a save, the Response modal showed no error and stayed stuck; the same would happen in the Signature settings form.
+- Root cause: the 429 put `{ retryAfterSec }` in `error.details`, but everywhere else in the API `details` is a list of `{ path, message }` field errors, and the forms loop over it with `for…of`.
+- Fix: the 429 no longer sends `details` (the `Retry-After` header already carries the wait), and `ApiError` keeps `details` only when it is an array, so no future error shape can break the forms.
+- Regression test: `frontend/src/components/config/ResponseRulesModal.test.jsx` › `shows a rate-limit error with the wait time and keeps the form open`; `frontend/src/api/client.test.js` › `keeps details only when they are a list…`; `backend/tests/integration/hardening.integration.test.js` › `catcher: 429 + Retry-After…` (asserts the exact error body).
+- Commit: `fix: keep api error details a list so a 429 cannot break form errors`

@@ -39,7 +39,7 @@ describe('rate limits', () => {
     const res = await request(app).post(`/hook/${slug}`).send({ n: 3 });
     expect(res.status).toBe(429);
     expect(res.headers['retry-after']).toBe('45');
-    expect(res.body.error).toMatchObject({ code: 'RATE_LIMITED', details: { retryAfterSec: 45 } });
+    expect(res.body.error).toEqual({ code: 'RATE_LIMITED', message: expect.any(String) });
     expect(await CapturedRequest.countDocuments({ binSlug: slug })).toBe(2);
 
     c.advance(45_000);
