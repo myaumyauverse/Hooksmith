@@ -3,8 +3,9 @@ import { useClipboard } from '../../hooks/useClipboard.js';
 import { useToast } from '../../hooks/useToast.js';
 import Button from '../common/Button.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';
+import CopyMenu from './CopyMenu.jsx';
 
-export default function TopBar({ hookUrl, children }) {
+export default function TopBar({ hookUrl, slug, manageToken, children }) {
   const { copied, copy } = useClipboard();
   const { showToast } = useToast();
 
@@ -29,6 +30,7 @@ export default function TopBar({ hookUrl, children }) {
         <Button variant="secondary" onClick={handleCopy}>
           {copied ? 'Copied' : 'Copy'}
         </Button>
+        {slug && <CopyMenu hookUrl={hookUrl} slug={slug} manageToken={manageToken} />}
       </div>
       {children}
       <ThemeToggle />

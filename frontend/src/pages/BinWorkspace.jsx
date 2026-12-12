@@ -110,7 +110,7 @@ export default function BinWorkspace() {
 
   return (
     <AppShell bins={bins} currentSlug={slug}>
-      <TopBar hookUrl={bin.hookUrl}>
+      <TopBar hookUrl={bin.hookUrl} slug={slug} manageToken={manageToken}>
         <Button variant="secondary" onClick={() => setSharing(true)}>
           Share
         </Button>
