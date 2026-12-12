@@ -13,6 +13,7 @@
 
 - **M3 review fixes (after v0.1.0):** stop polling missing bins (404), poll-error banner, live relative times, copy-failure toast, memoised manage token; tests for workspace page, `useBin`, `TopBar`, toasts. Now 132 backend + 64 frontend tests.
 - **v0.1.1 (after manual browser test):** M3 click-through done in a real browser on Docker Mongo. Fixes from it: bin page retries after server errors (Retry button + every 5s), plain-language connection banner, one-line request logs with polls hidden, one-line message for a busy port. Now 142 backend + 70 frontend tests.
+- **M4:** `PATCH /api/bins/:slug` (manage token; partial update of name and response status, content type and body via dotted-path `$set`); `responseService.buildResponse` (pure, safe fallback) used by the catcher, which now records the status it actually sent. `ResponseRulesModal` (Basic tab: status with quick picks, content type with suggestions, body as text), browser-side validation matching the server, server field errors shown per field; Response button in the top bar shows the current reply and is disabled without the manage token. Now 175 backend + 96 frontend tests.
 
 ## In progress
 
@@ -20,11 +21,11 @@
 
 ## Next
 
-- M4: response configuration (`PATCH /api/bins/:slug`, `ResponseRulesModal`).
+- M5: simulation engine (response headers, CORS + preflight, delay/jitter with held-connection cap, chaos).
 
 ## Known limitations
 
-- `docs/API.md` covers only test-webhook so far; the M1/M2 endpoints still need entries.
+- `docs/API.md` covers test-webhook and `PATCH /api/bins/:slug`; the M1/M2 endpoints still need entries.
 - Polling, not SSE, until M6. Only the newest 50 requests are shown (no "load more" yet).
 - No rate limiting yet on the catcher or the test-webhook endpoint (planned with cross-cutting hardening).
 - Request listing returns full bodies (up to 1MB each); a lighter list view may be needed if the inbox feels slow.

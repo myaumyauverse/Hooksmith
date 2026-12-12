@@ -76,3 +76,11 @@ Entry template:
 - Decision and why: the trace showed an extra call with no arguments. `beforeEach(() => getBin.mockReset())` returns the mock (`mockReset()` returns `this`), and Vitest runs a function returned from `beforeEach` as a teardown, so it called `getBin()` after each test. The fix is a block body, `beforeEach(() => { getBin.mockReset(); })`, with a comment. A grep found no other expression-bodied `beforeEach` in the frontend.
 - Proof: `frontend/src/hooks/useBin.test.js` passes; all 3 tests failed with the expression body.
 - Commit: 239b4af
+
+### Partial config updates that keep every other setting
+
+- Why it's hard: `PATCH /api/bins/:slug` takes only the fields that change. The direct version, `$set: { response: req.body.response }`, replaces the whole `response` subdocument, so changing the status quietly resets the body, content type, and the CORS, delay and jitter settings that M5 adds. The same field also needs a guard of its own: `contentType` goes into a response header on every catcher reply, so a stored CR/LF would inject headers into every webhook response.
+- Options considered: (1) load the bin, merge in JS, `save()` (two round trips, and a race between concurrent edits overwrites one of them); (2) replace the whole subdocument and require clients to send every field (fragile, and breaks as M5 adds fields); (3) flatten the patch into dotted paths (`response.status`) for one atomic `$set` with `runValidators`.
+- Decision and why: (3). One atomic update, only the sent keys change, and it keeps working as later milestones add fields. The zod schema rejects unknown keys and empty updates, and limits `contentType` to `type/subtype` with optional `; key=value` params. `responseService.buildResponse` also falls back to a safe default for anything invalid already stored, so the catcher never throws while building its reply.
+- Proof: `backend/tests/integration/bins.integration.test.js` ("changes only the fields sent": name, body, content type and `cors` survive a status-only PATCH); `backend/tests/unit/binSchemas.test.js` and `responseService.test.js` (CR/LF content types rejected and ignored).
+- Commit: 2fc80de
