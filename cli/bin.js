@@ -2,6 +2,7 @@
 // Why: CLI entry point for `hooksmith listen`, parsing flags and streaming bin traffic from SSE.
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { formatForwardLine, forwardRequest } from './src/forwarder.js';
 import { connectSse, FatalSseError } from './src/sseClient.js';
 
 const DEFAULT_SERVER = 'http://localhost:5000';
@@ -151,49 +152,75 @@ export function buildStreamUrl(server, slug) {
 export async function runListen(options, deps = {}) {
   const {
     fetchImpl = fetch,
+    forwardFetchImpl = fetchImpl,
     signal,
     stdout = process.stdout,
     stderr = process.stderr,
-    onRequest,
+    onResult,
     sleepImpl,
+    timeoutMs,
   } = deps;
 
   const streamUrl = buildStreamUrl(options.server, options.slug);
+  let pendingForward = Promise.resolve();
 
-  await connectSse({
-    url: streamUrl,
-    fetchImpl,
-    signal,
-    sleepImpl,
-    onOpen: ({ lastEventId }) => {
-      const suffix = lastEventId ? ` (resumed from #${lastEventId})` : '';
-      stdout.write(
-        `Listening to ${options.server}/h/${options.slug} -> ${options.forward}${options.pathPrefix}${suffix}\n`,
-      );
-    },
-    onReconnect: ({ attempt, delayMs }) => {
-      stderr.write(`SSE disconnected; reconnecting in ${delayMs}ms (attempt ${attempt})...\n`);
-    },
-    onError: (err) => {
-      stderr.write(`Stream error: ${err.message}\n`);
-    },
-    onEvent: (evt) => {
-      if (evt.event !== 'request') return;
-      let captured;
-      try {
-        captured = JSON.parse(evt.data);
-      } catch {
-        stderr.write('Skipping malformed request event payload\n');
-        return;
-      }
-      if (onRequest) {
-        onRequest(captured, options);
-      } else {
-        const path = captured.path || '/';
-        stdout.write(`${captured.method || 'GET'} ${path}  (#${captured.seq ?? '?'})\n`);
-      }
-    },
-  });
+  const handleCaptured = (captured) => {
+    pendingForward = pendingForward
+      .then(async () => {
+        if (signal?.aborted) return;
+        const result = await forwardRequest(captured, {
+          forward: options.forward,
+          pathPrefix: options.pathPrefix,
+          timeoutMs,
+          fetchImpl: forwardFetchImpl,
+          signal,
+        });
+        if (onResult) {
+          onResult(result, captured);
+        } else if (result.ok) {
+          stdout.write(`${formatForwardLine(result)}\n`);
+        } else {
+          stderr.write(`${formatForwardLine(result)}\n`);
+        }
+      })
+      .catch((err) => {
+        stderr.write(`Forward error: ${err.message}\n`);
+      });
+  };
+
+  try {
+    await connectSse({
+      url: streamUrl,
+      fetchImpl,
+      signal,
+      sleepImpl,
+      onOpen: ({ lastEventId }) => {
+        const suffix = lastEventId ? ` (resumed from #${lastEventId})` : '';
+        stdout.write(
+          `Listening to ${options.server}/h/${options.slug} -> ${options.forward}${options.pathPrefix}${suffix}\n`,
+        );
+      },
+      onReconnect: ({ attempt, delayMs }) => {
+        stderr.write(`SSE disconnected; reconnecting in ${delayMs}ms (attempt ${attempt})...\n`);
+      },
+      onError: (err) => {
+        stderr.write(`Stream error: ${err.message}\n`);
+      },
+      onEvent: (evt) => {
+        if (evt.event !== 'request') return;
+        let captured;
+        try {
+          captured = JSON.parse(evt.data);
+        } catch {
+          stderr.write('Skipping malformed request event payload\n');
+          return;
+        }
+        handleCaptured(captured);
+      },
+    });
+  } finally {
+    await pendingForward;
+  }
 }
 
 async function main() {
