@@ -2,6 +2,7 @@
 // the bin's configured response, after the configured delay. Chaos joins this pipeline later in M5.
 import * as captureService from '../services/captureService.js';
 import { computeDelay, sleep } from '../lib/delay.js';
+import { heldConnections } from '../lib/heldConnections.js';
 import { buildPreflightHeaders, buildResponse, isPreflight } from '../services/responseService.js';
 
 const toIncoming = (req) => ({
@@ -16,20 +17,19 @@ const toIncoming = (req) => ({
 });
 
 /**
- * Waits ms unless the caller disconnects first. res 'close' fires when the connection goes away;
- * req 'close' would not do, since Node emits it as soon as the request body has been read.
- * @returns {Promise<boolean>} false when the caller is gone and nothing should be sent
+ * An AbortSignal that fires when the caller's connection goes away. res 'close' is the right event:
+ * req 'close' would not do, since Node emits it as soon as the request body has been read. Taken
+ * before any await, so a hang-up during the DB write is not missed; done() removes the listener.
  */
-async function holdFor(res, ms) {
+function watchHangUp(res) {
   const controller = new AbortController();
   const onClose = () => controller.abort();
   res.once('close', onClose);
-  try {
-    return await sleep(ms, controller.signal);
-  } finally {
-    res.off('close', onClose);
-  }
+  return { signal: controller.signal, done: () => res.off('close', onClose) };
 }
+
+// How long a shed caller should wait before retrying: held responses last at most 30s.
+export const HELD_RETRY_AFTER_S = 5;
 
 export async function catchHook(req, res) {
   const { bin } = res.locals;
@@ -45,11 +45,41 @@ export async function catchHook(req, res) {
 
   const response = buildResponse(bin);
   const delayMs = computeDelay(bin.response ?? {});
-  // Stored before the delay, so the request shows up in the inbox while the caller is still waiting.
-  await captureService.storeRequest(bin, incoming, seq, {
-    responseStatus: response.status,
-    responseLatencyMs: delayMs,
-  });
-  if (delayMs > 0 && !(await holdFor(res, delayMs))) return;
-  res.status(response.status).set(response.headers).type(response.contentType).send(response.body);
+
+  // Only a delayed response holds a socket open, so only those take a slot.
+  const release = delayMs > 0 ? heldConnections.acquire(bin.slug) : null;
+  if (delayMs > 0 && !release) {
+    // Still captured: the sender did deliver this webhook, it just is not being held.
+    await captureService.storeRequest(bin, incoming, seq, { responseStatus: 503 });
+    res
+      .status(503)
+      .set(response.headers)
+      .set('Retry-After', String(HELD_RETRY_AFTER_S))
+      .json({
+        error: {
+          code: 'TOO_MANY_HELD_CONNECTIONS',
+          message: 'Too many delayed responses are open right now, retry shortly',
+        },
+      });
+    return;
+  }
+
+  const hangUp = watchHangUp(res);
+  try {
+    // Stored before the delay, so the request shows up in the inbox while the caller is still waiting.
+    await captureService.storeRequest(bin, incoming, seq, {
+      responseStatus: response.status,
+      responseLatencyMs: delayMs,
+    });
+    // sleep returns false at once if the caller already hung up; nothing is sent then.
+    if (delayMs > 0 && !(await sleep(delayMs, hangUp.signal))) return;
+    res
+      .status(response.status)
+      .set(response.headers)
+      .type(response.contentType)
+      .send(response.body);
+  } finally {
+    hangUp.done();
+    release?.();
+  }
 }

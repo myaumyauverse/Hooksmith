@@ -4,6 +4,8 @@ import request from 'supertest';
 import { describe, it, expect } from '@jest/globals';
 import { app } from '../../src/app.js';
 import { CapturedRequest } from '../../src/models/CapturedRequest.js';
+import { env } from '../../src/config/env.js';
+import { heldConnections } from '../../src/lib/heldConnections.js';
 import { useTestDB } from '../helpers/testApp.js';
 import { createTestBin } from '../helpers/factories.js';
 
@@ -108,5 +110,50 @@ describe('response delay', () => {
     expect((await patch({ response: { delayMs: 30_001 } })).status).toBe(400);
     expect((await patch({ response: { jitterPct: 51 } })).status).toBe(400);
     expect((await patch({ response: { delayMs: 30_000, jitterPct: 50 } })).status).toBe(200);
+  });
+});
+
+describe('held-connection cap', () => {
+  const waitFor = async (check, ms = 1000) => {
+    const until = Date.now() + ms;
+    while (!check()) {
+      if (Date.now() > until) throw new Error('condition not met in time');
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  };
+
+  it('sheds the request over the per-bin cap with 503 and Retry-After, and still captures it', async () => {
+    const slug = await configuredBin({ response: { delayMs: 1500 } });
+    const cap = env.MAX_HELD_CONNECTIONS_PER_BIN;
+    const held = Array.from({ length: cap }, () =>
+      request(app)
+        .post(`/hook/${slug}`)
+        .then((r) => r),
+    );
+    await waitFor(() => heldConnections.count(slug).bin === cap, 1200);
+
+    const shed = await request(app).post(`/hook/${slug}`).send({ late: true });
+    expect(shed.status).toBe(503);
+    expect(shed.headers['retry-after']).toBe('5');
+    expect(shed.body.error.code).toBe('TOO_MANY_HELD_CONNECTIONS');
+    expect((await latest(slug)).responseStatus).toBe(503);
+
+    const results = await Promise.all(held);
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    expect(heldConnections.count(slug).bin).toBe(0);
+  });
+
+  it('frees the slot as soon as the caller hangs up mid-delay', async () => {
+    const slug = await configuredBin({ response: { delayMs: 5000 } });
+    const aborted = request(app).post(`/hook/${slug}`).timeout(150);
+    await expect(aborted).rejects.toThrow();
+    // Well before the 5s delay would have ended.
+    await waitFor(() => heldConnections.count(slug).bin === 0, 500);
+  });
+
+  it('does not take a slot for undelayed responses', async () => {
+    const slug = await configuredBin({ response: { status: 201 } });
+    await request(app).post(`/hook/${slug}`).expect(201);
+    expect(heldConnections.count(slug)).toEqual({ total: 0, bin: 0 });
   });
 });
