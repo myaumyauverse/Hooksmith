@@ -1,0 +1,28 @@
+# Render blueprint for the Hooksmith backend (one long-running Node process: SSE, held connections).
+# Secrets are `sync: false`: Render asks for them in the dashboard; they are never committed.
+services:
+  - type: web
+    name: hooksmith-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start -w backend
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: '20'
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: ALLOW_PRIVATE_TARGETS
+        value: 'false'
+      - key: LOG_LEVEL
+        value: info
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      # PUBLIC_BASE_URL is optional: it falls back to Render's RENDER_EXTERNAL_URL.
