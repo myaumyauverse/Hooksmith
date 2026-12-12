@@ -20,3 +20,6 @@ export const clearRequests = (slug, manageToken) =>
 
 export const sendTestWebhook = (slug, preset) =>
   request(`/api/bins/${enc(slug)}/test-webhook`, { method: 'POST', body: { preset } });
+
+export const updateBin = (slug, patch, manageToken) =>
+  request(`/api/bins/${enc(slug)}`, { method: 'PATCH', body: patch, manageToken });

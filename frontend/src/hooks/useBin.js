@@ -1,7 +1,7 @@
 // Why: loads the bin's public config once per slug; a 404 is kept as its own state so the page can
 // say "bin not found or expired" instead of a generic error. Other failures (server down, network) are
 // retried every BIN_RETRY_MS, so the page recovers by itself when the backend comes back; retry() lets
-// the user try at once. A 404 is final and never retried.
+// the user try at once. A 404 is final and never retried. setBin replaces the bin after a config save.
 import { useCallback, useEffect, useState } from 'react';
 import { getBin } from '../api/endpoints.js';
 
@@ -36,5 +36,8 @@ export function useBin(slug) {
     };
   }, [slug, attempt, retry]);
 
-  return { ...state, notFound: state.error?.status === 404, retry };
+  // After a successful save the server returns the updated bin; use it instead of loading again.
+  const setBin = useCallback((bin) => setState((s) => ({ ...s, bin })), []);
+
+  return { ...state, notFound: state.error?.status === 404, retry, setBin };
 }

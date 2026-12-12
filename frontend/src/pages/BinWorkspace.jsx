@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { findLocalBin } from '../hooks/useLocalBins.js';
+import { useToast } from '../hooks/useToast.js';
 import TopBar from '../components/layout/TopBar.jsx';
 import InboxActions from '../components/layout/InboxActions.jsx';
+import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
 import SplitPane from '../components/layout/SplitPane.jsx';
 import RequestList from '../components/requests/RequestList.jsx';
 import RequestInspector from '../components/requests/RequestInspector.jsx';
@@ -15,11 +17,14 @@ import NotFound from './NotFound.jsx';
 
 export default function BinWorkspace() {
   const { slug } = useParams();
-  const { bin, loading, error, notFound, retry } = useBin(slug);
+  const { bin, loading, error, notFound, retry, setBin } = useBin(slug);
   const inbox = useRequests(slug, { enabled: Boolean(bin) });
   const [selectedId, setSelectedId] = useState(null);
   // Read once per bin, not on every render (polls re-render the page every 2s).
   const manageToken = useMemo(() => findLocalBin(slug)?.manageToken, [slug]);
+  const [editingResponse, setEditingResponse] = useState(false);
+  const closeResponse = useCallback(() => setEditingResponse(false), []);
+  const { showToast } = useToast();
 
   if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
   if (loading) {
@@ -46,6 +51,21 @@ export default function BinWorkspace() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar hookUrl={bin.hookUrl}>
+        <Button
+          variant="secondary"
+          onClick={() => setEditingResponse(true)}
+          disabled={!manageToken}
+          title={
+            manageToken
+              ? 'Change what this bin sends back'
+              : 'Only the browser that created this bin can change its response'
+          }
+        >
+          Response{' '}
+          <span data-testid="response-summary" className="font-mono text-xs text-slate-500">
+            → {bin.response?.status ?? 200} {bin.response?.contentType ?? 'application/json'}
+          </span>
+        </Button>
         <InboxActions
           slug={slug}
           manageToken={manageToken}
@@ -78,6 +98,18 @@ export default function BinWorkspace() {
           )
         }
       />
+      {editingResponse && (
+        <ResponseRulesModal
+          slug={slug}
+          manageToken={manageToken}
+          response={bin.response}
+          onClose={closeResponse}
+          onSaved={(updated) => {
+            setBin(updated);
+            showToast('Response saved', 'success');
+          }}
+        />
+      )}
     </div>
   );
 }

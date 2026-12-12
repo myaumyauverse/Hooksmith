@@ -5,13 +5,20 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import BinWorkspace from './BinWorkspace.jsx';
 import { ToastProvider } from '../components/common/Toast.jsx';
 import { STORAGE_KEY } from '../hooks/useLocalBins.js';
-import { clearRequests, getBin, listRequests, sendTestWebhook } from '../api/endpoints.js';
+import {
+  clearRequests,
+  getBin,
+  listRequests,
+  sendTestWebhook,
+  updateBin,
+} from '../api/endpoints.js';
 
 vi.mock('../api/endpoints.js', () => ({
   getBin: vi.fn(),
   listRequests: vi.fn(),
   sendTestWebhook: vi.fn(),
   clearRequests: vi.fn(),
+  updateBin: vi.fn(),
 }));
 
 const BIN = { slug: 'abc', hookUrl: 'http://localhost:5000/hook/abc' };
@@ -121,5 +128,30 @@ describe('BinWorkspace', () => {
     await user.click(screen.getByRole('tab', { name: /Headers/ }));
     await user.click(row);
     expect(getItem.mock.calls.filter(([k]) => k === STORAGE_KEY)).toHaveLength(1);
+  });
+
+  it('disables the Response button without a manage token', async () => {
+    renderWorkspace();
+    const button = await screen.findByRole('button', { name: /^Response/ });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', expect.stringMatching(/Only the browser/));
+  });
+
+  it('saves the response and shows the new summary without reloading the bin', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ slug: 'abc', manageToken: 'tok' }]));
+    updateBin.mockResolvedValue({
+      bin: { ...BIN, response: { status: 500, contentType: 'text/plain', body: 'down' } },
+    });
+    const user = renderWorkspace();
+    expect(await screen.findByTestId('response-summary')).toHaveTextContent('200 application/json');
+    await user.click(screen.getByRole('button', { name: /^Response/ }));
+    await user.click(screen.getByRole('button', { name: '500' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('response-summary')).toHaveTextContent('500 text/plain'),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Response saved')).toBeInTheDocument();
+    expect(getBin).toHaveBeenCalledTimes(1);
   });
 });
