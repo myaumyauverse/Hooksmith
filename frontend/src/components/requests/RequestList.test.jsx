@@ -61,4 +61,11 @@ describe('RequestList', () => {
       vi.useRealTimers();
     }
   });
+
+  it('notes the polling fallback, but says nothing when live', () => {
+    const { rerender } = render(<RequestList requests={reqs} mode="live" onSelect={() => {}} />);
+    expect(screen.queryByText('Updates every few seconds')).not.toBeInTheDocument();
+    rerender(<RequestList requests={reqs} mode="polling" onSelect={() => {}} />);
+    expect(screen.getByText('Updates every few seconds')).toBeInTheDocument();
+  });
 });
