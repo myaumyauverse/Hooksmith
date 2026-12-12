@@ -30,3 +30,7 @@
 ## From manual testing
 
 - **Show and import the manage token:** a "Show manage token" (copy) action for the browser that owns a bin, and an "Import manage token" field on the bin page or Landing that checks the token against the server and saves it to `hooksmith.bins`. Lets the owner manage a bin from a second browser or recover after clearing site data. Today the token lives only in the creating browser's localStorage (see the Forget-warning entry in `docs/BUGS.md`). Needs a cheap token check (e.g. `HEAD`/`GET` with `X-Manage-Token`) so a wrong token is rejected before it is saved.
+
+## From code review
+
+- **Working HTML pages from bins:** every hook response is sent with `Content-Security-Policy: sandbox` (see `docs/BUGS.md`), so an HTML reply opened in a browser cannot run JavaScript or submit forms. To allow that safely, serve `/hook/*` from a separate domain (e.g. `hooks.example.com`) so a bin's page never shares an origin with the app, then drop the sandbox for that domain only.
