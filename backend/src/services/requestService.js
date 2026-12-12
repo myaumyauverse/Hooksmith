@@ -10,6 +10,7 @@ import { AppError } from '../lib/AppError.js';
 import { buildCurl } from '../lib/curlBuilder.js';
 import { buildRequestFilter } from '../lib/requestFilter.js';
 import { expiresAtFor } from '../lib/retention.js';
+import { HAR_CREATOR, csvHeader, csvRow, harEntry } from '../lib/exporters.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { findActiveBin } from './binService.js';
 import { diffRequests } from './diffService.js';
@@ -152,4 +153,57 @@ export async function deleteRequest(captured, bin) {
   const id = String(captured._id);
   requestEvents.publish(bin.slug, { event: 'deleted', data: { id } });
   return { deleted: 1, id };
+}
+
+export const EXPORT_FORMATS = ['json', 'csv', 'har'];
+// A bin holds at most 5000 requests (retention.maxRequests), plus any pinned ones.
+export const EXPORT_MAX = 10_000;
+const EXPORT_TYPES = {
+  json: 'application/json; charset=utf-8',
+  csv: 'text/csv; charset=utf-8',
+  har: 'application/json; charset=utf-8',
+};
+
+/**
+ * Export of the requests matching the list filters, as chunks of text to stream. Free for everyone
+ * (webhook.site puts CSV export behind a paid plan). Rows come from a database cursor one at a time,
+ * so a bin of large bodies is never loaded into memory at once.
+ * @returns {Promise<{ filename: string, contentType: string, chunks: AsyncGenerator<string> }>}
+ */
+export async function exportRequests(slug, format, query = {}) {
+  const bin = await findActiveBin(slug);
+  const { filter, sort } = buildRequestFilter(bin.slug, query);
+  const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+  const cursor = () =>
+    CapturedRequest.find(filter)
+      .sort(sort)
+      .limit(EXPORT_MAX)
+      .maxTimeMS(QUERY_MAX_MS * 5)
+      .lean()
+      .cursor();
+
+  async function* chunks() {
+    if (format === 'csv') {
+      yield csvHeader();
+      for await (const doc of cursor()) yield csvRow(doc);
+      return;
+    }
+    const har = format === 'har';
+    yield har
+      ? `{"log":{"version":"1.2","creator":${JSON.stringify(HAR_CREATOR)},"entries":[`
+      : '[';
+    let first = true;
+    for await (const doc of cursor()) {
+      const item = har ? harEntry(doc, env.PUBLIC_BASE_URL) : toPublicRequest(doc);
+      yield `${first ? '' : ','}\n${JSON.stringify(item)}`;
+      first = false;
+    }
+    yield har ? '\n]}}\n' : '\n]\n';
+  }
+
+  return {
+    filename: `hooksmith-${bin.slug}-${stamp}.${format}`,
+    contentType: EXPORT_TYPES[format],
+    chunks: chunks(),
+  };
 }

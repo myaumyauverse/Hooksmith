@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate.js';
 import { requireManageToken, requireRequestManageToken } from '../middleware/requireManageToken.js';
 import {
   createBinSchema,
+  exportQuerySchema,
   listRequestsQuerySchema,
   slugParamsSchema,
   testWebhookSchema,
@@ -70,6 +71,12 @@ apiRoutes.get(
   '/bins/:slug/requests',
   validate({ params: slugParamsSchema, query: listRequestsQuerySchema }),
   asyncHandler(requestController.listRequests),
+);
+// Free export (JSON, CSV, HAR) of what the list shows: public like the list, same filters.
+apiRoutes.get(
+  '/bins/:slug/export',
+  validate({ params: slugParamsSchema, query: exportQuerySchema }),
+  asyncHandler(requestController.exportRequests),
 );
 apiRoutes.delete(
   '/bins/:slug/requests',

@@ -162,6 +162,11 @@ export const listRequestsQuerySchema = z.object({
   ...requestFilterFields,
 });
 
+export const exportQuerySchema = z.object({
+  format: z.enum(['json', 'csv', 'har']).default('json'),
+  ...requestFilterFields,
+});
+
 // Only a preset name: the target is always the bin itself, never a caller-supplied URL.
 export const testWebhookSchema = z.strictObject({
   preset: z.enum(PRESET_NAMES).default('stripe'),

@@ -48,6 +48,17 @@ curl -X DELETE http://localhost:5000/api/requests/$ID -H "X-Manage-Token: $TOKEN
 
 Returns `{ request }` / `{ deleted: 1, id }`. Open live streams get an `updated` or `deleted` event.
 
+## Export (free): JSON, CSV, HAR
+
+`GET /api/bins/:slug/export?format=json|csv|har` plus any list filter (`q`, `method`, `status`, `since`, `until`, `pinned`, `tag`, `sort`). Public like the list. Downloads as an attachment; rows are streamed, up to 10 000.
+
+```bash
+curl -OJ "http://localhost:5000/api/bins/my-bin/export?format=csv&method=POST"
+```
+
+- **CSV:** UTF-8 with BOM (opens in Excel), one row per request, headers and query as JSON. Any text cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`, so a spreadsheet shows it as text instead of running it as a formula.
+- **HAR 1.2:** opens in browser dev tools and HAR viewers; the request is what the sender sent, the response has the status Hooksmith answered.
+
 ## Check a manage token (share links)
 
 `GET /api/bins/:slug/manage` with `X-Manage-Token`. Used by the UI before it saves a token from an edit link (`/b/<slug>#manage=<token>`). The fragment is never sent to a server; the UI sends the token only in this header.
