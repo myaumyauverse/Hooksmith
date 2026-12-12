@@ -102,3 +102,12 @@ Entry template:
 - Fix: `confirmForget` asks first, saying the bin stays live and that it can no longer be changed from this browser; cancelling keeps the entry. The button's tooltip says it does not delete the bin. A real Delete stays planned for M13.
 - Regression test: `frontend/src/pages/Landing.test.jsx` › `warns before forgetting and keeps the bin when cancelled` and `explains on hover that Forget does not delete the bin` (both failed before the fix), plus `forgets the bin once confirmed`.
 - Commit: 8a7ef24
+
+### A bin's response could run script on the app's own origin
+
+- Found by: `/review` of M7. Templating made it reachable by anyone who can send a link, not just the bin owner.
+- Symptom: a bin set to `text/html` is served from the same origin as the UI (always through the Vite proxy in dev, and in any single-origin deployment). It could also replace helmet's CSP with its own `Content-Security-Policy` custom header. Its page could then read `localStorage`, which holds the manage token of every bin the visitor created. With M7, a `text/html` bin that echoes `{{request.query.x}}` reflects whatever a crafted link puts there. Even under helmet's `script-src 'self'`, the page could load `<script src="/hook/other-bin">`, since a second bin is the same origin.
+- Root cause: catcher responses are content chosen by users and senders, but they were served as ordinary documents of the app's origin, and the CSP header was not on the reserved list.
+- Fix: `buildResponse` always sets `Content-Security-Policy: sandbox`, after custom headers, so every path that sends `response.headers` (normal, chaos and 503 answers) carries it. A sandboxed document gets an opaque origin, so it cannot reach the app's storage or cookies. The header is now reserved in `lib/headers.js` (PATCH refuses it, and a stored one is skipped) and in the UI's validation.
+- Regression test: `backend/tests/integration/simulation.integration.test.js` › `sandboxes every response so a bin page cannot run on the app origin` (failed before the fix); `backend/tests/unit/responseService.test.js` › `buildResponse headers`.
+- Commit: d75c0b2
