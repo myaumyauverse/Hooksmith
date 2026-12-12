@@ -9,13 +9,13 @@ import CurlView from './CurlView.jsx';
 
 const BINARY_PREVIEW_CHARS = 2000;
 const pre =
-  'overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-sm whitespace-pre-wrap text-slate-100';
+  'overflow-x-auto rounded-md bg-code p-3 font-mono text-sm whitespace-pre-wrap text-code-fg';
 
 function BinaryBody({ rawBody, contentType }) {
   const truncated = rawBody.length > BINARY_PREVIEW_CHARS;
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-600 dark:text-slate-400">
+      <p className="text-sm text-slate-600">
         Binary body ({contentType || 'unknown type'}), shown as base64
         {truncated ? ', truncated' : ''}.
       </p>
@@ -31,9 +31,7 @@ function PrettyBody({ request, json }) {
   return (
     <div className="space-y-3">
       {contentType.includes('json') && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
-          Body is not valid JSON; showing it as received.
-        </p>
+        <p className="text-sm text-amber-700">Body is not valid JSON; showing it as received.</p>
       )}
       {isForm && parsedBody && <HeadersTable data={parsedBody} />}
       <pre className={pre}>{rawBody}</pre>
@@ -59,7 +57,7 @@ export default function BodyViewer({ request, slug }) {
       <div
         role="group"
         aria-label="Body view"
-        className="inline-flex rounded-md border border-slate-300 dark:border-slate-700"
+        className="inline-flex rounded-md border border-slate-300"
       >
         {views.map((name) => (
           <button
@@ -68,9 +66,7 @@ export default function BodyViewer({ request, slug }) {
             aria-pressed={view === name}
             onClick={() => setView(name)}
             className={`px-3 py-1 text-xs first:rounded-l-md last:rounded-r-md ${
-              view === name
-                ? 'bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-900'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+              view === name ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             {name}

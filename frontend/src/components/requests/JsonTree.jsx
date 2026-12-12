@@ -5,9 +5,9 @@ import { buildJsonTree } from '../../lib/jsonTree.js';
 import CopyText from '../common/CopyText.jsx';
 
 const VALUE_CLASS = {
-  string: 'text-emerald-700 dark:text-emerald-400',
-  number: 'text-sky-700 dark:text-sky-400',
-  boolean: 'text-violet-700 dark:text-violet-400',
+  string: 'text-emerald-700',
+  number: 'text-sky-700',
+  boolean: 'text-violet-700',
   null: 'text-slate-400',
 };
 const OPEN_DEPTH = 2;
@@ -15,7 +15,7 @@ const OPEN_DEPTH = 2;
 function Key({ node }) {
   if (node.key === null) return null;
   return (
-    <span className="text-slate-600 dark:text-slate-300">
+    <span className="text-slate-600">
       {typeof node.key === 'number' ? node.key : `"${node.key}"`}
       <span className="text-slate-400">: </span>
     </span>
@@ -44,7 +44,7 @@ function TreeNode({ node, depth }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="rounded text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+        className="rounded text-left hover:bg-slate-100"
       >
         <span aria-hidden="true" className="inline-block w-3 text-slate-400">
           {open ? '▾' : '▸'}
@@ -57,7 +57,7 @@ function TreeNode({ node, depth }) {
       </button>
       {open && (
         <>
-          <ul className="ml-4 border-l border-slate-200 pl-2 dark:border-slate-700">
+          <ul className="ml-4 border-l border-slate-200 pl-2">
             {node.children.map((c) => (
               <TreeNode key={c.path} node={c} depth={depth + 1} />
             ))}
@@ -82,7 +82,7 @@ export default function JsonTree({ value, maxDepth, maxNodes }) {
     [value, maxDepth, maxNodes],
   );
   return (
-    <div className="overflow-x-auto rounded-md border border-slate-200 bg-white p-3 font-mono text-sm dark:border-slate-700 dark:bg-slate-950">
+    <div className="overflow-x-auto rounded-md border border-slate-200 bg-white p-3 font-mono text-sm">
       <ul aria-label="JSON body">
         <TreeNode node={tree.root} depth={0} />
       </ul>

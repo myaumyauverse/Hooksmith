@@ -47,12 +47,12 @@ export default function GettingStarted({ slug, hookUrl, onSent }) {
         <h2 id="gs-title" className="text-lg font-semibold">
           Send your first request
         </h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-1 text-sm text-slate-600">
           Anything sent to this URL, with any method or path after it, shows up here instantly.
         </p>
         <code
           data-testid="gs-hook-url"
-          className="mt-3 block rounded bg-slate-100 px-3 py-2 font-mono text-sm break-all dark:bg-slate-800"
+          className="mt-3 block rounded bg-slate-100 px-3 py-2 font-mono text-sm break-all"
         >
           {hookUrl}
         </code>
@@ -68,9 +68,7 @@ export default function GettingStarted({ slug, hookUrl, onSent }) {
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={`rounded-t px-3 py-1 text-sm ${
-                tab === id
-                  ? 'bg-slate-900 text-white dark:bg-slate-700'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+                tab === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               {label}
@@ -81,7 +79,7 @@ export default function GettingStarted({ slug, hookUrl, onSent }) {
           <pre
             role="tabpanel"
             data-testid="gs-snippet"
-            className="overflow-x-auto rounded-b rounded-tr bg-slate-900 p-4 pr-20 font-mono text-xs text-slate-100"
+            className="overflow-x-auto rounded-b rounded-tr bg-code p-4 pr-20 font-mono text-xs text-code-fg"
           >
             {snippets[tab]}
           </pre>

@@ -26,7 +26,7 @@ export default function MetaCard({ request }) {
   return (
     <dl
       aria-label="Request details"
-      className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-white p-3 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-900"
+      className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-white p-3 sm:grid-cols-3"
     >
       <Row label="From IP">{request.ip || 'unknown'}</Row>
       <Row label="Size">{formatBytes(request.sizeBytes)}</Row>
@@ -38,9 +38,7 @@ export default function MetaCard({ request }) {
       </Row>
       <Row label="Chaos">
         {request.chaosTriggered ? (
-          <span className="text-red-600 dark:text-red-400">
-            {CHAOS_LABEL[request.chaosReason] ?? 'triggered'}
-          </span>
+          <span className="text-red-600">{CHAOS_LABEL[request.chaosReason] ?? 'triggered'}</span>
         ) : (
           'not triggered'
         )}

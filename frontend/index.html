@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hooksmith</title>
+    <meta name="color-scheme" content="light dark" />
+    <!-- Set the theme before first paint (same rule as src/lib/theme.js) so the page never flashes. -->
+    <script>
+      try {
+        var t = localStorage.getItem('hooksmith.theme');
+        if (t !== 'light' && t !== 'dark')
+          t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        if (t === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>

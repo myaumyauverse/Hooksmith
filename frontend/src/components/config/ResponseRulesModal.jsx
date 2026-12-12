@@ -387,7 +387,7 @@ export default function ResponseRulesModal({
   const Panel = PANELS[tab];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <form
         role="dialog"
         aria-modal="true"
@@ -411,7 +411,7 @@ export default function ResponseRulesModal({
               type="button"
               title={p.hint}
               onClick={() => form.applyPreset(p.id)}
-              className="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300"
+              className="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
             >
               {p.label}
             </button>

@@ -5,6 +5,7 @@ import { useLocalBins } from '../hooks/useLocalBins.js';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import FeatureGrid from '../components/landing/FeatureGrid.jsx';
+import ThemeToggle from '../components/common/ThemeToggle.jsx';
 
 // The list is the only copy of each bin's manage token (the server keeps just a hash), so forgetting
 // a bin permanently loses the right to change it, while the bin itself stays live until it expires.
@@ -39,28 +40,27 @@ export default function Landing() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-16">
+    <main className="relative mx-auto max-w-5xl px-6 py-16">
+      <ThemeToggle className="absolute top-4 right-6" />
       <section aria-labelledby="hero-title" className="max-w-2xl">
-        <p className="text-sm font-semibold tracking-wide text-indigo-600 uppercase dark:text-indigo-400">
-          Hooksmith
-        </p>
+        <p className="text-sm font-semibold tracking-wide text-indigo-600 uppercase">Hooksmith</p>
         <h1 id="hero-title" className="mt-2 text-4xl font-semibold tracking-tight">
           A webhook playground you control
         </h1>
-        <p className="mt-3 text-lg text-slate-600 dark:text-slate-400">
+        <p className="mt-3 text-lg text-slate-600">
           Get a URL, point a webhook at it, watch every request arrive live, then shape the reply:
           status, delay, chaos and templates.
         </p>
 
         <form onSubmit={handleCreate} className="mt-8 flex flex-wrap items-end gap-3">
           <label className="flex flex-col text-sm">
-            <span className="mb-1 text-slate-600 dark:text-slate-400">Custom alias (optional)</span>
+            <span className="mb-1 text-slate-600">Custom alias (optional)</span>
             <input
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               placeholder="my-stripe-test"
               maxLength={32}
-              className="w-64 rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+              className="w-64 rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm focus:border-indigo-500 focus:outline-none"
             />
           </label>
           <Button type="submit" disabled={creating} className="px-4 py-2">
@@ -82,13 +82,10 @@ export default function Landing() {
           <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
             Your recent bins
           </h2>
-          <ul className="mt-3 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          <ul className="mt-3 divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
             {bins.map((b) => (
               <li key={b.slug} className="flex items-center justify-between px-4 py-2">
-                <Link
-                  to={`/b/${b.slug}`}
-                  className="font-mono text-indigo-600 hover:underline dark:text-indigo-400"
-                >
+                <Link to={`/b/${b.slug}`} className="font-mono text-indigo-600 hover:underline">
                   {b.slug}
                 </Link>
                 <span className="flex items-center gap-3">

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useClipboard } from '../../hooks/useClipboard.js';
 import { useToast } from '../../hooks/useToast.js';
 import Button from '../common/Button.jsx';
+import ThemeToggle from '../common/ThemeToggle.jsx';
 
 export default function TopBar({ hookUrl, children }) {
   const { copied, copy } = useClipboard();
@@ -30,6 +31,7 @@ export default function TopBar({ hookUrl, children }) {
         </Button>
       </div>
       {children}
+      <ThemeToggle />
     </header>
   );
 }

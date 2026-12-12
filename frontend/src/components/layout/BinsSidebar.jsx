@@ -5,7 +5,7 @@ export default function BinsSidebar({ bins, currentSlug }) {
   return (
     <nav
       aria-label="Your bins"
-      className="hidden w-56 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900"
+      className="hidden w-56 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex"
     >
       <div className="flex items-center justify-between px-4 py-3">
         <Link to="/" className="font-semibold tracking-tight">
@@ -13,7 +13,7 @@ export default function BinsSidebar({ bins, currentSlug }) {
         </Link>
         <Link
           to="/"
-          className="rounded text-xs text-indigo-600 hover:underline dark:text-indigo-400"
+          className="rounded text-xs text-indigo-600 hover:underline"
           title="Create another bin"
         >
           + New
@@ -31,8 +31,8 @@ export default function BinsSidebar({ bins, currentSlug }) {
               aria-current={b.slug === currentSlug ? 'page' : undefined}
               className={`flex items-center justify-between gap-2 px-4 py-1.5 font-mono text-sm ${
                 b.slug === currentSlug
-                  ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                  : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-700 hover:bg-slate-50'
               }`}
             >
               <span className="truncate">{b.name || b.slug}</span>

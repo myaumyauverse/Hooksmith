@@ -42,8 +42,8 @@ export default function RequestRow({ request, now, selected, onSelect }) {
         type="button"
         aria-current={selected ? 'true' : undefined}
         onClick={() => onSelect(request.id)}
-        className={`flex w-full flex-col gap-1 border-l-2 px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 ${
-          selected ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950' : 'border-transparent'
+        className={`flex w-full flex-col gap-1 border-l-2 px-3 py-2 text-left hover:bg-slate-50 ${
+          selected ? 'border-indigo-600 bg-indigo-50' : 'border-transparent'
         }`}
       >
         <span className="flex items-center gap-2">

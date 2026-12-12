@@ -30,7 +30,7 @@ export default function CurlView({ requestId, slug }) {
     <div className="relative">
       <pre
         data-testid="curl-view"
-        className="overflow-x-auto rounded-md bg-slate-900 p-3 pr-20 font-mono text-sm whitespace-pre-wrap text-slate-100"
+        className="overflow-x-auto rounded-md bg-code p-3 pr-20 font-mono text-sm whitespace-pre-wrap text-code-fg"
       >
         {state.curl}
       </pre>

@@ -20,7 +20,7 @@ import RequestInspector from '../components/requests/RequestInspector.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import GettingStarted from '../components/requests/GettingStarted.jsx';
 import Button from '../components/common/Button.jsx';
-import Spinner from '../components/common/Spinner.jsx';
+import { WorkspaceSkeleton } from '../components/common/Skeleton.jsx';
 import NotFound from './NotFound.jsx';
 
 export default function BinWorkspace() {
@@ -59,11 +59,7 @@ export default function BinWorkspace() {
 
   if (notFound) return <NotFound message={`Bin "${slug}" does not exist or has expired.`} />;
   if (loading) {
-    return (
-      <div className="p-8">
-        <Spinner label="Loading bin" />
-      </div>
-    );
+    return <WorkspaceSkeleton />;
   }
   if (error) {
     return (

@@ -12,12 +12,9 @@ export default function FeatureGrid() {
   return (
     <ul aria-label="Features" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {FEATURES.map(([title, text]) => (
-        <li
-          key={title}
-          className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-        >
+        <li key={title} className="rounded-lg border border-slate-200 bg-white p-4">
           <p className="font-medium">{title}</p>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{text}</p>
+          <p className="mt-1 text-sm text-slate-600">{text}</p>
         </li>
       ))}
     </ul>

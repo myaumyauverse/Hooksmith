@@ -12,7 +12,7 @@ export default function HeadersTable({ data, emptyText = 'None' }) {
     <table className="w-full table-fixed border-collapse text-sm">
       <tbody>
         {entries.map(([key, value]) => (
-          <tr key={key} className="group border-b border-slate-100 align-top dark:border-slate-800">
+          <tr key={key} className="group border-b border-slate-100 align-top">
             <th
               scope="row"
               className="w-1/3 py-1.5 pr-4 text-left font-mono font-normal break-all text-slate-500"
