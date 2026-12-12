@@ -62,6 +62,37 @@ export function buildResponse(bin) {
 }
 
 /**
+ * Builds an overridden response from a matching rule's `respond` action. Templating is always
+ * enabled for rule responses; headers merge on top of the bin's base headers while keeping CSP
+ * sandboxed. Never throws.
+ */
+export function buildRuleResponse(bin, action, record) {
+  const base = buildResponse(bin);
+  if (!action || action.type !== 'respond') return base;
+  const status = validStatus(action.status) ? action.status : base.status;
+  const contentType = validContentType(action.contentType) ? action.contentType : base.contentType;
+  const rawBody = typeof action.body === 'string' ? action.body : base.body;
+  let body = rawBody;
+  try {
+    body = render(rawBody, buildContext(record));
+  } catch {
+    body = rawBody;
+  }
+  const baseHeaders = { ...base.headers };
+  delete baseHeaders['Content-Security-Policy'];
+  return {
+    status,
+    contentType,
+    body,
+    headers: {
+      ...baseHeaders,
+      ...customHeaders(action.headers),
+      'Content-Security-Policy': 'sandbox',
+    },
+  };
+}
+
+/**
  * The body to send for one stored request: rendered when the bin has templating on, else as is.
  * Falls back to the template text if rendering fails, because the catcher must not fail.
  * @param {object} bin

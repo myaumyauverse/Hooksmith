@@ -2,11 +2,13 @@
 // the bin's configured response (or the chaos failure) after the configured delay.
 import * as captureService from '../services/captureService.js';
 import * as chaosService from '../services/chaosService.js';
+import { matchingRules } from '../services/ruleEngine.js';
 import { computeDelay, sleep } from '../lib/delay.js';
 import { heldConnections } from '../lib/heldConnections.js';
 import {
   buildPreflightHeaders,
   buildResponse,
+  buildRuleResponse,
   isPreflight,
   renderBody,
 } from '../services/responseService.js';
@@ -45,6 +47,14 @@ const chaosResponse = (base, chaos) => ({
 // How long a shed caller should wait before retrying: held responses last at most 30s.
 export const HELD_RETRY_AFTER_S = 5;
 
+function firstRespondAction(rules) {
+  for (const rule of rules) {
+    const action = (rule.actions ?? []).find((a) => a.type === 'respond');
+    if (action) return action;
+  }
+  return null;
+}
+
 export async function catchHook(req, res) {
   const { bin } = res.locals;
   const incoming = toIncoming(req);
@@ -61,16 +71,30 @@ export async function catchHook(req, res) {
     chaosHit: true,
     expiry: bin.retention?.expiry,
   });
+  const prepared = captureService.prepareIncoming(bin, incoming);
+  let matched = [];
+  try {
+    matched = matchingRules(bin.rules, { ...prepared, seq });
+  } catch {
+    matched = [];
+  }
+  const respondAction = firstRespondAction(matched);
+
   const chaos = chaosService.decide({ hitNumber: chaosHit, chaos: bin.chaos ?? {} });
+  const baseResponse = buildResponse(bin);
   const response =
-    chaos.fail && !chaos.drop ? chaosResponse(buildResponse(bin), chaos) : buildResponse(bin);
+    chaos.fail && !chaos.drop
+      ? chaosResponse(baseResponse, chaos)
+      : respondAction
+        ? buildRuleResponse(bin, respondAction, { ...prepared, seq })
+        : baseResponse;
   const delayMs = computeDelay(bin.response ?? {});
 
   // Only a delayed response holds a socket open, so only those take a slot.
   const release = delayMs > 0 ? heldConnections.acquire(bin.slug) : null;
   if (delayMs > 0 && !release) {
     // Still captured: the sender did deliver this webhook, it just is not being held.
-    await captureService.storeRequest(bin, incoming, seq, { responseStatus: 503 });
+    await captureService.storePrepared(bin, prepared, seq, { responseStatus: 503 });
     res
       .status(503)
       .set(response.headers)
@@ -87,7 +111,7 @@ export async function catchHook(req, res) {
   const hangUp = watchHangUp(res);
   try {
     // Stored before the delay, so the request shows up in the inbox while the caller is still waiting.
-    const record = await captureService.storeRequest(bin, incoming, seq, {
+    const record = await captureService.storePrepared(bin, prepared, seq, {
       responseStatus: chaos.drop ? null : response.status,
       responseLatencyMs: delayMs,
       chaosTriggered: chaos.fail,
@@ -104,8 +128,8 @@ export async function catchHook(req, res) {
       .status(response.status)
       .set(response.headers)
       .type(response.contentType)
-      // A chaos failure is a fixed error body, never a template.
-      .send(chaos.fail ? response.body : renderBody(bin, response.body, record));
+      // A chaos failure or respond-rule reply is already final; default responses render templates.
+      .send(chaos.fail || respondAction ? response.body : renderBody(bin, response.body, record));
   } finally {
     hangUp.done();
     release?.();

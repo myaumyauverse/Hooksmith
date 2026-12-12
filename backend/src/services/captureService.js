@@ -88,25 +88,15 @@ function signatureCheck(bin, headers, body) {
 }
 
 /**
- * Stores one hit whose seq was already taken with nextSeq, then prunes the bin if it is over its cap.
- * @param {object} bin  Bin document (already checked to exist and be active)
- * @param {{ method: string, path: string, fullUrl: string, query: object, headers: object,
- *           ip?: string, body?: Buffer }} incoming
- * @param {number} seq
- * @param {{ responseStatus?: number|null, responseLatencyMs?: number, chaosTriggered?: boolean,
- *           chaosReason?: string|null }} [outcome]  what the catcher sent back (or will, after a delay)
- * @returns {Promise<object>} the saved CapturedRequest document
+ * Parses, checks signatures on raw bytes, and redacts sensitive fields before rule evaluation, DB
+ * write, or SSE broadcast.
  */
-export async function storeRequest(bin, incoming, seq, outcome = {}) {
+export function prepareIncoming(bin, incoming) {
   const headers = incoming.headers ?? {};
   const parsed = parseBody(incoming.body, headers['content-type']);
-
-  // Redaction runs here, before the write and before the stream event, so the secret is never stored
-  // or broadcast. The signature field is computed from the original bytes first, as it must be.
-  const record = redactRecord(
+  return redactRecord(
     {
       binSlug: bin.slug,
-      seq,
       method: incoming.method,
       path: incoming.path || '/',
       fullUrl: incoming.fullUrl,
@@ -116,16 +106,27 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
       ...parsed,
       ip: incoming.ip,
       userAgent: headers['user-agent'],
-      responseStatus:
-        outcome.responseStatus === undefined ? buildResponse(bin).status : outcome.responseStatus,
-      responseLatencyMs: outcome.responseLatencyMs ?? 0,
-      chaosTriggered: outcome.chaosTriggered ?? false,
-      chaosReason: outcome.chaosReason ?? null,
       signature: signatureCheck(bin, headers, incoming.body),
-      expiresAt: expiresAtFor(bin.retention?.expiry),
     },
     bin.redaction?.toObject?.() ?? bin.redaction,
   );
+}
+
+/**
+ * Persists a prepared record for `seq`, publishes SSE, and prunes the bin if over its cap.
+ */
+export async function storePrepared(bin, prepared, seq, outcome = {}) {
+  const record = {
+    ...prepared,
+    binSlug: bin.slug,
+    seq,
+    responseStatus:
+      outcome.responseStatus === undefined ? buildResponse(bin).status : outcome.responseStatus,
+    responseLatencyMs: outcome.responseLatencyMs ?? 0,
+    chaosTriggered: outcome.chaosTriggered ?? false,
+    chaosReason: outcome.chaosReason ?? null,
+    expiresAt: expiresAtFor(bin.retention?.expiry),
+  };
   const saved = await saveRecord(record);
 
   // After the write, so a stream never shows a request the database does not have. The event id is
@@ -148,6 +149,13 @@ export async function storeRequest(bin, incoming, seq, outcome = {}) {
     );
   }
   return saved;
+}
+
+/**
+ * Stores one hit whose seq was already taken with nextSeq, then prunes the bin if it is over its cap.
+ */
+export async function storeRequest(bin, incoming, seq, outcome = {}) {
+  return storePrepared(bin, prepareIncoming(bin, incoming), seq, outcome);
 }
 
 /** Takes the next seq and stores the hit with the bin's configured response (used by test webhooks). */
