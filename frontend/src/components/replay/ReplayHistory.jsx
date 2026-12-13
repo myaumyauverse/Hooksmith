@@ -1,37 +1,46 @@
+// Why: past replay history entries, newest first, rendered with semantic StatusPill badges.
 import { formatRelativeTime } from '../../lib/format.js';
-import Badge from '../common/Badge.jsx';
+import { StatusPill } from '../common/Badge.jsx';
 
-/** Colour for a replay outcome: green 2xx, amber 3xx/4xx, red 5xx or no answer. */
+export function outcomeTone(status, error) {
+  if (error || status == null || status >= 500) return 'err';
+  if (status >= 300) return 'warn';
+  return 'ok';
+}
+
 export function outcomeColor(status, error) {
-  if (error || status == null || status >= 500) return 'bg-red-100 text-red-700';
-  if (status >= 300) return 'bg-amber-100 text-amber-800';
-  return 'bg-emerald-100 text-emerald-800';
+  const tone = outcomeTone(status, error);
+  if (tone === 'err') return 'bg-err-bg text-err';
+  if (tone === 'warn') return 'bg-warn-bg text-warn';
+  return 'bg-ok-bg text-ok';
 }
 
 export function OutcomeBadge({ status, error }) {
-  return <Badge className={outcomeColor(status, error)}>{error ?? status}</Badge>;
+  return <StatusPill tone={outcomeTone(status, error)}>{error ?? status}</StatusPill>;
 }
 
-/** Past replays of one request, newest first. Snippets are rendered as text. */
 export default function ReplayHistory({ history = [], now = Date.now() }) {
   if (history.length === 0) {
-    return <p className="text-sm text-slate-500">No replays yet.</p>;
+    return <p className="text-sm text-muted">No replays yet.</p>;
   }
   const newestFirst = [...history].reverse();
   return (
-    <ol aria-label="Replay history" className="divide-y divide-slate-100 text-sm">
+    <ol
+      aria-label="Replay history"
+      className="divide-y divide-border rounded-[var(--radius-panel)] border border-border bg-surface text-sm"
+    >
       {newestFirst.map((entry, i) => (
-        <li key={`${entry.replayedAt}-${i}`} className="py-2">
+        <li key={`${entry.replayedAt}-${i}`} className="px-3 py-2.5">
           <details>
             <summary className="flex cursor-pointer items-center gap-2">
               <OutcomeBadge status={entry.status} error={entry.error} />
-              <span className="font-mono text-xs break-all text-slate-700">{entry.targetUrl}</span>
-              <span className="ml-auto shrink-0 text-xs text-slate-400">
+              <span className="font-mono text-xs break-all text-fg">{entry.targetUrl}</span>
+              <span className="ml-auto shrink-0 font-mono text-xs text-muted">
                 {entry.latencyMs != null ? `${entry.latencyMs} ms · ` : ''}
                 {formatRelativeTime(entry.replayedAt, now)}
               </span>
             </summary>
-            <pre className="mt-2 max-h-48 overflow-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap">
+            <pre className="mt-2 max-h-48 overflow-auto rounded-[var(--radius-control)] border border-border bg-code p-2.5 font-mono text-xs whitespace-pre-wrap text-code-fg">
               {entry.responseSnippet || '(empty response)'}
             </pre>
           </details>

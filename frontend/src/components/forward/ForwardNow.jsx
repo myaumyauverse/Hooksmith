@@ -1,15 +1,17 @@
-// Why: the inspector's "Forward now" button and the last result for this request.
+// Why: inspector "Forward now" action button and last forwarding status.
 import { useState } from 'react';
 import Button from '../common/Button.jsx';
+import { ForwardIcon } from '../common/icons.jsx';
 import ForwardBadge from './ForwardBadge.jsx';
 
 export default function ForwardNow({ request, target, result, onForward }) {
   const [problem, setProblem] = useState(null);
   if (!onForward) return null;
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <Button
         variant="secondary"
+        size="sm"
         disabled={!target || result?.pending}
         title={
           target
@@ -18,15 +20,16 @@ export default function ForwardNow({ request, target, result, onForward }) {
         }
         onClick={() => setProblem(onForward(request))}
       >
-        Forward now
+        <ForwardIcon size={14} />
+        <span>Forward now</span>
       </Button>
       <ForwardBadge result={result} />
-      {result?.error && <span className="text-xs text-red-600">{result.error}</span>}
+      {result?.error && <span className="text-xs text-err">{result.error}</span>}
       {result?.status !== undefined && (
-        <span className="text-xs text-slate-500">{result.latencyMs} ms</span>
+        <span className="font-mono text-xs text-muted">{result.latencyMs} ms</span>
       )}
       {problem && (
-        <span role="alert" className="text-xs text-red-600">
+        <span role="alert" className="text-xs text-err">
           {problem}
         </span>
       )}

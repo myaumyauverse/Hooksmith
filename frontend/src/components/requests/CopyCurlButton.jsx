@@ -1,10 +1,10 @@
-// Why: "Copy as cURL". The command is built by the server (one quoting implementation, unit-tested
-// against a real shell), fetched when clicked, then copied.
+// Why: fetches and copies the POSIX-safe cURL command built by the backend.
 import { useState } from 'react';
 import { getCurl } from '../../api/endpoints.js';
 import { useClipboard } from '../../hooks/useClipboard.js';
 import { useToast } from '../../hooks/useToast.js';
 import Button from '../common/Button.jsx';
+import { CheckIcon, TerminalIcon } from '../common/icons.jsx';
 
 export default function CopyCurlButton({ requestId, slug }) {
   const { copied, copy } = useClipboard();
@@ -25,8 +25,9 @@ export default function CopyCurlButton({ requestId, slug }) {
   }
 
   return (
-    <Button variant="secondary" onClick={handleClick} disabled={busy}>
-      {copied ? 'Copied' : 'Copy as cURL'}
+    <Button variant="secondary" size="sm" onClick={handleClick} disabled={busy}>
+      {copied ? <CheckIcon size={14} /> : <TerminalIcon size={14} />}
+      <span>{copied ? 'Copied' : 'Copy as cURL'}</span>
     </Button>
   );
 }

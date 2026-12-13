@@ -1,6 +1,5 @@
-// Why: shows at a glance whether a webhook's signature checked out. Nothing is shown for requests of
-// a bin with signature checks off.
-import Badge from '../common/Badge.jsx';
+// Why: shows at a glance whether a webhook's HMAC signature checked out. Hidden when checks are off.
+import { StatusPill } from '../common/Badge.jsx';
 
 export const REASONS = {
   no_secret: 'No secret is set for this bin',
@@ -18,17 +17,14 @@ export default function SignatureBadge({ signature }) {
   const scheme = signature.scheme ? `${signature.scheme} ` : '';
   if (signature.valid) {
     return (
-      <Badge className="bg-green-50 text-green-700" title={`Valid ${scheme}signature`}>
+      <StatusPill tone="ok" title={`Valid ${scheme}signature`}>
         ✔ sig
-      </Badge>
+      </StatusPill>
     );
   }
   return (
-    <Badge
-      className="bg-red-50 text-red-700"
-      title={`Invalid ${scheme}signature: ${reasonText(signature.reason)}`}
-    >
+    <StatusPill tone="err" title={`Invalid ${scheme}signature: ${reasonText(signature.reason)}`}>
       ✘ sig
-    </Badge>
+    </StatusPill>
   );
 }

@@ -1,4 +1,5 @@
-// Why: the strip above the request list: how many are shown, sort order, search and export.
+// Why: toolbar above the request list showing count, sort toggle, server search trigger, and exports.
+import { SearchIcon } from '../common/icons.jsx';
 import ExportMenu from './ExportMenu.jsx';
 
 export default function ListHeader({
@@ -15,10 +16,10 @@ export default function ListHeader({
   filters,
 }) {
   return (
-    <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5 text-xs">
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface px-3 py-2 text-xs">
       <span
         data-testid="list-count"
-        className="font-medium text-slate-700"
+        className="font-mono font-medium text-fg"
         title={
           searching ? undefined : 'Stored / kept by this bin (pinned requests are kept on top)'
         }
@@ -39,7 +40,7 @@ export default function ListHeader({
         <button
           type="button"
           onClick={onMarkAllRead}
-          className="rounded px-2 py-0.5 text-indigo-700 hover:bg-indigo-50"
+          className="rounded-[var(--radius-control)] px-2 py-0.5 font-medium text-accent transition-colors hover:bg-accent-tint"
         >
           Mark {unreadCount} read
         </button>
@@ -48,7 +49,7 @@ export default function ListHeader({
         type="button"
         onClick={() => onSort(sort === 'asc' ? 'desc' : 'asc')}
         aria-label={`Sort: ${sort === 'asc' ? 'oldest' : 'newest'} first. Change order`}
-        className="rounded px-2 py-0.5 text-slate-600 hover:bg-slate-100"
+        className="rounded-[var(--radius-control)] px-2 py-0.5 text-muted transition-colors hover:bg-surface-2 hover:text-fg"
       >
         {sort === 'asc' ? 'Oldest first' : 'Newest first'} ⇅
       </button>
@@ -57,11 +58,12 @@ export default function ListHeader({
           type="button"
           aria-expanded={searchOpen}
           onClick={onToggleSearch}
-          className={`rounded px-2 py-0.5 hover:bg-slate-100 ${
-            searching ? 'font-medium text-indigo-700' : 'text-slate-600'
+          className={`inline-flex items-center gap-1 rounded-[var(--radius-control)] px-2 py-0.5 transition-colors hover:bg-surface-2 ${
+            searching ? 'font-medium text-accent' : 'text-muted hover:text-fg'
           }`}
         >
-          Search{searching ? ' •' : ''}
+          <SearchIcon size={12} />
+          <span>Search{searching ? ' •' : ''}</span>
         </button>
         <ExportMenu slug={slug} filters={filters} sort={sort} />
       </span>

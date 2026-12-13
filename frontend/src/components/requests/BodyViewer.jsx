@@ -1,25 +1,23 @@
-// Why: shows a captured body safely in three views. Pretty is a JSON tree (or formatted text), Raw is
-// the body exactly as received, cURL is the command to send it again. Everything is rendered as React
-// text, so a body containing HTML or <script> is displayed, never executed.
+// Why: shows captured bodies safely as text (Pretty JSON tree, Raw verbatim, or cURL) — never HTML.
 import { useMemo, useState } from 'react';
 import { jsonBodyOf } from '../../lib/jsonTree.js';
+import CurlView from './CurlView.jsx';
 import HeadersTable from './HeadersTable.jsx';
 import JsonTree from './JsonTree.jsx';
-import CurlView from './CurlView.jsx';
 
 const BINARY_PREVIEW_CHARS = 2000;
-const pre =
-  'overflow-x-auto rounded-md bg-code p-3 font-mono text-sm whitespace-pre-wrap text-code-fg';
+const preClass =
+  'overflow-x-auto rounded-[var(--radius-panel)] border border-border bg-code p-3 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-code-fg';
 
 function BinaryBody({ rawBody, contentType }) {
   const truncated = rawBody.length > BINARY_PREVIEW_CHARS;
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         Binary body ({contentType || 'unknown type'}), shown as base64
         {truncated ? ', truncated' : ''}.
       </p>
-      <pre className={`${pre} break-all`}>{rawBody.slice(0, BINARY_PREVIEW_CHARS)}</pre>
+      <pre className={`${preClass} break-all`}>{rawBody.slice(0, BINARY_PREVIEW_CHARS)}</pre>
     </div>
   );
 }
@@ -31,10 +29,10 @@ function PrettyBody({ request, json }) {
   return (
     <div className="space-y-3">
       {contentType.includes('json') && (
-        <p className="text-sm text-amber-700">Body is not valid JSON; showing it as received.</p>
+        <p className="text-sm text-warn">Body is not valid JSON; showing it as received.</p>
       )}
       {isForm && parsedBody && <HeadersTable data={parsedBody} />}
-      <pre className={pre}>{rawBody}</pre>
+      <pre className={preClass}>{rawBody}</pre>
     </div>
   );
 }
@@ -47,9 +45,9 @@ export default function BodyViewer({ request, slug }) {
 
   let content;
   if (view === 'cURL') content = <CurlView requestId={request.id} slug={slug} />;
-  else if (!rawBody) content = <p className="text-sm text-slate-500">Empty body</p>;
+  else if (!rawBody) content = <p className="text-sm text-muted">Empty body</p>;
   else if (isBinary) content = <BinaryBody rawBody={rawBody} contentType={contentType} />;
-  else if (view === 'Raw') content = <pre className={pre}>{rawBody}</pre>;
+  else if (view === 'Raw') content = <pre className={preClass}>{rawBody}</pre>;
   else content = <PrettyBody request={request} json={json} />;
 
   return (
@@ -57,7 +55,7 @@ export default function BodyViewer({ request, slug }) {
       <div
         role="group"
         aria-label="Body view"
-        className="inline-flex rounded-md border border-slate-300"
+        className="inline-flex rounded-[var(--radius-control)] border border-border bg-surface-2 p-0.5"
       >
         {views.map((name) => (
           <button
@@ -65,8 +63,8 @@ export default function BodyViewer({ request, slug }) {
             type="button"
             aria-pressed={view === name}
             onClick={() => setView(name)}
-            className={`px-3 py-1 text-xs first:rounded-l-md last:rounded-r-md ${
-              view === name ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+            className={`rounded-[var(--radius-control)] px-3 py-1 font-mono text-xs transition-colors duration-150 ${
+              view === name ? 'bg-surface font-medium text-fg' : 'text-muted hover:text-fg'
             }`}
           >
             {name}

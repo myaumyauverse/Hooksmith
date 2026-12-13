@@ -1,9 +1,11 @@
+// Why: inspector Replay tab to re-send a captured request to an external URL via SSRF-guarded fetch.
 import { useState } from 'react';
-import { useReplay, loadTarget } from '../../hooks/useReplay.js';
+import { loadTarget, useReplay } from '../../hooks/useReplay.js';
 import Button from '../common/Button.jsx';
+import Panel from '../common/Panel.jsx';
+import SectionLabel from '../common/SectionLabel.jsx';
 import ReplayHistory, { OutcomeBadge } from './ReplayHistory.jsx';
 
-// Plain-language hints for the codes safeFetch returns; anything else shows the server's message.
 const HINTS = {
   ECONNREFUSED: 'Nothing is listening at that address. Is your app running?',
   TIMEOUT: 'The target did not answer within 10 seconds.',
@@ -14,7 +16,7 @@ const HINTS = {
 
 const SNIPPET_MAX = 2048;
 const inputClass =
-  'w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-sm focus:border-indigo-500 focus:outline-none';
+  'w-full rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none';
 
 const isHttpUrl = (value) => {
   try {
@@ -27,41 +29,40 @@ const isHttpUrl = (value) => {
 function ResultCard({ result }) {
   const { status, latencyMs, headers, bodySnippet, error } = result;
   return (
-    <section aria-label="Replay result" className="rounded-md border border-slate-200 p-3 text-sm">
+    <Panel as="section" aria-label="Replay result" className="space-y-2 p-3.5 text-sm">
       <div className="flex items-center gap-2">
         <OutcomeBadge status={status} error={error?.code} />
-        <span className="text-slate-500">{latencyMs} ms</span>
+        <span className="font-mono text-xs text-muted">{latencyMs} ms</span>
       </div>
       {error ? (
-        <p className="mt-2 text-red-700">{HINTS[error.code] ?? error.message}</p>
+        <p className="text-err">{HINTS[error.code] ?? error.message}</p>
       ) : (
         <>
-          <details className="mt-2">
-            <summary className="cursor-pointer text-xs text-slate-500">
+          <details>
+            <summary className="cursor-pointer font-mono text-xs text-muted hover:text-fg">
               Response headers ({Object.keys(headers ?? {}).length})
             </summary>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 font-mono text-xs">
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-xs">
               {Object.entries(headers ?? {}).map(([name, value]) => (
                 <div key={name} className="contents">
-                  <dt className="text-slate-500">{name}</dt>
-                  <dd className="break-all">{value}</dd>
+                  <dt className="text-muted">{name}</dt>
+                  <dd className="break-all text-fg">{value}</dd>
                 </div>
               ))}
             </dl>
           </details>
-          <pre className="mt-2 max-h-64 overflow-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap">
+          <pre className="max-h-64 overflow-auto rounded-[var(--radius-control)] border border-border bg-code p-2.5 font-mono text-xs whitespace-pre-wrap text-code-fg">
             {bodySnippet || '(empty response)'}
           </pre>
           {bodySnippet?.length >= SNIPPET_MAX && (
-            <p className="mt-1 text-xs text-slate-400">Showing the first 2 KB.</p>
+            <p className="text-xs text-muted">Showing the first 2 KB.</p>
           )}
         </>
       )}
-    </section>
+    </Panel>
   );
 }
 
-/** Re-send a captured request to a URL of your choice, optionally with other headers or body. */
 export default function ReplayPanel({ request, slug, manageToken, onReplayed }) {
   const { running, result, apiError, replay } = useReplay({
     slug,
@@ -95,9 +96,9 @@ export default function ReplayPanel({ request, slug, manageToken, onReplayed }) 
 
   return (
     <div className="space-y-4">
-      <form onSubmit={onSubmit} className="space-y-3" noValidate>
+      <Panel as="form" onSubmit={onSubmit} className="space-y-3 p-4" noValidate>
         <div>
-          <label htmlFor="replay-target" className="block text-xs font-medium text-slate-600">
+          <label htmlFor="replay-target" className="block text-xs font-medium text-muted">
             Send to
           </label>
           <div className="mt-1 flex gap-2">
@@ -122,19 +123,19 @@ export default function ReplayPanel({ request, slug, manageToken, onReplayed }) 
             </Button>
           </div>
           {!manageToken && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               Only the browser that created this bin can replay its requests.
             </p>
           )}
           {formError && (
-            <p role="alert" className="mt-1 text-xs text-red-600">
+            <p role="alert" className="mt-1 text-xs text-err">
               {formError}
             </p>
           )}
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium text-slate-600">
+          <legend className="text-xs font-medium text-muted">
             Extra or replaced headers (hop-by-hop headers such as Host are never sent)
           </legend>
           {headerRows.map((row, i) => (
@@ -155,6 +156,7 @@ export default function ReplayPanel({ request, slug, manageToken, onReplayed }) 
               />
               <Button
                 variant="secondary"
+                size="sm"
                 aria-label={`Remove header ${i + 1}`}
                 onClick={() => setHeaderRows((rows) => rows.filter((_, j) => j !== i))}
               >
@@ -164,6 +166,7 @@ export default function ReplayPanel({ request, slug, manageToken, onReplayed }) 
           ))}
           <Button
             variant="secondary"
+            size="sm"
             onClick={() => setHeaderRows((rows) => [...rows, { name: '', value: '' }])}
           >
             Add header
@@ -171,13 +174,14 @@ export default function ReplayPanel({ request, slug, manageToken, onReplayed }) 
         </fieldset>
 
         <div>
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
             <input
               type="checkbox"
               checked={changeBody}
               onChange={(e) => setChangeBody(e.target.checked)}
+              className="accent-accent"
             />
-            Send a different body
+            <span>Send a different body</span>
           </label>
           {changeBody && (
             <textarea
@@ -188,17 +192,17 @@ export default function ReplayPanel({ request, slug, manageToken, onReplayed }) 
             />
           )}
         </div>
-      </form>
+      </Panel>
 
       {apiError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-err">
           {apiError.message}
         </p>
       )}
       {result && <ResultCard result={result} />}
 
-      <section>
-        <h3 className="mb-1 text-xs font-medium text-slate-600">History</h3>
+      <section className="space-y-2">
+        <SectionLabel as="h3">History</SectionLabel>
         <ReplayHistory history={request.replayHistory ?? []} />
       </section>
     </div>

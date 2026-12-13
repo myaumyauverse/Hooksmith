@@ -1,8 +1,10 @@
-// Why: the inspector's Signature tab: the result stored at capture, plus "Verify now" to try a secret
-// (or scheme) against this request without saving it. Verifying needs the manage token.
+// Why: inspector Signature tab showing stored HMAC check + ephemeral Verify now form.
 import { useId, useState } from 'react';
 import { verifySignature } from '../../api/endpoints.js';
 import Button from '../common/Button.jsx';
+import { Input, Select } from '../common/Field.jsx';
+import Panel from '../common/Panel.jsx';
+import SectionLabel from '../common/SectionLabel.jsx';
 import SignatureBadge, { reasonText } from './SignatureBadge.jsx';
 
 const SCHEMES = [
@@ -15,7 +17,7 @@ const SCHEMES = [
 function Result({ signature }) {
   if (!signature?.checked) return null;
   return (
-    <p className="flex items-center gap-2 text-sm">
+    <p className="flex items-center gap-2 text-sm text-fg">
       <SignatureBadge signature={signature} />
       <span>
         {signature.valid
@@ -52,54 +54,45 @@ export default function SignaturePanel({ request, manageToken }) {
 
   return (
     <div className="space-y-4">
-      <section aria-label="Checked on arrival" className="space-y-1">
-        <h3 className="text-sm font-semibold">Checked on arrival</h3>
+      <Panel as="section" aria-label="Checked on arrival" className="space-y-2 p-4">
+        <SectionLabel as="h3">Checked on arrival</SectionLabel>
         {request.signature?.checked ? (
           <Result signature={request.signature} />
         ) : (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted">
             Signature checks were off for this bin when the request arrived. Turn them on under
             Signatures, or verify it below.
           </p>
         )}
-      </section>
+      </Panel>
 
       {manageToken ? (
-        <form onSubmit={handleVerify} className="space-y-2" aria-label="Verify now">
-          <h3 className="text-sm font-semibold">Verify now</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div>
-              <label htmlFor={`${id}-secret`} className="mb-1 block text-xs font-medium">
-                Secret (empty = the bin's saved secret)
-              </label>
-              <input
-                id={`${id}-secret`}
-                type="password"
-                autoComplete="off"
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor={`${id}-scheme`} className="mb-1 block text-xs font-medium">
-                Scheme
-              </label>
-              <select
-                id={`${id}-scheme`}
-                value={scheme}
-                onChange={(e) => setScheme(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-              >
-                {SCHEMES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <Panel as="form" onSubmit={handleVerify} className="space-y-3 p-4" aria-label="Verify now">
+          <SectionLabel as="h3">Verify now</SectionLabel>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              id={`${id}-secret`}
+              label="Secret (empty = the bin's saved secret)"
+              type="password"
+              mono
+              autoComplete="off"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+            />
+            <Select
+              id={`${id}-scheme`}
+              label="Scheme"
+              value={scheme}
+              onChange={(e) => setScheme(e.target.value)}
+            >
+              {SCHEMES.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
           </div>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" size="sm" disabled={busy}>
             {busy ? 'Verifying…' : 'Verify'}
           </Button>
           {result && (
@@ -108,16 +101,16 @@ export default function SignaturePanel({ request, manageToken }) {
             </div>
           )}
           {error && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-err">
               {error}
             </p>
           )}
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted">
             Nothing is saved. The secret is only sent to this server.
           </p>
-        </form>
+        </Panel>
       ) : (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted">
           Only the browser that created this bin can verify with a secret.
         </p>
       )}

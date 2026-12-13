@@ -1,12 +1,12 @@
 // Why: flat 1px-bordered surface container with 8px radius, header/body/footer slots, zero heavy drop shadows.
-export default function Panel({ className = '', children, ...props }) {
+export default function Panel({ as: Tag = 'div', className = '', children, ...props }) {
   return (
-    <div
+    <Tag
       className={`rounded-[var(--radius-panel)] border border-border bg-surface text-fg ${className}`}
       {...props}
     >
       {children}
-    </div>
+    </Tag>
   );
 }
 

@@ -1,6 +1,6 @@
-// Why: free export (webhook.site charges for CSV). Plain download links to the API, carrying the
-// active search filters, so "export what I see" works. <details> gives an accessible menu with no JS.
+// Why: free export menu carrying active search filters so users export exactly what is displayed.
 import { exportUrl } from '../../api/endpoints.js';
+import { ChevronDownIcon } from '../common/icons.jsx';
 
 const FORMATS = [
   ['csv', 'CSV', 'Spreadsheet, one row per request'],
@@ -11,22 +11,23 @@ const FORMATS = [
 export default function ExportMenu({ slug, filters, sort }) {
   return (
     <details className="relative">
-      <summary className="cursor-pointer list-none rounded px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100">
-        Export ▾
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-[var(--radius-control)] px-2 py-0.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-fg">
+        <span>Export</span>
+        <ChevronDownIcon size={12} />
       </summary>
       <ul
         aria-label="Export formats"
-        className="absolute right-0 z-20 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1 shadow-lg"
+        className="absolute right-0 z-20 mt-1 w-56 rounded-[var(--radius-panel)] border border-border bg-surface py-1"
       >
         {FORMATS.map(([format, label, hint]) => (
           <li key={format}>
             <a
               href={exportUrl(slug, format, { filters, sort })}
               download
-              className="block px-3 py-1.5 text-sm hover:bg-slate-50"
+              className="block px-3 py-1.5 text-sm transition-colors hover:bg-surface-2"
             >
-              <span className="font-medium">{label}</span>
-              <span className="block text-xs text-slate-500">{hint}</span>
+              <span className="font-mono text-xs font-semibold text-fg">{label}</span>
+              <span className="block text-xs text-muted">{hint}</span>
             </a>
           </li>
         ))}

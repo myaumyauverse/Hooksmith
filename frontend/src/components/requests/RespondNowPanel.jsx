@@ -1,10 +1,13 @@
-// Why: interactive "Respond now" panel shown while a captured request is held open (M15),
-// giving a live countdown, 200/400/500 presets, custom headers, and manual response submission.
+// Why: docked live "Respond now" panel shown while a captured request is held open (M15).
 import { useId, useState } from 'react';
 import { respondToRequest } from '../../api/endpoints.js';
 import { useNow } from '../../hooks/useNow.js';
 import { useToast } from '../../hooks/useToast.js';
+import { StatusPill } from '../common/Badge.jsx';
 import Button from '../common/Button.jsx';
+import { Input, Textarea } from '../common/Field.jsx';
+import { CloseIcon } from '../common/icons.jsx';
+import Panel from '../common/Panel.jsx';
 
 const QUICK_PRESETS = [
   { label: '200 OK', status: '200', body: '{"ok":true}' },
@@ -59,14 +62,16 @@ export default function RespondNowPanel({ request, manageToken, onResponded }) {
   }
 
   return (
-    <section
-      aria-label="Respond now"
-      className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-4"
-    >
+    <Panel as="section" aria-label="Respond now" className="border-warn-border bg-warn-bg/40 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-amber-900">Caller waiting for response</h3>
-          <p className="text-xs text-amber-800">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-fg">Caller waiting for response</h3>
+            <StatusPill tone="warn" dot>
+              {remainingSec !== null ? `${remainingSec}s` : 'pending'}
+            </StatusPill>
+          </div>
+          <p className="mt-0.5 text-xs text-warn">
             {remainingSec !== null
               ? `${remainingSec}s remaining before bin default fallback`
               : 'Waiting for manual response'}
@@ -79,6 +84,7 @@ export default function RespondNowPanel({ request, manageToken, onResponded }) {
                 key={preset.label}
                 type="button"
                 variant="secondary"
+                size="sm"
                 onClick={() => {
                   setStatus(preset.status);
                   setContentType('application/json');
@@ -93,52 +99,47 @@ export default function RespondNowPanel({ request, manageToken, onResponded }) {
       </div>
 
       {!manageToken ? (
-        <p className="mt-3 text-xs text-amber-900">
+        <p className="mt-3 text-xs text-warn">
           View-only mode: open with an edit token to answer held connections manually.
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="mt-3 space-y-3">
           <div className="grid gap-3 sm:grid-cols-[110px_1fr]">
-            <label htmlFor={`${id}-status`} className="block text-xs font-medium text-slate-700">
-              Status
-              <input
-                id={`${id}-status`}
-                type="number"
-                min={200}
-                max={599}
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="mt-1 block w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-sm"
-              />
-            </label>
-            <label htmlFor={`${id}-ct`} className="block text-xs font-medium text-slate-700">
-              Content-Type
-              <input
-                id={`${id}-ct`}
-                value={contentType}
-                onChange={(e) => setContentType(e.target.value)}
-                className="mt-1 block w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-sm"
-              />
-            </label>
+            <Input
+              id={`${id}-status`}
+              label="Status"
+              type="number"
+              mono
+              min={200}
+              max={599}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            />
+            <Input
+              id={`${id}-ct`}
+              label="Content-Type"
+              mono
+              value={contentType}
+              onChange={(e) => setContentType(e.target.value)}
+            />
           </div>
 
-          <label htmlFor={`${id}-body`} className="block text-xs font-medium text-slate-700">
-            Body
-            <textarea
-              id={`${id}-body`}
-              rows={3}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 font-mono text-xs"
-            />
-          </label>
+          <Textarea
+            id={`${id}-body`}
+            label="Body"
+            mono
+            rows={3}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700">Headers (optional)</span>
+              <span className="text-xs font-medium text-muted">Headers (optional)</span>
               <Button
                 type="button"
                 variant="secondary"
+                size="sm"
                 onClick={() => setHeaders((prev) => [...prev, { key: '', value: '' }])}
               >
                 Add header
@@ -155,7 +156,7 @@ export default function RespondNowPanel({ request, manageToken, onResponded }) {
                       prev.map((row, idx) => (idx === i ? { ...row, key: e.target.value } : row)),
                     )
                   }
-                  className="flex-1 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+                  className="min-w-0 flex-1 rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1 font-mono text-xs text-fg focus:border-accent focus:outline-none"
                 />
                 <input
                   aria-label={`Response header ${i + 1} value`}
@@ -166,33 +167,34 @@ export default function RespondNowPanel({ request, manageToken, onResponded }) {
                       prev.map((row, idx) => (idx === i ? { ...row, value: e.target.value } : row)),
                     )
                   }
-                  className="flex-1 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+                  className="min-w-0 flex-1 rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1 font-mono text-xs text-fg focus:border-accent focus:outline-none"
                 />
                 <Button
                   type="button"
                   variant="secondary"
+                  size="sm"
                   aria-label={`Remove response header ${i + 1}`}
                   onClick={() => setHeaders((prev) => prev.filter((_, idx) => idx !== i))}
                 >
-                  ✕
+                  <CloseIcon size={12} />
                 </Button>
               </div>
             ))}
           </div>
 
           {error && (
-            <p role="alert" className="text-xs text-red-700">
+            <p role="alert" className="text-xs text-err">
               {error}
             </p>
           )}
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={sending}>
+            <Button type="submit" size="sm" disabled={sending}>
               {sending ? 'Sending…' : 'Respond now'}
             </Button>
           </div>
         </form>
       )}
-    </section>
+    </Panel>
   );
 }

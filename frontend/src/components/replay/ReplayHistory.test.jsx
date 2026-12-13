@@ -45,9 +45,9 @@ describe('ReplayHistory', () => {
   });
 
   it('colours outcomes', () => {
-    expect(outcomeColor(204, null)).toContain('emerald');
-    expect(outcomeColor(404, null)).toContain('amber');
-    expect(outcomeColor(503, null)).toContain('red');
-    expect(outcomeColor(null, 'ECONNREFUSED')).toContain('red');
+    expect(outcomeColor(204, null)).toContain('ok');
+    expect(outcomeColor(404, null)).toContain('warn');
+    expect(outcomeColor(503, null)).toContain('err');
+    expect(outcomeColor(null, 'ECONNREFUSED')).toContain('err');
   });
 });
