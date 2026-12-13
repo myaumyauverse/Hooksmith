@@ -1,4 +1,4 @@
-// Why: the workspace frame: bins sidebar on wide screens, then the top bar, status strip and content.
+// Why: workspace frame pairing collapsible/mobile BinsSidebar with TopBar, StatusStrip, and SplitPane.
 import { useState } from 'react';
 import BinsSidebar from './BinsSidebar.jsx';
 
@@ -12,7 +12,15 @@ function readCollapsed() {
   }
 }
 
-export default function AppShell({ bins, currentSlug, unread, children }) {
+export default function AppShell({
+  bins,
+  currentSlug,
+  unread,
+  sidebarActions,
+  mobileMenuOpen = false,
+  onCloseMobile,
+  children,
+}) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
   function toggleSidebar() {
@@ -28,13 +36,16 @@ export default function AppShell({ bins, currentSlug, unread, children }) {
   }
 
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen bg-bg text-fg">
       <BinsSidebar
         bins={bins}
         currentSlug={currentSlug}
         unread={unread}
         collapsed={collapsed}
         onToggle={toggleSidebar}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={onCloseMobile}
+        actions={sidebarActions}
       />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>

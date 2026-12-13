@@ -1,9 +1,10 @@
-// Why: the workspace's top-bar actions. Send test webhook is always available; Clear inbox needs the
-// manage token, so it only appears in the browser that created the bin.
+// Why: workspace quick-send test webhook preset + Clear inbox action (token-gated).
 import { useState } from 'react';
 import { clearRequests, sendTestWebhook } from '../../api/endpoints.js';
 import { useToast } from '../../hooks/useToast.js';
 import Button from '../common/Button.jsx';
+import { Select } from '../common/Field.jsx';
+import { SendIcon, TrashIcon } from '../common/icons.jsx';
 
 const PRESETS = [
   { value: 'stripe', label: 'Stripe' },
@@ -44,28 +45,30 @@ export default function InboxActions({ slug, manageToken, onSent, onCleared }) {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <label className="sr-only" htmlFor="test-preset">
-        Test webhook preset
-      </label>
-      <select
+    <div className="flex flex-wrap items-center gap-2">
+      <Select
         id="test-preset"
+        label="Test webhook preset"
+        srOnlyLabel
         value={preset}
         onChange={(e) => setPreset(e.target.value)}
-        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
+        wrapperClassName="w-28"
+        className="py-1 text-xs"
       >
         {PRESETS.map((p) => (
           <option key={p.value} value={p.value}>
             {p.label}
           </option>
         ))}
-      </select>
-      <Button onClick={handleSend} disabled={busy !== null}>
-        {busy === 'send' ? 'Sending…' : 'Send test webhook'}
+      </Select>
+      <Button size="sm" onClick={handleSend} disabled={busy !== null}>
+        <SendIcon size={14} />
+        <span>{busy === 'send' ? 'Sending…' : 'Send test webhook'}</span>
       </Button>
       {manageToken && (
-        <Button variant="danger" onClick={handleClear} disabled={busy !== null}>
-          Clear
+        <Button variant="danger" size="sm" onClick={handleClear} disabled={busy !== null}>
+          <TrashIcon size={14} />
+          <span>Clear</span>
         </Button>
       )}
     </div>

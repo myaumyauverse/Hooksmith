@@ -1,37 +1,38 @@
+// Why: main workspace page orchestrating bin loading, live SSE inbox, rules, monitors, and inspector.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import Button from '../components/common/Button.jsx';
+import EmptyState from '../components/common/EmptyState.jsx';
+import MissingBin from '../components/common/MissingBin.jsx';
+import { WorkspaceSkeleton } from '../components/common/Skeleton.jsx';
+import DeleteBinModal from '../components/config/DeleteBinModal.jsx';
+import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
+import RetentionModal from '../components/config/RetentionModal.jsx';
+import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
+import DiffModal from '../components/diff/DiffModal.jsx';
+import ForwardModal from '../components/forward/ForwardModal.jsx';
+import AppShell from '../components/layout/AppShell.jsx';
+import InboxActions from '../components/layout/InboxActions.jsx';
+import SplitPane from '../components/layout/SplitPane.jsx';
+import StatusStrip from '../components/layout/StatusStrip.jsx';
+import TopBar from '../components/layout/TopBar.jsx';
+import MonitorsModal from '../components/monitors/MonitorsModal.jsx';
+import GettingStarted from '../components/requests/GettingStarted.jsx';
+import InboxPane from '../components/requests/InboxPane.jsx';
+import RequestInspector from '../components/requests/RequestInspector.jsx';
+import RulesModal from '../components/rules/RulesModal.jsx';
+import ShareModal from '../components/share/ShareModal.jsx';
 import { useBin } from '../hooks/useBin.js';
+import { useBrowserForward } from '../hooks/useBrowserForward.js';
+import { useLocalBins } from '../hooks/useLocalBins.js';
+import { useMonitors } from '../hooks/useMonitors.js';
+import { HISTORY_MAX } from '../hooks/useReplay.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
 import { useRules } from '../hooks/useRules.js';
-import { useMonitors } from '../hooks/useMonitors.js';
 import { useSeen } from '../hooks/useSeen.js';
-import { useBrowserForward } from '../hooks/useBrowserForward.js';
-import { useLocalBins } from '../hooks/useLocalBins.js';
 import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
-import { HISTORY_MAX } from '../hooks/useReplay.js';
-import TopBar from '../components/layout/TopBar.jsx';
-import AppShell from '../components/layout/AppShell.jsx';
-import StatusStrip from '../components/layout/StatusStrip.jsx';
-import InboxActions from '../components/layout/InboxActions.jsx';
-import ResponseRulesModal from '../components/config/ResponseRulesModal.jsx';
-import SignatureSettingsModal from '../components/config/SignatureSettingsModal.jsx';
-import RetentionModal from '../components/config/RetentionModal.jsx';
-import DeleteBinModal from '../components/config/DeleteBinModal.jsx';
-import RulesModal from '../components/rules/RulesModal.jsx';
-import MonitorsModal from '../components/monitors/MonitorsModal.jsx';
-import DiffModal from '../components/diff/DiffModal.jsx';
-import ShareModal from '../components/share/ShareModal.jsx';
-import ForwardModal from '../components/forward/ForwardModal.jsx';
-import SplitPane from '../components/layout/SplitPane.jsx';
-import InboxPane from '../components/requests/InboxPane.jsx';
-import RequestInspector from '../components/requests/RequestInspector.jsx';
-import EmptyState from '../components/common/EmptyState.jsx';
-import GettingStarted from '../components/requests/GettingStarted.jsx';
-import Button from '../components/common/Button.jsx';
-import { WorkspaceSkeleton } from '../components/common/Skeleton.jsx';
-import MissingBin from '../components/common/MissingBin.jsx';
 
 export default function BinWorkspace() {
   const { slug } = useParams();
@@ -47,6 +48,9 @@ export default function BinWorkspace() {
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const closeDelete = useCallback(() => setDeleting(false), []);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
   // Another tab (or person with the edit link) deleted the bin: reload it to show "not found".
   const inbox = useRequests(slug, {
     enabled: Boolean(bin),
@@ -78,6 +82,19 @@ export default function BinWorkspace() {
     onTripped: () =>
       showToast('Forwarding switched off: more than 60 requests in a minute', 'error'),
   });
+
+  // Cmd+K / Ctrl+K shortcut toggles the server search panel.
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const select = useCallback(
     (id) => {
       setSelectedId(id);
@@ -86,6 +103,7 @@ export default function BinWorkspace() {
     },
     [inbox.requests, markOpened],
   );
+
   // "(3) my-bin · Hooksmith": new requests show up in the tab title while you are elsewhere.
   useEffect(() => {
     const prefix = seen.unreadCount > 0 ? `(${seen.unreadCount}) ` : '';
@@ -94,6 +112,7 @@ export default function BinWorkspace() {
       document.title = 'Hooksmith';
     };
   }, [seen.unreadCount, slug]);
+
   const closeCompare = useCallback(() => setComparing(null), []);
   useShareImport(slug, {
     onImported: (token) => {
@@ -129,10 +148,41 @@ export default function BinWorkspace() {
     [updateRequest],
   );
 
+  const responseSummary = `${bin?.response?.status ?? 200} ${bin?.response?.contentType ?? 'application/json'}`;
+  const rulesCount =
+    editingRules || rulesState.rules.length > 0 ? rulesState.rules.length : (bin?.rulesCount ?? 0);
+
+  const sidebarActions = useMemo(
+    () => ({
+      manageToken,
+      responseSummary,
+      rulesCount,
+      signatureEnabled: Boolean(bin?.signature?.enabled),
+      forwardEnabled: forward.enabled,
+      filters,
+      sort,
+      onOpenResponse: () => setEditingResponse(true),
+      onOpenRules: () => setEditingRules(true),
+      onOpenSignatures: () => setEditingSignature(true),
+      onOpenRetention: () => setEditingRetention(true),
+      onOpenMonitors: () => setEditingMonitors(true),
+      onOpenShare: () => setSharing(true),
+      onOpenForward: () => setEditingForward(true),
+      onOpenDelete: () => setDeleting(true),
+    }),
+    [
+      manageToken,
+      responseSummary,
+      rulesCount,
+      bin?.signature?.enabled,
+      forward.enabled,
+      filters,
+      sort,
+    ],
+  );
+
   if (notFound) return <MissingBin slug={slug} bins={bins} onRemove={removeBin} />;
-  if (loading) {
-    return <WorkspaceSkeleton />;
-  }
+  if (loading) return <WorkspaceSkeleton />;
   if (error) {
     return (
       <EmptyState title="Could not load this bin">
@@ -157,92 +207,27 @@ export default function BinWorkspace() {
     null;
 
   return (
-    <AppShell bins={bins} currentSlug={slug} unread={{ [slug]: seen.unreadCount }}>
-      <TopBar hookUrl={bin.hookUrl} slug={slug} manageToken={manageToken}>
-        <Button variant="secondary" onClick={() => setSharing(true)}>
-          Share
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setEditingForward(true)}
-          title="Send new requests on from this browser, e.g. to localhost"
-        >
-          Forward{' '}
-          <span data-testid="forward-summary" className="text-xs text-slate-500">
-            {forward.enabled ? 'on' : 'off'}
-          </span>
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setEditingResponse(true)}
-          disabled={!manageToken}
-          title={
-            manageToken
-              ? 'Change what this bin sends back'
-              : 'Only the browser that created this bin can change its response'
-          }
-        >
-          Response{' '}
-          <span data-testid="response-summary" className="font-mono text-xs text-slate-500">
-            → {bin.response?.status ?? 200} {bin.response?.contentType ?? 'application/json'}
-          </span>
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setEditingSignature(true)}
-          disabled={!manageToken}
-          title={
-            manageToken
-              ? 'Check HMAC signatures on incoming webhooks'
-              : 'Only the browser that created this bin can change signature settings'
-          }
-        >
-          Signatures{' '}
-          <span data-testid="signature-summary" className="text-xs text-slate-500">
-            {bin.signature?.enabled ? 'on' : 'off'}
-          </span>
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setEditingRetention(true)}
-          disabled={!manageToken}
-          title={
-            manageToken
-              ? 'How long requests are kept, and what is never stored'
-              : 'Only a browser with the manage token can change retention and privacy'
-          }
-        >
-          Privacy
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setEditingRules(true)}
-          disabled={!manageToken}
-          title={
-            manageToken
-              ? 'Automate responses, forwarding, and notifications'
-              : 'Only a browser with the manage token can manage automation rules'
-          }
-        >
-          Rules{' '}
-          <span data-testid="rules-summary" className="text-xs text-slate-500">
-            {editingRules || rulesState.rules.length > 0
-              ? rulesState.rules.length
-              : (bin.rulesCount ?? 0)}
-          </span>
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => setEditingMonitors(true)}
-          disabled={!manageToken}
-          title={
-            manageToken
-              ? 'Schedule endpoint health checks with transition alerts'
-              : 'Only a browser with the manage token can manage monitors'
-          }
-        >
-          Monitors
-        </Button>
+    <AppShell
+      bins={bins}
+      currentSlug={slug}
+      unread={{ [slug]: seen.unreadCount }}
+      sidebarActions={sidebarActions}
+      mobileMenuOpen={mobileMenuOpen}
+      onCloseMobile={() => setMobileMenuOpen(false)}
+    >
+      <a
+        href="#workspace-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-accent focus:px-3 focus:py-1.5 focus:text-sm focus:font-medium focus:text-on-accent"
+      >
+        Skip to content
+      </a>
+      <TopBar
+        hookUrl={bin.hookUrl}
+        slug={slug}
+        manageToken={manageToken}
+        onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        onOpenSearch={() => setSearchOpen((o) => !o)}
+      >
         <InboxActions
           slug={slug}
           manageToken={manageToken}
@@ -255,21 +240,13 @@ export default function BinWorkspace() {
             inbox.refresh();
           }}
         />
-        {manageToken && (
-          <Button
-            variant="danger"
-            onClick={() => setDeleting(true)}
-            title="Delete this bin with all its requests"
-          >
-            Delete bin
-          </Button>
-        )}
       </TopBar>
       <StatusStrip
         mode={inbox.mode}
         count={inbox.requests.length}
         bin={bin}
         canManage={Boolean(manageToken)}
+        forwardEnabled={forward.enabled}
       />
       <SplitPane
         left={
@@ -289,6 +266,8 @@ export default function BinWorkspace() {
             unreadIds={search.active ? undefined : seen.unreadIds}
             onMarkAllRead={seen.markAllRead}
             forwarded={forward.results}
+            searchOpen={searchOpen}
+            onToggleSearch={() => setSearchOpen((o) => !o)}
           />
         }
         right={

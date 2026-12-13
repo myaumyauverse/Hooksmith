@@ -1,11 +1,11 @@
-// Why: everything worth copying about a bin in one menu: the hook URL, its slug, the share links and
-// a ready cURL command. A WAI-ARIA menu button: arrows move, Home/End jump, Escape or Tab closes and
-// focus goes back to the button.
+// Why: everything worth copying about a bin in one menu (hook URL, slug, share links, cURL).
+// WAI-ARIA menu button: arrows move, Home/End jump, Escape or Tab closes and returns focus.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useClipboard } from '../../hooks/useClipboard.js';
 import { useToast } from '../../hooks/useToast.js';
 import { buildShareLinks } from '../../lib/shareLink.js';
 import { buildSnippets } from '../../lib/snippets.js';
+import { ChevronDownIcon } from '../common/icons.jsx';
 
 export function copyItems({ hookUrl, slug, manageToken, origin }) {
   const links = buildShareLinks(origin, slug, manageToken);
@@ -67,7 +67,7 @@ export default function CopyMenu({ hookUrl, slug, manageToken, origin = window.l
     };
     if (moves[e.key]) {
       if (e.key !== 'Tab') e.preventDefault();
-      e.stopPropagation(); // Escape must not also close a dialog behind
+      e.stopPropagation();
       moves[e.key]();
     }
   }
@@ -92,9 +92,9 @@ export default function CopyMenu({ hookUrl, slug, manageToken, origin = window.l
             setOpen(true);
           }
         }}
-        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface text-muted transition-colors duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-fg"
       >
-        ▾
+        <ChevronDownIcon />
       </button>
       {open && (
         <ul
@@ -102,7 +102,7 @@ export default function CopyMenu({ hookUrl, slug, manageToken, origin = window.l
           role="menu"
           aria-label="Copy"
           onKeyDown={onMenuKey}
-          className="absolute right-0 z-30 mt-1 w-80 rounded-md border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute right-0 z-30 mt-1 w-80 max-w-[90vw] rounded-[var(--radius-panel)] border border-border bg-surface py-1"
         >
           {items.map((item, i) => (
             <li key={item.id} role="none">
@@ -114,10 +114,10 @@ export default function CopyMenu({ hookUrl, slug, manageToken, origin = window.l
                 role="menuitem"
                 tabIndex={i === active ? 0 : -1}
                 onClick={() => choose(item)}
-                className="block w-full px-3 py-1.5 text-left hover:bg-slate-50 focus:bg-slate-100"
+                className="block w-full px-3 py-1.5 text-left transition-colors duration-150 hover:bg-surface-2 focus:bg-surface-2 focus:outline-none"
               >
-                <span className="block text-sm font-medium">{item.label}</span>
-                <span className="block truncate font-mono text-xs text-slate-500">
+                <span className="block text-sm font-medium text-fg">{item.label}</span>
+                <span className="block truncate font-mono text-xs text-muted">
                   {item.value.split('\n')[0]}
                 </span>
               </button>

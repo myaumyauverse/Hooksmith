@@ -23,8 +23,12 @@ export default function InboxPane({
   unreadIds,
   onMarkAllRead,
   forwarded,
+  searchOpen: controlledSearchOpen,
+  onToggleSearch: controlledOnToggleSearch,
 }) {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [localSearchOpen, setLocalSearchOpen] = useState(false);
+  const searchOpen = controlledSearchOpen ?? localSearchOpen;
+  const toggleSearch = controlledOnToggleSearch ?? (() => setLocalSearchOpen((o) => !o));
   const searching = search.active;
 
   return (
@@ -38,7 +42,7 @@ export default function InboxPane({
         sort={sort}
         onSort={onSort}
         searchOpen={searchOpen}
-        onToggleSearch={() => setSearchOpen((o) => !o)}
+        onToggleSearch={toggleSearch}
         slug={slug}
         filters={filters}
       />
@@ -50,10 +54,7 @@ export default function InboxPane({
         />
       )}
       {searching && search.error && (
-        <p
-          role="alert"
-          className="border-b border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-        >
+        <p role="alert" className="border-b border-err-border bg-err-bg px-3 py-2 text-xs text-err">
           Search failed: {search.error.message}
         </p>
       )}
