@@ -125,6 +125,32 @@ export const listVars = (slug, manageToken, opts) =>
 export const updateVars = (slug, body, manageToken) =>
   request(`/api/bins/${enc(slug)}/vars`, { method: 'PATCH', body, manageToken });
 
+// Scheduled endpoint monitors (M16).
+export const listMonitors = (slug, manageToken, opts) =>
+  request(`/api/bins/${enc(slug)}/monitors`, { manageToken, ...opts });
+
+export const createMonitor = (slug, monitor, manageToken) =>
+  request(`/api/bins/${enc(slug)}/monitors`, { method: 'POST', body: monitor, manageToken });
+
+export const updateMonitor = (slug, monitorId, patch, manageToken) =>
+  request(`/api/bins/${enc(slug)}/monitors/${enc(monitorId)}`, {
+    method: 'PATCH',
+    body: patch,
+    manageToken,
+  });
+
+export const deleteMonitor = (slug, monitorId, manageToken) =>
+  request(`/api/bins/${enc(slug)}/monitors/${enc(monitorId)}`, {
+    method: 'DELETE',
+    manageToken,
+  });
+
+export const checkMonitorNow = (slug, monitorId, manageToken) =>
+  request(`/api/bins/${enc(slug)}/monitors/${enc(monitorId)}/check-now`, {
+    method: 'POST',
+    manageToken,
+  });
+
 /**
  * "Forward from this browser": sends a captured request on to the user's own target with fetch.
  * Never throws: returns { status, latencyMs } or { error, latencyMs }.

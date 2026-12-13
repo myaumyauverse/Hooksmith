@@ -53,7 +53,7 @@ export function appendOlder(prev, items) {
  *   removeRequest: (id: string) => void, hasOlder: boolean, loadingOlder: boolean,
  *   loadOlder: () => Promise<void> }}
  */
-export function useRequests(slug, { enabled = true, onJob, onBinDeleted } = {}) {
+export function useRequests(slug, { enabled = true, onJob, onMonitor, onBinDeleted } = {}) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -68,6 +68,8 @@ export function useRequests(slug, { enabled = true, onJob, onBinDeleted } = {}) 
   requestsRef.current = requests;
   const onJobRef = useRef(onJob);
   onJobRef.current = onJob;
+  const onMonitorRef = useRef(onMonitor);
+  onMonitorRef.current = onMonitor;
   const onBinDeletedRef = useRef(onBinDeleted);
   onBinDeletedRef.current = onBinDeleted;
 
@@ -194,6 +196,13 @@ export function useRequests(slug, { enabled = true, onJob, onBinDeleted } = {}) 
       source.addEventListener('job', (e) => {
         try {
           onJobRef.current?.(JSON.parse(e.data));
+        } catch {
+          // ignore a malformed event
+        }
+      });
+      source.addEventListener('monitor', (e) => {
+        try {
+          onMonitorRef.current?.(JSON.parse(e.data));
         } catch {
           // ignore a malformed event
         }

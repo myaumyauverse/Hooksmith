@@ -4,6 +4,7 @@ import { useBin } from '../hooks/useBin.js';
 import { useRequests } from '../hooks/useRequests.js';
 import { useRequestSearch } from '../hooks/useRequestSearch.js';
 import { useRules } from '../hooks/useRules.js';
+import { useMonitors } from '../hooks/useMonitors.js';
 import { useSeen } from '../hooks/useSeen.js';
 import { useBrowserForward } from '../hooks/useBrowserForward.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
@@ -19,6 +20,7 @@ import SignatureSettingsModal from '../components/config/SignatureSettingsModal.
 import RetentionModal from '../components/config/RetentionModal.jsx';
 import DeleteBinModal from '../components/config/DeleteBinModal.jsx';
 import RulesModal from '../components/rules/RulesModal.jsx';
+import MonitorsModal from '../components/monitors/MonitorsModal.jsx';
 import DiffModal from '../components/diff/DiffModal.jsx';
 import ShareModal from '../components/share/ShareModal.jsx';
 import ForwardModal from '../components/forward/ForwardModal.jsx';
@@ -39,6 +41,9 @@ export default function BinWorkspace() {
   const [editingRules, setEditingRules] = useState(false);
   const closeRules = useCallback(() => setEditingRules(false), []);
   const rulesState = useRules(slug, manageToken, { active: editingRules });
+  const [editingMonitors, setEditingMonitors] = useState(false);
+  const closeMonitors = useCallback(() => setEditingMonitors(false), []);
+  const monitorsState = useMonitors(slug, manageToken, { active: editingMonitors });
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const closeDelete = useCallback(() => setDeleting(false), []);
@@ -46,6 +51,7 @@ export default function BinWorkspace() {
   const inbox = useRequests(slug, {
     enabled: Boolean(bin),
     onJob: rulesState.applyJobEvent,
+    onMonitor: monitorsState.applyMonitorEvent,
     onBinDeleted: retry,
   });
   const [selectedId, setSelectedId] = useState(null);
@@ -225,6 +231,18 @@ export default function BinWorkspace() {
               : (bin.rulesCount ?? 0)}
           </span>
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => setEditingMonitors(true)}
+          disabled={!manageToken}
+          title={
+            manageToken
+              ? 'Schedule endpoint health checks with transition alerts'
+              : 'Only a browser with the manage token can manage monitors'
+          }
+        >
+          Monitors
+        </Button>
         <InboxActions
           slug={slug}
           manageToken={manageToken}
@@ -353,6 +371,13 @@ export default function BinWorkspace() {
         <RulesModal
           rulesState={rulesState}
           onClose={closeRules}
+          onNotice={(msg, kind = 'success') => showToast(msg, kind)}
+        />
+      )}
+      {editingMonitors && (
+        <MonitorsModal
+          monitorsState={monitorsState}
+          onClose={closeMonitors}
           onNotice={(msg, kind = 'success') => showToast(msg, kind)}
         />
       )}
