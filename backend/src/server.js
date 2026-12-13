@@ -7,6 +7,7 @@ import { logger } from './config/logger.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { listen } from './lib/listen.js';
 import { closeAllStreams } from './services/streamService.js';
+import { holdRegistry } from './services/holdRespondService.js';
 import { startCleanup } from './services/cleanupService.js';
 import { createWorker } from './services/queueService.js';
 import { runAction } from './services/actionRunner.js';
@@ -33,7 +34,8 @@ async function start() {
     force.unref();
 
     stopCleanup();
-    // Live streams never finish on their own; without this, server.close waits for the forced exit.
+    // Live streams and held responses never finish quickly on their own during shutdown.
+    holdRegistry.closeAll();
     closeAllStreams();
     server.close(async (err) => {
       if (err) logger.error({ err }, 'Error while closing HTTP server');

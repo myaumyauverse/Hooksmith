@@ -8,6 +8,7 @@ import {
 } from '../lib/headers.js';
 import { MAX_URL_LENGTH } from '../lib/ssrfGuard.js';
 import { ALGOS, ENCODINGS, SCHEMES } from '../services/signatureService.js';
+import { CONTENT_TYPE_RE, RESPONSE_BODY_MAX, responseHeaderSchema } from './binSchemas.js';
 
 export const requestIdParamsSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/i, 'must be a request id'),
@@ -55,6 +56,19 @@ const isHttpUrl = (value) => {
 
 // The guard in safeFetch decides whether the target is reachable (private addresses, DNS);
 // this only rejects input that is clearly wrong, so the user gets a 400 with a field message.
+export const respondRequestSchema = z.strictObject({
+  status: z.number().int().min(200).max(599).default(200),
+  contentType: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(CONTENT_TYPE_RE, 'must look like type/subtype, e.g. application/json')
+    .default('application/json'),
+  body: z.string().max(RESPONSE_BODY_MAX, 'must be at most 100KB').default('{"ok":true}'),
+  headers: z.array(responseHeaderSchema).max(20, 'at most 20 headers').optional(),
+});
+
 export const replaySchema = z.strictObject({
   targetUrl: z
     .string({ error: 'is required' })

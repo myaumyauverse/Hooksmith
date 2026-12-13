@@ -34,14 +34,14 @@ export const createBinSchema = z.strictObject({
 // type/subtype plus optional ;param=value pairs. Rejecting anything else (CR/LF above all) keeps a
 // stored value from smuggling extra headers into every catcher response.
 const TOKEN = '[a-z0-9!#$&^_.+-]+';
-const CONTENT_TYPE_RE = new RegExp(
+export const CONTENT_TYPE_RE = new RegExp(
   `^${TOKEN}/${TOKEN}(\\s*;\\s*${TOKEN}=(?:${TOKEN}|"[^"\\r\\n]*"))*$`,
   'i',
 );
 
 export const RESPONSE_BODY_MAX = 100 * 1024;
 
-const responseHeaderSchema = z.strictObject({
+export const responseHeaderSchema = z.strictObject({
   key: z
     .string()
     .trim()
@@ -67,6 +67,7 @@ const responseConfigSchema = z
     templating: z.boolean(),
     delayMs: z.number().int().min(0).max(MAX_DELAY_MS),
     jitterPct: z.number().int().min(0).max(50),
+    listenSeconds: z.number().int().min(0).max(30),
   })
   .partial();
 

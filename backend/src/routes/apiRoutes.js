@@ -24,6 +24,7 @@ import {
   diffQuerySchema,
   replaySchema,
   requestIdParamsSchema,
+  respondRequestSchema,
   updateRequestSchema,
   verifySignatureSchema,
 } from '../validators/requestSchemas.js';
@@ -140,6 +141,13 @@ apiRoutes.post(
   validate({ params: requestIdParamsSchema, body: replaySchema }),
   requireRequestManageToken,
   asyncHandler(requestController.replayRequest),
+);
+
+apiRoutes.post(
+  '/requests/:id/respond',
+  validate({ params: requestIdParamsSchema, body: respondRequestSchema }),
+  requireRequestManageToken,
+  asyncHandler(requestController.respondRequest),
 );
 
 // Read-only, like the request list: no manage token, but the bin's slug must match (?bin=).

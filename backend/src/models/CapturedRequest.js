@@ -56,6 +56,9 @@ const capturedRequestSchema = new Schema(
     userAgent: String,
     responseStatus: Number,
     responseLatencyMs: Number,
+    // M15 Hold & Respond: true while a catcher connection is waiting for POST /api/requests/:id/respond.
+    pending: { type: Boolean, default: false },
+    pendingUntil: { type: Date, default: null },
     chaosTriggered: { type: Boolean, default: false },
     chaosReason: { type: String, enum: ['failFirstN', 'failRate', 'drop', null], default: null },
     signature: {

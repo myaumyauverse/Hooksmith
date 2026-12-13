@@ -2,6 +2,7 @@
 import { logger } from '../config/logger.js';
 import * as requestService from '../services/requestService.js';
 import * as replayService from '../services/replayService.js';
+import * as holdRespondService from '../services/holdRespondService.js';
 
 export async function listRequests(req, res) {
   res.json(await requestService.listRequests(req.params.slug, req.query));
@@ -15,6 +16,12 @@ export async function clearRequests(req, res) {
 // its outcome, including the error code, is the result. 4xx is only for bad input or auth.
 export async function replayRequest(req, res) {
   res.json(await replayService.replayRequest(res.locals.capturedRequest, req.body));
+}
+
+export async function respondRequest(req, res) {
+  res.json(
+    await holdRespondService.respondToRequest(res.locals.capturedRequest, res.locals.bin, req.body),
+  );
 }
 
 export async function getCurl(req, res) {

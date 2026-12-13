@@ -1,6 +1,6 @@
 // Why: a Bin is one webhook endpoint (/hook/:slug) plus everything that controls how it responds,
 // fails, retains, redacts and automates. Owners prove control with a manage token; only its SHA-256
-// hash is stored. (`listenSeconds` for M15 is added when that lands.)
+// hash is stored. (`listenSeconds` configures M15 Hold & Respond.)
 import mongoose from 'mongoose';
 
 const { Schema } = mongoose;
@@ -26,6 +26,7 @@ const responseSchema = new Schema(
     templating: { type: Boolean, default: false },
     delayMs: { type: Number, min: 0, max: 30_000, default: 0 },
     jitterPct: { type: Number, min: 0, max: 50, default: 0 },
+    listenSeconds: { type: Number, min: 0, max: 30, default: 0 },
     cors: { type: Boolean, default: true },
   },
   { _id: false },

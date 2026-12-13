@@ -93,6 +93,30 @@ export function buildRuleResponse(bin, action, record) {
 }
 
 /**
+ * Builds a manual reply for Hold & Respond (M15), keeping CORS and CSP sandbox intact.
+ */
+export function buildManualResponse(bin, reply = {}) {
+  const base = buildResponse(bin);
+  const status = validStatus(reply.status) ? reply.status : DEFAULT_RESPONSE.status;
+  const contentType = validContentType(reply.contentType)
+    ? reply.contentType
+    : DEFAULT_RESPONSE.contentType;
+  const body = typeof reply.body === 'string' ? reply.body : '';
+  const baseHeaders = { ...base.headers };
+  delete baseHeaders['Content-Security-Policy'];
+  return {
+    status,
+    contentType,
+    body,
+    headers: {
+      ...baseHeaders,
+      ...customHeaders(reply.headers),
+      'Content-Security-Policy': 'sandbox',
+    },
+  };
+}
+
+/**
  * The body to send for one stored request: rendered when the bin has templating on, else as is.
  * Falls back to the template text if rendering fails, because the catcher must not fail.
  * @param {object} bin

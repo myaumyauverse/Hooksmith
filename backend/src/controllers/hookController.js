@@ -6,6 +6,9 @@ import { enqueueMatchingRules } from '../services/ruleService.js';
 import { matchingRules } from '../services/ruleEngine.js';
 import { computeDelay, sleep } from '../lib/delay.js';
 import { heldConnections } from '../lib/heldConnections.js';
+import { requestEvents } from '../lib/eventHub.js';
+import { finalizePending, holdRegistry } from '../services/holdRespondService.js';
+import { toPublicRequest } from '../services/requestService.js';
 import {
   buildPreflightHeaders,
   buildResponse,
@@ -90,10 +93,13 @@ export async function catchHook(req, res) {
         ? buildRuleResponse(bin, respondAction, { ...prepared, seq })
         : baseResponse;
   const delayMs = computeDelay(bin.response ?? {});
+  const listenSeconds =
+    !chaos.fail && !respondAction ? Number(bin.response?.listenSeconds ?? 0) : 0;
+  const holdsSlot = delayMs > 0 || listenSeconds > 0;
 
-  // Only a delayed response holds a socket open, so only those take a slot.
-  const release = delayMs > 0 ? heldConnections.acquire(bin.slug) : null;
-  if (delayMs > 0 && !release) {
+  // Only a delayed or held (listenSeconds) response keeps a socket open, so only those take a slot.
+  const release = holdsSlot ? heldConnections.acquire(bin.slug) : null;
+  if (holdsSlot && !release) {
     // Still captured: the sender did deliver this webhook, it just is not being held.
     const shed = await captureService.storePrepared(bin, prepared, seq, { responseStatus: 503 });
     // The webhook was delivered and stored, so its rules still run.
@@ -113,6 +119,50 @@ export async function catchHook(req, res) {
 
   const hangUp = watchHangUp(res);
   try {
+    if (listenSeconds > 0) {
+      const timeoutMs = listenSeconds * 1000;
+      const pendingUntil = new Date(Date.now() + timeoutMs);
+      const startedAt = Date.now();
+      const record = await captureService.storePrepared(bin, prepared, seq, {
+        pending: true,
+        pendingUntil,
+        responseStatus: null,
+        responseLatencyMs: null,
+      });
+      // Register waiter before notifying SSE listeners so instant manual replies find the slot.
+      const waitOutcome = holdRegistry.hold(record._id, timeoutMs, hangUp.signal);
+      requestEvents.publish(bin.slug, {
+        event: 'pending',
+        data: toPublicRequest(record.toObject({ versionKey: false })),
+      });
+      if (matched.length > 0) await enqueueMatchingRules(bin, record, matched);
+
+      const outcome = await waitOutcome;
+      const latencyMs = Math.max(0, Date.now() - startedAt);
+      if (outcome.kind === 'aborted') {
+        await finalizePending(record._id, bin.slug, {
+          responseStatus: null,
+          responseLatencyMs: latencyMs,
+        }).catch(() => {});
+        return;
+      }
+      if (outcome.kind === 'resolved') {
+        const { reply } = outcome;
+        res.status(reply.status).set(reply.headers).type(reply.contentType).send(reply.body);
+        return;
+      }
+      await finalizePending(record._id, bin.slug, {
+        responseStatus: response.status,
+        responseLatencyMs: latencyMs,
+      }).catch(() => {});
+      res
+        .status(response.status)
+        .set(response.headers)
+        .type(response.contentType)
+        .send(renderBody(bin, response.body, record));
+      return;
+    }
+
     // Stored before the delay, so the request shows up in the inbox while the caller is still waiting.
     const record = await captureService.storePrepared(bin, prepared, seq, {
       responseStatus: chaos.drop ? null : response.status,
