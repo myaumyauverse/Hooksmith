@@ -11,6 +11,7 @@ import { holdRegistry } from './services/holdRespondService.js';
 import { startCleanup } from './services/cleanupService.js';
 import { createWorker } from './services/queueService.js';
 import { runAction } from './services/actionRunner.js';
+import { startMonitorScheduler } from './services/monitorService.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -20,6 +21,7 @@ async function start() {
   logger.info(`Hooksmith API listening on http://localhost:${env.PORT}`);
   const stopCleanup = startCleanup();
   const worker = createWorker({ execute: runAction });
+  const monitorScheduler = startMonitorScheduler();
 
   let shuttingDown = false;
   const shutdown = (reason, exitCode = 0) => {
@@ -41,6 +43,7 @@ async function start() {
       if (err) logger.error({ err }, 'Error while closing HTTP server');
       try {
         await worker.stop();
+        await monitorScheduler.stop();
         await disconnectDB();
       } catch (dbErr) {
         logger.error({ err: dbErr }, 'Error while disconnecting MongoDB');

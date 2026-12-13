@@ -7,6 +7,7 @@ import { createManageToken } from '../lib/manageToken.js';
 import { EXPIRY_MS, expiresAtFor } from '../lib/retention.js';
 import { CapturedRequest } from '../models/CapturedRequest.js';
 import { Job } from '../models/Job.js';
+import { Monitor } from '../models/Monitor.js';
 import { requestEvents } from '../lib/eventHub.js';
 import { pruneBin } from './captureService.js';
 
@@ -139,6 +140,7 @@ export async function deleteBin(slug) {
   const [requests, jobs] = await Promise.all([
     CapturedRequest.deleteMany({ binSlug: key }),
     Job.deleteMany({ binSlug: key }),
+    Monitor.deleteMany({ binSlug: key }),
   ]);
   requestEvents.publish(key, { event: 'bin-deleted', data: { slug: key } });
   requestEvents.closeKey(key);

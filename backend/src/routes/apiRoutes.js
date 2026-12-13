@@ -37,7 +37,13 @@ import {
   updateRuleSchema,
   updateVarsSchema,
 } from '../validators/ruleSchemas.js';
+import {
+  createMonitorSchema,
+  monitorParamsSchema,
+  updateMonitorSchema,
+} from '../validators/monitorSchemas.js';
 import * as binController from '../controllers/binController.js';
+import * as monitorController from '../controllers/monitorController.js';
 import * as requestController from '../controllers/requestController.js';
 import * as ruleController from '../controllers/ruleController.js';
 import * as streamController from '../controllers/streamController.js';
@@ -241,3 +247,35 @@ apiRoutes.patch(
   asyncHandler(ruleController.updateVars),
 );
 apiRoutes.get('/rule-templates', ruleController.listTemplates);
+
+// Endpoint monitors (M16): manage token required so probe targets and alert webhooks stay private.
+apiRoutes.get(
+  '/bins/:slug/monitors',
+  validate({ params: slugParamsSchema }),
+  requireManageToken,
+  asyncHandler(monitorController.listMonitors),
+);
+apiRoutes.post(
+  '/bins/:slug/monitors',
+  validate({ params: slugParamsSchema, body: createMonitorSchema }),
+  requireManageToken,
+  asyncHandler(monitorController.createMonitor),
+);
+apiRoutes.patch(
+  '/bins/:slug/monitors/:monitorId',
+  validate({ params: monitorParamsSchema, body: updateMonitorSchema }),
+  requireManageToken,
+  asyncHandler(monitorController.updateMonitor),
+);
+apiRoutes.delete(
+  '/bins/:slug/monitors/:monitorId',
+  validate({ params: monitorParamsSchema }),
+  requireManageToken,
+  asyncHandler(monitorController.deleteMonitor),
+);
+apiRoutes.post(
+  '/bins/:slug/monitors/:monitorId/check-now',
+  validate({ params: monitorParamsSchema }),
+  requireManageToken,
+  asyncHandler(monitorController.checkNow),
+);
