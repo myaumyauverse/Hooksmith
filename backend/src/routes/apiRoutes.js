@@ -53,17 +53,22 @@ export const apiRoutes = Router();
 const openapiPath = fileURLToPath(new URL('../../../docs/openapi.yaml', import.meta.url));
 const openapiYaml = readFileSync(openapiPath, 'utf8');
 
+const swaggerHtml = swaggerUi
+  .generateHTML(null, {
+    swaggerUrl: '/api/docs/openapi.yaml',
+    customSiteTitle: 'Hooksmith API Docs',
+    swaggerOptions: { validatorUrl: null },
+  })
+  .replaceAll('href="./', 'href="/api/docs/')
+  .replaceAll('src="./', 'src="/api/docs/');
+
 apiRoutes.get('/docs/openapi.yaml', (req, res) => {
   res.type('application/yaml; charset=utf-8').send(openapiYaml);
 });
-apiRoutes.use(
-  '/docs',
-  swaggerUi.serveWithOptions({ redirect: false }),
-  swaggerUi.setup(null, {
-    swaggerUrl: '/api/docs/openapi.yaml',
-    customSiteTitle: 'Hooksmith API Docs',
-  }),
-);
+apiRoutes.use('/docs', swaggerUi.serveWithOptions({ redirect: false }));
+apiRoutes.get('/docs', (req, res) => {
+  res.type('text/html; charset=utf-8').send(swaggerHtml);
+});
 
 // Liveness + readiness in one: 200 only when the database is reachable, so a load balancer or
 // docker healthcheck stops routing traffic to an instance that cannot store webhooks.

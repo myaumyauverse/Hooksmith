@@ -15,6 +15,11 @@ describe('/api/docs Swagger UI', () => {
     const slashRes = await request(app).get('/api/docs/');
     expect(slashRes.status).toBe(200);
     expect(slashRes.text).toContain('swagger-ui');
+    expect(res.text).toContain('/api/docs/swagger-ui.css');
+    expect(res.text).toContain('/api/docs/swagger-ui-bundle.js');
+    expect(res.text).toContain('/api/docs/swagger-ui-init.js');
+    expect(res.text).not.toContain('href="./');
+    expect(res.text).not.toContain('src="./');
   });
 
   it('serves OpenAPI 3 YAML spec and swagger init config pointing to it', async () => {
