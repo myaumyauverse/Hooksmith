@@ -1,5 +1,5 @@
 // Why: standardized labelled form controls (Input, Textarea, Select, Switch) with 4px radius and inline errors.
-import { useId } from 'react';
+import { forwardRef, useId } from 'react';
 
 const CONTROL_BASE =
   'w-full rounded-[var(--radius-control)] border bg-surface-2 px-3 py-1.5 text-sm text-fg placeholder:text-muted transition-colors duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
@@ -27,18 +27,20 @@ function FieldWrap({ id, label, hint, error, srOnlyLabel = false, className = ''
   );
 }
 
-export function Input({
-  id: givenId,
-  label,
-  hint,
-  error,
-  mono = false,
-  srOnlyLabel = false,
-  wrapperClassName = '',
-  className = '',
+export const Input = forwardRef(function Input(
+  {
+    id: givenId,
+    label,
+    hint,
+    error,
+    mono = false,
+    srOnlyLabel = false,
+    wrapperClassName = '',
+    className = '',
+    ...props
+  },
   ref,
-  ...props
-}) {
+) {
   const autoId = useId();
   const id = givenId ?? autoId;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
@@ -63,19 +65,22 @@ export function Input({
       />
     </FieldWrap>
   );
-}
+});
 
-export function Textarea({
-  id: givenId,
-  label,
-  hint,
-  error,
-  mono = false,
-  srOnlyLabel = false,
-  wrapperClassName = '',
-  className = '',
-  ...props
-}) {
+export const Textarea = forwardRef(function Textarea(
+  {
+    id: givenId,
+    label,
+    hint,
+    error,
+    mono = false,
+    srOnlyLabel = false,
+    wrapperClassName = '',
+    className = '',
+    ...props
+  },
+  ref,
+) {
   const autoId = useId();
   const id = givenId ?? autoId;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
@@ -89,6 +94,7 @@ export function Textarea({
       className={wrapperClassName}
     >
       <textarea
+        ref={ref}
         id={id}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
@@ -99,20 +105,23 @@ export function Textarea({
       />
     </FieldWrap>
   );
-}
+});
 
-export function Select({
-  id: givenId,
-  label,
-  hint,
-  error,
-  mono = false,
-  srOnlyLabel = false,
-  wrapperClassName = '',
-  className = '',
-  children,
-  ...props
-}) {
+export const Select = forwardRef(function Select(
+  {
+    id: givenId,
+    label,
+    hint,
+    error,
+    mono = false,
+    srOnlyLabel = false,
+    wrapperClassName = '',
+    className = '',
+    children,
+    ...props
+  },
+  ref,
+) {
   const autoId = useId();
   const id = givenId ?? autoId;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
@@ -126,6 +135,7 @@ export function Select({
       className={wrapperClassName}
     >
       <select
+        ref={ref}
         id={id}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
@@ -138,7 +148,7 @@ export function Select({
       </select>
     </FieldWrap>
   );
-}
+});
 
 export function Switch({
   id: givenId,

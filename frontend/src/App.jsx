@@ -13,6 +13,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing initialTab="home" />} />
         <Route path="/how-it-works" element={<Landing initialTab="how-it-works" />} />
+        <Route path="/docs" element={<Landing initialTab="docs" />} />
         <Route path="/b/:slug" element={<BinWorkspace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

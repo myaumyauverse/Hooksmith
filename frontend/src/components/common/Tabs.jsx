@@ -8,6 +8,7 @@ export default function Tabs({
   ariaLabel,
   idPrefix = 'tab',
   variant = 'underline',
+  bordered = true,
   className = '',
 }) {
   const listRef = useRef(null);
@@ -34,7 +35,7 @@ export default function Tabs({
   const containerClass =
     variant === 'segmented'
       ? 'inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-border bg-surface-2 p-1'
-      : 'flex items-center gap-1 overflow-x-auto border-b border-border';
+      : `flex items-center gap-1 overflow-x-auto ${bordered ? 'border-b border-border' : ''}`;
 
   return (
     <div
