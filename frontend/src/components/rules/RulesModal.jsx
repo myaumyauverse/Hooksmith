@@ -1,9 +1,9 @@
 // Why: manages M11 automation rules, durable queue jobs, and masked per-bin variables.
 import { useState } from 'react';
-import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
-import RuleEditor from './RuleEditor.jsx';
+import Modal from '../common/Modal.jsx';
 import JobsTab from './JobsTab.jsx';
+import RuleEditor from './RuleEditor.jsx';
 import VarsTab from './VarsTab.jsx';
 
 const TABS = ['Rules', 'Jobs', 'Variables'];
@@ -56,8 +56,23 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
   };
 
   return (
-    <Modal title="Automation rules & queue" onClose={onClose} className="max-w-2xl">
-      <div role="tablist" className="mb-4 flex gap-1 border-b border-slate-200">
+    <Modal
+      layout="sheet"
+      title="Automation rules & queue"
+      description="Run conditional respond, forward, HTTP, or alert actions on matching webhooks."
+      onClose={onClose}
+      footer={
+        <>
+          <span className="font-mono text-xs text-muted">
+            {rulesState.rules.length} rules · {rulesState.jobs.length} jobs
+          </span>
+          <Button variant="secondary" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <div role="tablist" className="mb-4 flex gap-1 border-b border-border">
         {TABS.map((name) => (
           <button
             key={name}
@@ -65,25 +80,26 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
             role="tab"
             aria-selected={tab === name}
             onClick={() => setTab(name)}
-            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
-              tab === name
-                ? 'border-indigo-600 font-medium text-indigo-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm font-medium transition-colors ${
+              tab === name ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
             }`}
           >
             {name}
             {name === 'Rules' && (
-              <span className="ml-1 text-xs text-slate-400">{rulesState.rules.length}</span>
+              <span className="ml-1.5 font-mono text-xs text-muted">{rulesState.rules.length}</span>
             )}
             {name === 'Jobs' && (
-              <span className="ml-1 text-xs text-slate-400">{rulesState.jobs.length}</span>
+              <span className="ml-1.5 font-mono text-xs text-muted">{rulesState.jobs.length}</span>
             )}
           </button>
         ))}
       </div>
 
       {rulesState.error && (
-        <p role="alert" className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p
+          role="alert"
+          className="mb-3 rounded-[var(--radius-control)] border border-err-border bg-err-bg px-3 py-2 text-sm text-err"
+        >
           {rulesState.error}
         </p>
       )}
@@ -92,7 +108,9 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
         <div className="space-y-3">
           {!adding && !editingId && (
             <div className="flex justify-end">
-              <Button onClick={() => setAdding(true)}>New rule</Button>
+              <Button size="sm" onClick={() => setAdding(true)}>
+                New rule
+              </Button>
             </div>
           )}
 
@@ -105,13 +123,13 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
           )}
 
           {rulesState.loading ? (
-            <p className="text-sm text-slate-500">Loading rules…</p>
+            <p className="text-sm text-muted">Loading rules…</p>
           ) : rulesState.rules.length === 0 && !adding ? (
-            <p className="py-4 text-center text-sm text-slate-500">
+            <p className="py-4 text-center text-sm text-muted">
               No automation rules yet. Create one to respond, forward, or notify automatically.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-200 rounded-md border border-slate-200">
+            <ul className="divide-y divide-border rounded-[var(--radius-panel)] border border-border bg-surface">
               {rulesState.rules.map((rule) =>
                 editingId === rule.id ? (
                   <li key={rule.id} className="p-2">
@@ -122,11 +140,12 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
                     />
                   </li>
                 ) : (
-                  <li key={rule.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <li key={rule.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
+                          className="accent-accent"
                           aria-label={`Toggle ${rule.name}`}
                           checked={rule.enabled !== false}
                           disabled={busyId === rule.id}
@@ -136,16 +155,19 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
                             )
                           }
                         />
-                        <span className="truncate text-sm font-medium">{rule.name}</span>
+                        <span className="truncate text-sm font-medium text-fg">{rule.name}</span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-muted">
                         {rule.conditions?.length ?? 0} condition(s) ({rule.match}) →{' '}
-                        {(rule.actions ?? []).map((a) => a.type).join(', ')}
+                        <span className="font-mono">
+                          {(rule.actions ?? []).map((a) => a.type).join(', ')}
+                        </span>
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <Button
                         variant="secondary"
+                        size="sm"
                         disabled={busyId === rule.id || adding}
                         onClick={() => setEditingId(rule.id)}
                       >
@@ -153,6 +175,7 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
                       </Button>
                       <Button
                         variant="secondary"
+                        size="sm"
                         disabled={busyId === rule.id}
                         onClick={() => handleRerun(rule.id)}
                       >
@@ -162,7 +185,7 @@ export default function RulesModal({ rulesState, onClose, onNotice }) {
                         type="button"
                         disabled={busyId === rule.id}
                         onClick={() => handleDelete(rule)}
-                        className="text-xs text-red-600 hover:underline"
+                        className="text-xs font-medium text-err hover:underline disabled:opacity-50"
                       >
                         Delete
                       </button>

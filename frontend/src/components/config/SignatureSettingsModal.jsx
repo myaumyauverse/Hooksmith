@@ -1,8 +1,9 @@
 // Why: turns signature checks on for a bin and sets the shared secret and scheme. Every request that
 // arrives afterwards gets a ✔/✘ badge. Logic lives in useSignatureForm; this file is layout.
-import { useEffect, useId } from 'react';
+import { useId } from 'react';
 import { useSignatureForm } from '../../hooks/useSignatureForm.js';
 import Button from '../common/Button.jsx';
+import Modal from '../common/Modal.jsx';
 
 const SCHEMES = [
   { value: 'auto', label: 'Auto-detect (Stripe, GitHub, Razorpay)' },
@@ -12,18 +13,20 @@ const SCHEMES = [
 ];
 
 const inputClass = (error) =>
-  `w-full rounded-md border px-2 py-1.5 text-sm ${error ? 'border-red-400' : 'border-slate-300'}`;
+  `w-full rounded-[var(--radius-control)] border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:outline-none ${
+    error ? 'border-err focus:border-err' : 'border-border focus:border-accent'
+  }`;
 
 function Labeled({ id, label, error, children, hint }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-fg">
         {label}
       </label>
       {children}
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
       {error && (
-        <p id={`${id}-err`} className="mt-1 text-xs text-red-600">
+        <p id={`${id}-err`} className="mt-1 text-xs text-err">
           {error}
         </p>
       )}
@@ -50,6 +53,7 @@ function Select({ id, value, onChange, options }) {
 
 export default function SignatureSettingsModal({ slug, manageToken, bin, onClose, onSaved }) {
   const id = useId();
+  const formId = `${id}-form`;
   const form = useSignatureForm({
     slug,
     manageToken,
@@ -63,37 +67,35 @@ export default function SignatureSettingsModal({ slug, manageToken, bin, onClose
   const hasSecret = bin.signature?.hasSecret;
   const generic = values.scheme === 'generic' || values.scheme === 'auto';
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
+    <Modal
+      title="Signatures"
+      description="Check each incoming webhook's HMAC signature with the secret you share with the sender."
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={form.saving}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={form.saving}>
+            {form.saving ? 'Saving…' : 'Save'}
+          </Button>
+        </>
+      }
+    >
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
+        id={formId}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           form.save();
         }}
-        className="flex max-h-full w-full max-w-lg flex-col gap-4 overflow-auto rounded-lg bg-white p-5 shadow-xl"
+        className="flex flex-col gap-4"
       >
-        <div>
-          <h2 id={`${id}-title`} className="text-lg font-semibold">
-            Signatures
-          </h2>
-          <p className="text-sm text-slate-500">
-            Check each incoming webhook's HMAC signature with the secret you share with the sender.
-          </p>
-        </div>
-
-        <label className="flex items-center gap-2 text-sm font-medium">
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-fg">
           <input
             type="checkbox"
+            className="accent-accent"
             checked={values.enabled}
             onChange={(e) => setField('enabled', e.target.checked)}
           />
@@ -122,9 +124,10 @@ export default function SignatureSettingsModal({ slug, manageToken, bin, onClose
           />
         </Labeled>
         {hasSecret && (
-          <label className="-mt-2 flex items-center gap-2 text-xs text-slate-600">
+          <label className="-mt-2 flex cursor-pointer items-center gap-2 text-xs text-muted">
             <input
               type="checkbox"
+              className="accent-accent"
               checked={values.clearSecret}
               onChange={(e) => setField('clearSecret', e.target.checked)}
             />
@@ -142,8 +145,8 @@ export default function SignatureSettingsModal({ slug, manageToken, bin, onClose
         </Labeled>
 
         {generic && (
-          <fieldset className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-2">
-            <legend className="px-1 text-xs text-slate-500">
+          <fieldset className="grid gap-3 rounded-[var(--radius-panel)] border border-border bg-surface-2/40 p-3 sm:grid-cols-2">
+            <legend className="px-1 font-mono text-xs text-muted">
               Generic HMAC{values.scheme === 'auto' ? ' (used when no known header is found)' : ''}
             </legend>
             <Labeled id={`${id}-header`} label="Header" error={errors.header}>
@@ -186,20 +189,14 @@ export default function SignatureSettingsModal({ slug, manageToken, bin, onClose
         )}
 
         {form.formError && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p
+            role="alert"
+            className="rounded-[var(--radius-control)] border border-err-border bg-err-bg px-3 py-2 text-sm text-err"
+          >
             {form.formError}
           </p>
         )}
-
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={form.saving}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={form.saving}>
-            {form.saving ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
       </form>
-    </div>
+    </Modal>
   );
 }

@@ -1,7 +1,6 @@
 // Why: form to create or edit one M11 automation rule, optionally pre-filled from a built-in
 // template. State conversion lives in lib/ruleForm.js so no field (e.g. headers) is lost on save.
 import { useState } from 'react';
-import Button from '../common/Button.jsx';
 import {
   ACTION_TYPES,
   HTTP_METHODS,
@@ -11,9 +10,11 @@ import {
   formToRule,
   ruleToForm,
 } from '../../lib/ruleForm.js';
+import Button from '../common/Button.jsx';
+import SectionLabel from '../common/SectionLabel.jsx';
 
 const field =
-  'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm focus:border-indigo-500 focus:outline-none';
+  'w-full rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none';
 
 function HeadersField({ label, value, onChange }) {
   return (
@@ -22,7 +23,7 @@ function HeadersField({ label, value, onChange }) {
       rows={2}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder={'Header-Name: value (one per line, templates allowed)'}
+      placeholder="Header-Name: value (one per line, templates allowed)"
       className={`${field} font-mono`}
     />
   );
@@ -41,7 +42,7 @@ function ActionFields({ action: a, onChange }) {
             max={599}
             value={a.status}
             onChange={set('status')}
-            className={field}
+            className={`${field} font-mono`}
           />
           <input
             aria-label="Response content type"
@@ -203,10 +204,10 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
     <form
       onSubmit={handleSubmit}
       aria-label={initial ? `Edit ${initial.name}` : 'New rule'}
-      className="space-y-4 rounded-md border border-slate-200 p-3"
+      className="space-y-4 rounded-[var(--radius-panel)] border border-border bg-surface p-3.5"
     >
       {!initial && templates.length > 0 && (
-        <label className="block text-xs font-medium text-slate-600">
+        <label className="block text-xs font-medium text-muted">
           Use template
           <select
             aria-label="Use template"
@@ -225,7 +226,7 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
       )}
 
       <div className="grid grid-cols-3 gap-2">
-        <label className="col-span-2 text-xs font-medium text-slate-600">
+        <label className="col-span-2 text-xs font-medium text-muted">
           Rule name
           <input
             required
@@ -236,7 +237,7 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
             className={`${field} mt-1`}
           />
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="text-xs font-medium text-muted">
           Match
           <select
             value={form.match}
@@ -251,12 +252,12 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-600 uppercase">Conditions</span>
+          <SectionLabel>Conditions</SectionLabel>
           <button
             type="button"
             disabled={form.conditions.length >= 20}
             onClick={() => patch({ conditions: [...form.conditions, emptyCondition()] })}
-            className="text-xs text-indigo-600 hover:underline disabled:opacity-40"
+            className="text-xs font-medium text-accent hover:underline disabled:opacity-40"
           >
             + Condition
           </button>
@@ -295,7 +296,7 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
                 type="button"
                 aria-label={`Remove condition ${idx + 1}`}
                 onClick={() => patch({ conditions: form.conditions.filter((_, i) => i !== idx) })}
-                className="col-span-1 text-xs text-slate-500 hover:text-red-600"
+                className="col-span-1 text-xs text-muted hover:text-err"
               >
                 ×
               </button>
@@ -306,18 +307,21 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-600 uppercase">Actions</span>
+          <SectionLabel>Actions</SectionLabel>
           <button
             type="button"
             disabled={form.actions.length >= 10}
             onClick={() => patch({ actions: [...form.actions, defaultAction('forward')] })}
-            className="text-xs text-indigo-600 hover:underline disabled:opacity-40"
+            className="text-xs font-medium text-accent hover:underline disabled:opacity-40"
           >
             + Action
           </button>
         </div>
         {form.actions.map((a, idx) => (
-          <div key={idx} className="space-y-2 rounded border border-slate-200 bg-slate-50 p-2">
+          <div
+            key={idx}
+            className="space-y-2 rounded-[var(--radius-control)] border border-border bg-surface-2/40 p-2.5"
+          >
             <div className="flex items-center justify-between gap-2">
               <select
                 aria-label={`Action ${idx + 1} type`}
@@ -341,7 +345,7 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
                 <button
                   type="button"
                   onClick={() => patch({ actions: form.actions.filter((_, i) => i !== idx) })}
-                  className="text-xs text-red-600 hover:underline"
+                  className="text-xs font-medium text-err hover:underline"
                 >
                   Remove
                 </button>
@@ -358,7 +362,7 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
           ['ratePerMin', 'Rate / min (1–600)', 1, 600],
           ['maxRetries', 'Max retries (0–8)', 0, 8],
         ].map(([key, label, min, max]) => (
-          <label key={key} className="text-xs text-slate-600">
+          <label key={key} className="text-xs text-muted">
             {label}
             <input
               type="number"
@@ -366,23 +370,26 @@ export default function RuleEditor({ templates = [], initial = null, onSave, onC
               max={max}
               value={form[key]}
               onChange={(e) => patch({ [key]: e.target.value })}
-              className={`${field} mt-1`}
+              className={`${field} mt-1 font-mono`}
             />
           </label>
         ))}
       </div>
 
       {err && (
-        <p role="alert" className="rounded bg-red-50 px-2 py-1 text-xs text-red-700">
+        <p
+          role="alert"
+          className="rounded-[var(--radius-control)] border border-err-border bg-err-bg px-2.5 py-1.5 text-xs text-err"
+        >
           {err}
         </p>
       )}
 
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" size="sm" disabled={saving}>
           {saving ? 'Saving…' : 'Save rule'}
         </Button>
       </div>

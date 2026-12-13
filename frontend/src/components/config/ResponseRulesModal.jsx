@@ -6,10 +6,10 @@
 import { useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
 import { RESPONSE_PRESETS } from '../../lib/responsePresets.js';
-import Button from '../common/Button.jsx';
 // Kept local to frontend/ (parity-tested against backend/src/lib/templating.js) so isolated Vercel builds succeed.
 import { buildContext, render } from '../../lib/templating.js';
-import { useDialog } from '../../hooks/useDialog.js';
+import Button from '../common/Button.jsx';
+import Modal from '../common/Modal.jsx';
 
 const QUICK_STATUSES = [200, 400, 404, 500, 503];
 const COMMON_TYPES = [
@@ -38,12 +38,14 @@ export function tabOfField(field) {
 }
 
 const inputClass = (hasError) =>
-  `w-full rounded-md border px-2 py-1.5 text-sm ${hasError ? 'border-red-400' : 'border-slate-300'}`;
+  `w-full rounded-[var(--radius-control)] border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:outline-none ${
+    hasError ? 'border-err focus:border-err' : 'border-border focus:border-accent'
+  }`;
 
 function FieldError({ id, message }) {
   if (!message) return null;
   return (
-    <p id={id} className="mt-1 text-xs text-red-600">
+    <p id={id} className="mt-1 text-xs text-err">
       {message}
     </p>
   );
@@ -54,7 +56,7 @@ function Field({ id, label, name, form, hint, ...inputProps }) {
   const error = form.errors[name];
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-fg">
         {label}
       </label>
       <input
@@ -66,7 +68,7 @@ function Field({ id, label, name, form, hint, ...inputProps }) {
         className={inputClass(error)}
         {...inputProps}
       />
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
       <FieldError id={`${id}-err`} message={error} />
     </div>
   );
@@ -75,16 +77,20 @@ function Field({ id, label, name, form, hint, ...inputProps }) {
 function Toggle({ id, label, checked, onChange, hint }) {
   return (
     <div>
-      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
+      <label
+        htmlFor={id}
+        className="flex cursor-pointer items-center gap-2 text-sm font-medium text-fg"
+      >
         <input
           id={id}
           type="checkbox"
+          className="accent-accent"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
         />
         {label}
       </label>
-      {hint && <p className="mt-1 ml-6 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-1 ml-6 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
@@ -94,7 +100,7 @@ function BasicTab({ id, form }) {
   return (
     <>
       <div>
-        <label htmlFor={`${id}-status`} className="mb-1 block text-sm font-medium">
+        <label htmlFor={`${id}-status`} className="mb-1 block text-xs font-medium text-fg">
           Status code
         </label>
         <div className="flex flex-wrap items-center gap-2">
@@ -106,12 +112,13 @@ function BasicTab({ id, form }) {
             onChange={(e) => form.setField('status', e.target.value)}
             aria-invalid={Boolean(errors.status)}
             aria-describedby={errors.status ? `${id}-status-err` : undefined}
-            className={`${inputClass(errors.status)} max-w-24`}
+            className={`${inputClass(errors.status)} max-w-24 font-mono`}
           />
           {QUICK_STATUSES.map((code) => (
             <Button
               key={code}
-              variant="secondary"
+              size="sm"
+              variant={values.status === String(code) ? 'primary' : 'secondary'}
               aria-pressed={values.status === String(code)}
               onClick={() => form.setField('status', String(code))}
             >
@@ -147,7 +154,7 @@ function BodyField({ id, form }) {
   const error = form.errors.body;
   return (
     <div>
-      <label htmlFor={`${id}-body`} className="mb-1 block text-sm font-medium">
+      <label htmlFor={`${id}-body`} className="mb-1 block text-xs font-medium text-fg">
         Body
       </label>
       <textarea
@@ -170,10 +177,8 @@ function HeadersTab({ id, form }) {
   return (
     <>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">Custom response headers</legend>
-        {values.headers.length === 0 && (
-          <p className="text-sm text-slate-500">No custom headers.</p>
-        )}
+        <legend className="mb-1.5 text-xs font-medium text-fg">Custom response headers</legend>
+        {values.headers.length === 0 && <p className="text-sm text-muted">No custom headers.</p>}
         <ul className="flex flex-col gap-2">
           {values.headers.map((h, i) => {
             const keyErr = errors[`headers.${i}.key`];
@@ -204,6 +209,7 @@ function HeadersTab({ id, form }) {
                 </div>
                 <Button
                   variant="secondary"
+                  size="sm"
                   aria-label={`Remove header ${i + 1}`}
                   onClick={() => form.removeHeader(i)}
                 >
@@ -215,6 +221,7 @@ function HeadersTab({ id, form }) {
         </ul>
         <Button
           variant="secondary"
+          size="sm"
           className="mt-2"
           onClick={form.addHeader}
           disabled={values.headers.length >= MAX_HEADERS}
@@ -269,7 +276,7 @@ function DelayTab({ id, form }) {
 function ChaosTab({ id, form }) {
   return (
     <>
-      <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      <p className="rounded-[var(--radius-control)] border border-warn-border bg-warn-bg px-3 py-2 text-xs text-warn">
         Saving any chaos setting restarts the count, so &quot;fail the first N&quot; means the first
         N requests after you save.
       </p>
@@ -319,30 +326,35 @@ function TemplateTab({ id, form, latestRequest }) {
         onChange={(v) => form.setField('templating', v)}
         hint="Missing values become empty. Placeholders are only looked up, never run as code."
       />
-      <p className="text-xs text-slate-500">
-        Use <code>{'{{request.body.id}}'}</code>, <code>{'{{request.headers.x-name}}'}</code>,{' '}
-        <code>{'{{request.query.x}}'}</code>, <code>{'{{request.method}}'}</code>,{' '}
-        <code>{'{{request.path}}'}</code>, <code>{'{{hit}}'}</code>, <code>{'{{uuid}}'}</code>,{' '}
-        <code>{'{{now}}'}</code>, <code>{'{{timestamp}}'}</code>,{' '}
-        <code>{'{{random.int 1 100}}'}</code>.
+      <p className="text-xs text-muted">
+        Use <code className="font-mono text-fg">{'{{request.body.id}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{request.headers.x-name}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{request.query.x}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{request.method}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{request.path}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{hit}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{uuid}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{now}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{timestamp}}'}</code>,{' '}
+        <code className="font-mono text-fg">{'{{random.int 1 100}}'}</code>.
       </p>
       <BodyField id={id} form={form} />
       <div>
-        <h3 className="mb-1 text-sm font-medium">Preview</h3>
+        <h3 className="mb-1 text-xs font-medium text-fg">Preview</h3>
         {latestRequest ? (
           <>
-            <p className="mb-1 text-xs text-slate-500">
+            <p className="mb-1 text-xs text-muted">
               With the latest request (#{latestRequest.seq}).
             </p>
             <pre
               aria-label="Template preview"
-              className="max-h-48 overflow-auto rounded-md bg-slate-50 p-2 text-xs whitespace-pre-wrap"
+              className="max-h-48 overflow-auto rounded-[var(--radius-control)] border border-border bg-code p-2.5 font-mono text-xs whitespace-pre-wrap text-code-fg"
             >
               {values.templating ? render(values.body, buildContext(latestRequest)) : values.body}
             </pre>
           </>
         ) : (
-          <p className="text-xs text-slate-500">Send a request to this bin to see a preview.</p>
+          <p className="text-xs text-muted">Send a request to this bin to see a preview.</p>
         )}
       </div>
     </>
@@ -366,6 +378,7 @@ export default function ResponseRulesModal({
   onSaved,
 }) {
   const id = useId();
+  const formId = `${id}-form`;
   const [tab, setTab] = useState('basic');
   const form = useResponseForm({
     slug,
@@ -376,8 +389,6 @@ export default function ResponseRulesModal({
       onClose();
     },
   });
-
-  const dialogRef = useDialog(onClose);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -392,40 +403,39 @@ export default function ResponseRulesModal({
   const Panel = PANELS[tab];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-      <form
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        onSubmit={handleSubmit}
-        noValidate
-        className="flex max-h-full w-full max-w-xl flex-col gap-4 overflow-auto rounded-lg bg-white p-5 shadow-xl"
-      >
-        <div>
-          <h2 id={`${id}-title`} className="text-lg font-semibold">
-            Response
-          </h2>
-          <p className="text-sm text-slate-500">What every request to this bin gets back.</p>
-        </div>
-
-        <div role="group" aria-label="Presets" className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-500">Presets:</span>
+    <Modal
+      title="Response"
+      description="What every request to this bin gets back."
+      onClose={onClose}
+      className="max-w-xl"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={form.saving}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={form.saving}>
+            {form.saving ? 'Saving…' : 'Save'}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <div role="group" aria-label="Presets" className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-xs text-muted">Presets:</span>
           {RESPONSE_PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
               title={p.hint}
               onClick={() => form.applyPreset(p.id)}
-              className="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
+              className="rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-0.5 text-xs text-fg transition-colors hover:border-accent hover:text-accent"
             >
               {p.label}
             </button>
           ))}
         </div>
 
-        <div role="tablist" className="flex gap-1 border-b border-slate-200 text-sm">
+        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border text-sm">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -435,10 +445,10 @@ export default function ResponseRulesModal({
               aria-selected={tab === t.id}
               aria-controls={`${id}-panel`}
               onClick={() => setTab(t.id)}
-              className={`-mb-px border-b-2 px-3 pb-1 ${
+              className={`-mb-px border-b-2 px-3 pb-2 font-medium transition-colors ${
                 tab === t.id
-                  ? 'border-indigo-600 text-slate-900'
-                  : 'border-transparent text-slate-500'
+                  ? 'border-accent text-fg'
+                  : 'border-transparent text-muted hover:text-fg'
               }`}
             >
               {t.label}
@@ -456,20 +466,14 @@ export default function ResponseRulesModal({
         </div>
 
         {form.formError && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p
+            role="alert"
+            className="rounded-[var(--radius-control)] border border-err-border bg-err-bg px-3 py-2 text-sm text-err"
+          >
             {form.formError}
           </p>
         )}
-
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={form.saving}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={form.saving}>
-            {form.saving ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
       </form>
-    </div>
+    </Modal>
   );
 }

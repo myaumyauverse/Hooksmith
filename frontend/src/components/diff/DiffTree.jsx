@@ -3,10 +3,10 @@
 import { previewValue } from '../../lib/diffTree.js';
 
 const STYLES = {
-  changed: 'bg-amber-50 text-amber-900',
-  added: 'bg-green-50 text-green-800',
-  removed: 'bg-red-50 text-red-800',
-  unchanged: 'text-slate-500',
+  changed: 'bg-warn-bg text-warn',
+  added: 'bg-ok-bg text-ok',
+  removed: 'bg-err-bg text-err',
+  unchanged: 'text-muted',
 };
 const MARKS = { changed: '~', added: '+', removed: '−', unchanged: ' ' };
 
@@ -14,7 +14,7 @@ function EntryValue({ entry }) {
   if (entry.status === 'changed') {
     return (
       <>
-        <span className="line-through opacity-70">{previewValue(entry.from)}</span>
+        <span className="line-through opacity-75">{previewValue(entry.from)}</span>
         <span aria-hidden="true"> → </span>
         <span className="sr-only"> changed to </span>
         <span>{previewValue(entry.to)}</span>
@@ -28,7 +28,7 @@ function Leaf({ label, entry }) {
   return (
     <div
       data-status={entry.status}
-      className={`flex gap-2 rounded px-1 font-mono text-xs ${STYLES[entry.status]}`}
+      className={`flex gap-2 rounded-[var(--radius-control)] px-1.5 py-0.5 font-mono text-xs ${STYLES[entry.status]}`}
     >
       <span aria-hidden="true" className="w-3 shrink-0">
         {MARKS[entry.status]}
@@ -45,7 +45,7 @@ function Leaf({ label, entry }) {
 function Branch({ node, showUnchanged }) {
   const children = node.children.filter((c) => showUnchanged || c.hasChanges);
   return (
-    <ul className="ml-3 border-l border-slate-200 pl-2">
+    <ul className="ml-3 border-l border-border pl-2">
       {children.map((child) => (
         <li key={child.path}>
           <TreeNode node={child} showUnchanged={showUnchanged} />
@@ -59,7 +59,7 @@ function TreeNode({ node, showUnchanged }) {
   if (node.entry) return <Leaf label={node.key} entry={node.entry} />;
   return (
     <details open>
-      <summary className="cursor-pointer font-mono text-xs text-slate-700">{node.key}</summary>
+      <summary className="cursor-pointer font-mono text-xs text-fg">{node.key}</summary>
       <Branch node={node} showUnchanged={showUnchanged} />
     </details>
   );
@@ -72,7 +72,7 @@ export default function DiffTree({ tree, showUnchanged, emptyText = 'No differen
     return <Leaf label="(whole body)" entry={root.entry} />;
   }
   const visible = root.children.filter((c) => showUnchanged || c.hasChanges);
-  if (visible.length === 0) return <p className="text-sm text-slate-500">{emptyText}</p>;
+  if (visible.length === 0) return <p className="text-sm text-muted">{emptyText}</p>;
   return (
     <ul aria-label="Differences" className="space-y-0.5">
       {visible.map((child) => (
