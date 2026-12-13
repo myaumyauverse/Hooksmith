@@ -7,6 +7,8 @@
 
 **Live Demo:** https://hooksmith-black.vercel.app · **Swagger API Docs:** https://hooksmith-api.onrender.com/api/docs
 
+![Hooksmith landing playground](docs/screenshots/app/dark-landing.png)
+
 [Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Setup & Run](#setup-and-run) · [Screenshots](#screenshots) · [AI & Code0](#ai-development-code0) · [Limitations](#known-limitations)
 
 ---
@@ -87,7 +89,11 @@ npm run lint && npm run format:check && npm run build -w frontend
 
 ## Screenshots
 
-Application UI screenshots will be placed in `docs/screenshots/` once the workspace/modal UI redesign phases (Phases 4–7) are completed and captured from the live deployment.
+![Hooksmith landing page](docs/screenshots/app/dark-landing.png)
+
+![Hooksmith How it works walkthrough](docs/screenshots/app/dark-how-it-works.png)
+
+Live UI captures live in [docs/screenshots/app/](docs/screenshots/app/); workspace, inspector, and modal captures will be added once Phases 4–7 of the UI redesign wrap up.
 
 ---
 
