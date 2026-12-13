@@ -41,17 +41,19 @@
 
 - **M16:** Endpoint Monitors & Scheduler — added `Monitor` model (`intervalSeconds` 30–86400, `timeoutMs` 1000–15000, `expectedStatus`, `keyword`, transition-only `notify` config, capped 30-entry `history`, `{ enabled, nextCheckAt }` index), SSRF-guarded probing via `safeFetch` + `isOwnHookUrl` guard, atomic `lockedAt` job claiming in `startMonitorScheduler()`, SSE `event: monitor` updates, cascade cleanup in `deleteBin`, CRUD + `POST /api/bins/:slug/monitors/:monitorId/check-now` endpoints (`requireManageToken`), `MonitorsModal` UI + `useMonitors` hook, and unit/integration scheduler tests. Now 814 backend + 421 frontend + 19 CLI tests.
 
+- **UI Redesign, Onboarding Tour & E2E Pass:** Switched frontend typography to self-hosted `IBM Plex Sans` + `JetBrains Mono`, unified Render-inspired monochrome dark/light semantic tokens across all modals/sheets/inspectors, added the opt-in 6-step spotlight `FeatureTour` (`useTour`), extracted provider event names in inbox rows (`extractEventLabel`), added click-to-copy `{{request.body.<path>}}` template buttons in `JsonTree`, unified modal control CSS via `controlClass`, and added a real headless Google Chrome end-to-end suite (`e2e/smoke.test.mjs` + `npm run test:e2e`) walking Landing, How it works, Guided Tour, SSE capture, Inspector tabs, Live Replay, Diff sheet, Response overrides, Rules, Monitors, Privacy, Share, and Light/Dark toggle. Now `814` backend + `444` frontend + `19` CLI + Chrome E2E tests.
+
 ## In progress
 
-- Nothing. Final UI polish and GitHub presentation prep remaining before tagging `v1.0.0`.
+- Nothing. Final UI polish, Chrome E2E walkthrough, and GitHub presentation complete (`814` backend + `444` frontend + `19` CLI tests + `npm run test:e2e`).
 
 ## Next
 
-- Apply any final UI tweaks requested by user, polish GitHub giveaway presentation, review README §9/§10 AI reflections, and tag `v1.0.0`.
+- Apply any final UI tweaks requested by user and tag `v1.0.0`.
 
 ## Known limitations
 
-- Replay, the M9 UI, the M10.5 UI, the M10.6 UI (browser forwarding), the M11 Rules/Jobs UI, and the CLI against a hosted server were not clicked through in a browser; covered by component, integration, and Docker Compose smoke tests.
+- Real-browser E2E (`npm run test:e2e`) runs headless Google Chrome against built `frontend/dist`, Express, and `mongodb-memory-server` (clicking Landing, How it works, Guided Tour, Workspace, Live SSE Capture, Replay, Diff, Response rules, Rules/Jobs/Vars modal, Monitors modal, Privacy modal, Share modal, and Theme toggle); CLI `listen` against a remote Render server is verified via local HTTP/SSE integration tests rather than a live cloud target in CI.
 - Browser forwarding only runs while the tab is open and only reaches targets that allow CORS from the app's origin (the `hooksmith listen` CLI covers the rest).
 - Edit links cannot be revoked (no token rotation yet; see BACKLOG).
 - Redaction applies to requests captured after it is set; body paths cannot apply to bodies that do not parse (or binary ones).

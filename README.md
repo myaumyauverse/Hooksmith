@@ -7,7 +7,7 @@
 
 **Live Demo:** https://hooksmith-black.vercel.app · **Swagger API Docs:** https://hooksmith-api.onrender.com/api/docs
 
-![Hooksmith landing playground](docs/screenshots/app/dark-landing.png)
+![Hooksmith live browser walkthrough](docs/screenshots/app/hooksmith-demo.gif)
 
 [Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Setup & Run](#setup-and-run) · [Screenshots](#screenshots) · [AI & Code0](#ai-development-code0) · [Limitations](#known-limitations)
 
@@ -32,9 +32,9 @@ Hooksmith gives you an instant `/hook/:slug` endpoint backed by MongoDB, Express
 ## Tech Stack
 
 - **Backend:** Node.js 20+ (ESM), Express 4, MongoDB 7 + Mongoose 9, Zod 4, Pino, `swagger-ui-express`
-- **Frontend:** React 18, Vite, React Router 6, Tailwind CSS v4 (semantic dark/light design tokens, local Inter & JetBrains Mono fonts)
+- **Frontend:** React 18, Vite, React Router 6, Tailwind CSS v4 (semantic dark/light design tokens, local IBM Plex Sans & JetBrains Mono fonts)
 - **CLI:** Node 20 built-ins only (`cli/`) with zero third-party runtime dependencies
-- **Verification & Infra:** Jest + Supertest + `mongodb-memory-server` (`814` backend tests), Vitest + RTL (`440` frontend tests), Node test runner (`19` CLI tests), Docker Compose + Nginx, GitHub Actions CI
+- **Verification & Infra:** Jest + Supertest + `mongodb-memory-server` (`814` backend tests), Vitest + RTL (`444` frontend tests), Node test runner (`19` CLI tests), headless Chrome E2E (`npm run test:e2e`), Docker Compose + Nginx, GitHub Actions CI
 
 ---
 
@@ -82,6 +82,7 @@ Run tests, coverage, lint, formatting, and production build:
 
 ```bash
 npm test && npm run test:coverage -w backend
+npm run test:e2e
 npm run lint && npm run format:check && npm run build -w frontend
 ```
 
@@ -89,13 +90,13 @@ npm run lint && npm run format:check && npm run build -w frontend
 
 ## Screenshots
 
-|                                               Bin Workspace & Inspector                                                |                                              Automation Rules & Queue Sheet                                              |
+|                                               Bin Workspace & Inspector                                                |                                              6-Step Interactive Guided Tour                                              |
 | :--------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------: |
-|     <img src="docs/screenshots/app/dark-workspace.jpg" alt="Hooksmith bin workspace and inspector" width="420" />      |   <img src="docs/screenshots/app/dark-rules-sheet.jpg" alt="Hooksmith automation rules and queue sheet" width="420" />   |
+|     <img src="docs/screenshots/app/dark-workspace.png" alt="Hooksmith bin workspace and inspector" width="420" />      |         <img src="docs/screenshots/app/dark-tour.png" alt="Hooksmith interactive spotlight tour" width="420" />          |
 |                                                 **Response Simulator**                                                 |                                                 **Request Diff Compare**                                                 |
-|   <img src="docs/screenshots/app/dark-response-modal.png" alt="Hooksmith response template simulator" width="360" />   |       <img src="docs/screenshots/app/dark-compare.png" alt="Hooksmith JSON and header diff compare" width="420" />       |
-|                                                 **Landing Playground**                                                 |                                               **How It Works Walkthrough**                                               |
-|              <img src="docs/screenshots/app/dark-landing.png" alt="Hooksmith landing page" width="420" />              |      <img src="docs/screenshots/app/dark-how-it-works.png" alt="Hooksmith How it works walkthrough" width="420" />       |
+|   <img src="docs/screenshots/app/dark-response-modal.png" alt="Hooksmith response template simulator" width="420" />   |       <img src="docs/screenshots/app/dark-compare.png" alt="Hooksmith JSON and header diff compare" width="420" />       |
+|                                           **Automation Rules & Queue Sheet**                                           |                                               **How It Works Walkthrough**                                               |
+|  <img src="docs/screenshots/app/dark-rules-sheet.png" alt="Hooksmith automation rules and queue sheet" width="420" />  |      <img src="docs/screenshots/app/dark-how-it-works.png" alt="Hooksmith How it works walkthrough" width="420" />       |
 |                                              **Mobile Workspace (Dark)**                                               |                                             **Mobile Landing (Light Theme)**                                             |
 | <img src="docs/screenshots/app/dark-workspace-mobile.png" alt="Hooksmith mobile workspace in dark mode" width="220" /> | <img src="docs/screenshots/app/light-landing-phone.png" alt="Hooksmith mobile landing page in light mode" width="220" /> |
 
@@ -103,11 +104,13 @@ npm run lint && npm run format:check && npm run build -w frontend
 
 ## AI Development (Code0)
 
-**[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** was used alongside Claude under strict plan-first, test-first, and verification rules ([CLAUDE.md](CLAUDE.md), [PROJECT_SPEC.md](PROJECT_SPEC.md)):
+**[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** was used alongside Claude under strict plan-first, test-first, and verification rules ([CLAUDE.md](CLAUDE.md), [PROJECT_SPEC.md](PROJECT_SPEC.md)) across 5 logged engineering tasks:
 
-- Traced `hookRoutes → captureService` with **Code Graph** and **Functions**, catching inaccurate references and fixing a mid-request deletion crash test-first (`3f9e44a`).
-- Built `diffService` (`a682486`) and `replayService` (`f33c9d3`) with deliberate fault-injection (mutation) checks on recursion caps, `__proto__` keys, and outbound timeouts.
-- Audited `safeFetch`, `ssrfGuard`, and `queueService` (Task 4), closing a TOCTOU DNS-rebinding window and enforcing atomic lock ownership (`6755b80`).
+1. **Task 1 — Capture pipeline tracing (`hookRoutes → captureService`):** Mapped middleware order and atomic `seq` with **Code Graph** & **Functions**, verified every file:line reference against source, and fixed a mid-request bin-deletion `TypeError` crash test-first (`3f9e44a`).
+2. **Task 2 — Recursive JSON & header diff (`diffService.js`):** Reviewed Code0's plan to fix deep-recursion `JSON.stringify` risk and `__proto__` lookups before code generation, then verified 24 unit tests with fault-injection mutations (`a682486`).
+3. **Task 3 — Outbound HTTP replay (`replayService.js`):** Built SSRF-guarded replay with bounded 50-entry `$slice` history and header sanitization (`24` unit tests + mutation checks covering `TIMEOUT`, `ECONNREFUSED`, and history bounds, `f33c9d3`).
+4. **Task 4 — Security & concurrency review (`safeFetch`, `ssrfGuard`, `queueService`):** Filtered false positives against Zod/body caps and confirmed + fixed two real issues: DNS-rebinding TOCTOU pinning via Node `http`/`https` lookup callback and lock-ownership filtering in `releaseDeferredJob` (`6755b80`).
+5. **Task 5 — Integration test scaffolding (`hook.integration.test.js`):** Prompted Jest ESM + Supertest integration coverage across HTTP methods, malformed JSON, 1 MB `413` caps, atomic `seq`, and pruning; corrected generated routing mistakes and verified with mutations (`d84545b`).
 
 Full session logs, mutation checks, and all 13 Code0 IDE captures live in [docs/CODE0_LOG.md](docs/CODE0_LOG.md) and [docs/screenshots/code0/](docs/screenshots/code0/).
 
