@@ -1,12 +1,13 @@
-// Why: renders the toast stack and owns the timers; every timer is cleared on dismiss and unmount.
+// Why: renders the toast stack and owns dismiss timers cleanly on dismiss and unmount.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ToastContext } from '../../hooks/useToast.js';
+import { CloseIcon } from './icons.jsx';
 
 const DURATION_MS = 3500;
 const TONES = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  error: 'border-red-200 bg-red-50 text-red-800',
-  info: 'border-slate-200 bg-white text-slate-800',
+  success: 'border-ok-border bg-ok-bg text-ok',
+  error: 'border-err-border bg-err-bg text-err',
+  info: 'border-border bg-surface text-fg',
 };
 
 export function ToastProvider({ children }) {
@@ -47,16 +48,16 @@ export function ToastProvider({ children }) {
           <div
             key={t.id}
             role={t.tone === 'error' ? 'alert' : 'status'}
-            className={`flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm shadow-sm ${TONES[t.tone] ?? TONES.info}`}
+            className={`hs-animate-in flex items-start justify-between gap-3 rounded-[var(--radius-control)] border px-3 py-2 text-sm ${TONES[t.tone] ?? TONES.info}`}
           >
             <span>{t.message}</span>
             <button
               type="button"
               aria-label="Dismiss"
-              className="text-current opacity-60 hover:opacity-100"
+              className="mt-0.5 text-current opacity-65 transition-opacity hover:opacity-100"
               onClick={() => dismiss(t.id)}
             >
-              ×
+              <CloseIcon />
             </button>
           </div>
         ))}

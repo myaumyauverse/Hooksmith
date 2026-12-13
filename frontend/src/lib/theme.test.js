@@ -4,18 +4,18 @@ import { THEME_KEY, applyTheme, readSavedTheme, resolveTheme, saveTheme } from '
 afterEach(() => document.documentElement.classList.remove('dark'));
 
 describe('theme', () => {
-  it('follows the system until a choice is saved', () => {
-    expect(resolveTheme(null, true)).toBe('dark');
-    expect(resolveTheme(null, false)).toBe('light');
-    expect(resolveTheme('light', true)).toBe('light');
+  it('defaults to dark until an explicit choice is saved', () => {
+    expect(resolveTheme(null)).toBe('dark');
+    expect(resolveTheme('light')).toBe('light');
+    expect(resolveTheme('dark')).toBe('dark');
   });
 
   it('reads only valid saved values', () => {
     expect(readSavedTheme()).toBeNull();
     localStorage.setItem(THEME_KEY, 'neon');
     expect(readSavedTheme()).toBeNull();
-    saveTheme('dark');
-    expect(readSavedTheme()).toBe('dark');
+    saveTheme('light');
+    expect(readSavedTheme()).toBe('light');
   });
 
   it('survives storage that throws', () => {

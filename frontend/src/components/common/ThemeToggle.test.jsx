@@ -1,56 +1,43 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ThemeToggle from './ThemeToggle.jsx';
 import { THEME_KEY } from '../../lib/theme.js';
 
 const html = document.documentElement;
 
-function mockSystem(dark) {
-  const listeners = new Set();
-  window.matchMedia = vi.fn(() => ({
-    matches: dark,
-    addEventListener: (_, fn) => listeners.add(fn),
-    removeEventListener: (_, fn) => listeners.delete(fn),
-  }));
-  return listeners;
-}
-
 afterEach(() => {
-  delete window.matchMedia;
   html.classList.remove('dark');
+  localStorage.clear();
 });
 
 describe('ThemeToggle', () => {
-  it('starts from the system setting when nothing is saved', () => {
-    mockSystem(true);
+  it('defaults to dark when nothing is saved', () => {
     render(<ThemeToggle />);
     expect(html).toHaveClass('dark');
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument();
   });
 
-  it('defaults to light without matchMedia', () => {
+  it('respects a saved light choice on initial render', () => {
+    localStorage.setItem(THEME_KEY, 'light');
     render(<ThemeToggle />);
     expect(html).not.toHaveClass('dark');
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument();
   });
 
-  it('toggles and remembers the choice', async () => {
-    mockSystem(false);
+  it('toggles between dark and light and remembers the choice', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<ThemeToggle />);
+    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(html).not.toHaveClass('dark');
+    expect(localStorage.getItem(THEME_KEY)).toBe('light');
+
+    unmount();
+    render(<ThemeToggle />);
+    expect(html).not.toHaveClass('dark');
+
     await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(html).toHaveClass('dark');
     expect(localStorage.getItem(THEME_KEY)).toBe('dark');
-    unmount();
-    render(<ThemeToggle />); // a later visit uses the saved choice, not the (light) system
-    expect(html).toHaveClass('dark');
-  });
-
-  it('follows system changes until a choice is saved', () => {
-    const listeners = mockSystem(false);
-    render(<ThemeToggle />);
-    expect(html).not.toHaveClass('dark');
-    act(() => listeners.forEach((fn) => fn({ matches: true })));
-    expect(html).toHaveClass('dark');
   });
 });

@@ -1,15 +1,31 @@
+// Why: single button primitive enforcing Hooksmith's 4px radius, semantic colour tokens, and motion.
 const VARIANTS = {
-  primary: 'bg-indigo-600 text-on-accent hover:bg-indigo-500 disabled:bg-indigo-300',
+  primary:
+    'border border-transparent bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-45',
   secondary:
-    'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
-  danger: 'border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:text-red-300',
+    'border border-border-strong bg-surface text-fg hover:bg-surface-2 disabled:text-muted disabled:opacity-50',
+  ghost:
+    'border border-transparent bg-transparent text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-45',
+  danger: 'border border-err-border bg-err-bg text-err hover:brightness-110 disabled:opacity-45',
 };
 
-export default function Button({ variant = 'primary', className = '', type = 'button', ...props }) {
+const SIZES = {
+  sm: 'px-2.5 py-1 text-xs',
+  md: 'px-3 py-1.5 text-sm',
+  lg: 'px-4 py-2 text-sm',
+};
+
+export default function Button({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  type = 'button',
+  ...props
+}) {
   return (
     <button
       type={type}
-      className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-control)] font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0 ${VARIANTS[variant] ?? VARIANTS.primary} ${SIZES[size] ?? SIZES.md} ${className}`}
       {...props}
     />
   );

@@ -1,6 +1,5 @@
-// Why: light/dark theme. No saved choice = follow the system setting; clicking the toggle saves an
-// explicit choice in localStorage. index.html runs the same rule inline before first paint, so the
-// page never flashes the wrong theme; keep the two in sync.
+// Why: light/dark theme. Dark is Hooksmith's default until the user toggles to light, which is
+// stored in localStorage. index.html runs the same check before first paint to prevent theme flash.
 
 export const THEME_KEY = 'hooksmith.theme';
 
@@ -21,12 +20,8 @@ export function saveTheme(theme) {
   }
 }
 
-export const systemPrefersDark = () =>
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-color-scheme: dark)').matches;
-
 /** @returns {'light'|'dark'} */
-export const resolveTheme = (saved, systemDark) => saved ?? (systemDark ? 'dark' : 'light');
+export const resolveTheme = (saved) => saved ?? 'dark';
 
 export function applyTheme(theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark');

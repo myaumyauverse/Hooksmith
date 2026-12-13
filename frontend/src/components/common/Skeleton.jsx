@@ -1,15 +1,17 @@
-// Why: grey placeholders shaped like the content that is loading, so the layout does not jump.
-// The label is for screen readers; the shapes are hidden from them.
+// Why: tokenized placeholders shaped like loading content so the layout does not jump.
 
 export function SkeletonBlock({ className = '' }) {
   return (
-    <span aria-hidden="true" className={`block animate-pulse rounded bg-slate-200 ${className}`} />
+    <span
+      aria-hidden="true"
+      className={`block animate-pulse rounded-[var(--radius-control)] bg-surface-2 ${className}`}
+    />
   );
 }
 
 export function RequestListSkeleton({ rows = 6 }) {
   return (
-    <div role="status" aria-label="Loading requests" className="divide-y divide-slate-100">
+    <div role="status" aria-label="Loading requests" className="divide-y divide-border">
       <span className="sr-only">Loading requests</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="space-y-2 px-3 py-3">
@@ -26,15 +28,15 @@ export function RequestListSkeleton({ rows = 6 }) {
 
 export function WorkspaceSkeleton() {
   return (
-    <div role="status" aria-label="Loading bin" className="flex h-screen flex-col">
+    <div role="status" aria-label="Loading bin" className="flex h-screen flex-col bg-bg">
       <span className="sr-only">Loading bin</span>
-      <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
+      <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
         <SkeletonBlock className="h-6 flex-1" />
         <SkeletonBlock className="h-8 w-20" />
         <SkeletonBlock className="h-8 w-28" />
       </div>
       <div className="flex flex-1">
-        <div className="w-80 border-r border-slate-200 bg-white">
+        <div className="w-80 border-r border-border bg-surface">
           <RequestListSkeleton rows={5} />
         </div>
         <div className="flex-1 space-y-3 p-6">
