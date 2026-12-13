@@ -8,11 +8,12 @@ import { findLocalBin } from '../hooks/useLocalBins.js';
 const respond = (status, body) =>
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
 
-function renderLanding() {
+function renderLanding(initialPath = '/') {
   render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<Landing initialTab="home" />} />
+        <Route path="/how-it-works" element={<Landing initialTab="how-it-works" />} />
         <Route path="/b/:slug" element={<p>workspace</p>} />
       </Routes>
     </MemoryRouter>,
@@ -107,8 +108,18 @@ describe('Landing', () => {
     expect(screen.queryByText('expired, or not on this server')).toBeNull();
   });
 
-  it('renders the How it works walkthrough, switches steps, and pre-fills alias on Try it', async () => {
+  it('opens How it works as a top tab, switches steps, and returns to Home with pre-filled alias on Try it', async () => {
     renderLanding();
+    const homeTab = screen.getByRole('tab', { name: 'Home' });
+    const howTab = screen.getByRole('tab', { name: 'How it works' });
+    expect(homeTab).toHaveAttribute('aria-selected', 'true');
+    expect(howTab).toHaveAttribute('aria-selected', 'false');
+    expect(
+      screen.queryByRole('heading', { name: 'Your first webhook bin in 2 minutes' }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(howTab);
+    expect(howTab).toHaveAttribute('aria-selected', 'true');
     expect(
       screen.getByRole('heading', { name: 'Your first webhook bin in 2 minutes' }),
     ).toBeInTheDocument();
@@ -121,8 +132,24 @@ describe('Landing', () => {
     expect(tryButtons).toHaveLength(6);
     await userEvent.click(tryButtons[2]);
 
+    expect(homeTab).toHaveAttribute('aria-selected', 'true');
     const aliasInput = screen.getByPlaceholderText('my-stripe-test');
     expect(aliasInput).toHaveValue('chaos-lab');
     expect(aliasInput).toHaveFocus();
+  });
+
+  it('opens directly on the How it works tab when visiting /how-it-works', async () => {
+    renderLanding('/how-it-works');
+    expect(screen.getByRole('tab', { name: 'How it works' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Your first webhook bin in 2 minutes' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Home' }));
+    expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByPlaceholderText('my-stripe-test')).toBeInTheDocument();
   });
 });

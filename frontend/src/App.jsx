@@ -11,8 +11,8 @@ export default function App() {
   return (
     <ErrorBoundary key={pathname}>
       <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/how-it-works" element={<Landing scrollTo="how-it-works" />} />
+        <Route path="/" element={<Landing initialTab="home" />} />
+        <Route path="/how-it-works" element={<Landing initialTab="how-it-works" />} />
         <Route path="/b/:slug" element={<BinWorkspace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

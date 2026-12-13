@@ -181,11 +181,7 @@ export default function HowItWorks({ onTryStep }) {
   }
 
   return (
-    <section
-      id="how-it-works"
-      aria-labelledby="how-it-works-title"
-      className="mt-16 border-t border-slate-200 pt-14"
-    >
+    <section id="how-it-works" aria-labelledby="how-it-works-title" className="pt-2">
       <div className="max-w-2xl">
         <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
           How it works
