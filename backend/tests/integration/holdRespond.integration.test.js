@@ -183,7 +183,10 @@ describe('M15 Hold & Respond', () => {
 
     for (const c of controllers) c.abort();
     holdRegistry.closeAll();
-    await new Promise((r) => setTimeout(r, 40));
+    const cleanupDeadline = Date.now() + 2000;
+    while (Date.now() < cleanupDeadline && heldConnections.count(slug).bin > 0) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
     expect(heldConnections.count(slug).bin).toBe(0);
   });
 });
