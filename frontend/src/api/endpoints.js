@@ -54,6 +54,14 @@ export const replayRequest = (id, payload, manageToken, opts) =>
     ...opts,
   });
 
+/** Answer a held request manually while listenSeconds > 0. */
+export const respondToRequest = (id, payload, manageToken) =>
+  request(`/api/requests/${enc(id)}/respond`, {
+    method: 'POST',
+    body: payload,
+    manageToken,
+  });
+
 /** → { curl }. slug is required: the server only returns a request that belongs to that bin. */
 export const getCurl = (id, slug, opts) =>
   request(`/api/requests/${enc(id)}/curl?bin=${enc(slug)}`, opts);

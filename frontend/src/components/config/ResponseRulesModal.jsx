@@ -254,6 +254,14 @@ function DelayTab({ id, form }) {
         inputMode="numeric"
         hint="Vary each delay randomly by up to this much, 0 to 50 %."
       />
+      <Field
+        id={`${id}-listen`}
+        label="Hold & Respond (seconds)"
+        name="listenSeconds"
+        form={form}
+        inputMode="numeric"
+        hint="Hold matching requests open up to 30 seconds for a manual reply before falling back (0 = off)."
+      />
     </>
   );
 }

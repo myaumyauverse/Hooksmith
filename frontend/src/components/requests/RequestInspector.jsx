@@ -9,6 +9,7 @@ import SignatureBadge from './SignatureBadge.jsx';
 import SignaturePanel from './SignaturePanel.jsx';
 import MetaCard from './MetaCard.jsx';
 import Annotations from './Annotations.jsx';
+import RespondNowPanel from './RespondNowPanel.jsx';
 import ForwardNow from '../forward/ForwardNow.jsx';
 
 const TABS = ['Body', 'Headers', 'Query', 'Signature', 'Replay'];
@@ -82,6 +83,7 @@ export default function RequestInspector({
       </header>
       <div className="mt-3 space-y-3">
         <MetaCard request={request} />
+        <RespondNowPanel request={request} manageToken={manageToken} onResponded={onAnnotated} />
         <Annotations
           request={request}
           manageToken={manageToken}

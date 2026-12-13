@@ -152,6 +152,22 @@ export function useRequests(slug, { enabled = true, onJob, onBinDeleted } = {}) 
           // A malformed event is skipped; the next replay or poll still has the request.
         }
       });
+      source.addEventListener('pending', (e) => {
+        try {
+          const item = JSON.parse(e.data);
+          if (!knownIds.current.has(item.id)) {
+            knownIds.current.add(item.id);
+            setTotal((t) => t + 1);
+          }
+          setRequests((prev) =>
+            prev.some((r) => r.id === item.id)
+              ? prev.map((r) => (r.id === item.id ? { ...r, ...item } : r))
+              : addRequest(prev, item),
+          );
+        } catch {
+          // ignore malformed pending event
+        }
+      });
       source.addEventListener('cleared', () => {
         setRequests([]);
         setTotal(0);

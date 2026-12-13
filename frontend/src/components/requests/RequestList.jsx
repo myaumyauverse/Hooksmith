@@ -18,7 +18,8 @@ export default function RequestList({
   onSelect,
   hookUrl,
 }) {
-  const now = useNow();
+  const hasPending = requests.some((r) => r.pending);
+  const now = useNow(hasPending ? 1000 : 30_000);
   const [query, setQuery] = useState('');
   const filterRef = useRef(null);
   const shown = useMemo(

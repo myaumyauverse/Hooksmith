@@ -5,8 +5,20 @@ import Badge from '../common/Badge.jsx';
 import SignatureBadge from './SignatureBadge.jsx';
 import ForwardBadge from '../forward/ForwardBadge.jsx';
 
-/** What the catcher answered: a status, a chaos failure, or a dropped connection. */
-export function ResponseBadge({ request }) {
+/** What the catcher answered: a pending hold timer, status, chaos failure, or dropped connection. */
+export function ResponseBadge({ request, now = Date.now() }) {
+  if (request.pending) {
+    const leftMs = request.pendingUntil ? new Date(request.pendingUntil).getTime() - now : 0;
+    const leftSec = request.pendingUntil ? Math.max(0, Math.ceil(leftMs / 1000)) : null;
+    return (
+      <Badge
+        className="bg-amber-100 text-amber-800"
+        title="Connection held open waiting for a manual response"
+      >
+        {leftSec !== null ? `pending · ${leftSec}s` : 'pending'}
+      </Badge>
+    );
+  }
   if (request.chaosReason === 'drop') {
     return (
       <Badge className="bg-red-100 text-red-700" title="Chaos: connection dropped">
@@ -64,7 +76,7 @@ export default function RequestRow({
           </span>
           <span className="ml-auto flex items-center gap-2">
             <SignatureBadge signature={request.signature} />
-            <ResponseBadge request={request} />
+            <ResponseBadge request={request} now={now} />
             <ForwardBadge result={forwarded} />
             <span className="text-xs text-slate-400">#{request.seq}</span>
           </span>

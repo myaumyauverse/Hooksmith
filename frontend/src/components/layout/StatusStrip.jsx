@@ -28,6 +28,7 @@ export default function StatusStrip({ mode, count, bin, canManage }) {
   const [dot, label] = MODE[mode] ?? MODE.connecting;
   const chaos = chaosSummary(bin.chaos);
   const delay = bin.response?.delayMs ?? 0;
+  const listenSeconds = bin.response?.listenSeconds ?? 0;
   return (
     <section
       aria-label="Bin status"
@@ -49,6 +50,11 @@ export default function StatusStrip({ mode, count, bin, canManage }) {
       <Item label="Delay" testId="status-delay">
         {delay > 0 ? `${(delay / 1000).toFixed(delay % 1000 ? 1 : 0)}s` : 'none'}
       </Item>
+      {listenSeconds > 0 && (
+        <Item label="Hold" testId="status-hold">
+          <span className="text-amber-700">{listenSeconds}s</span>
+        </Item>
+      )}
       {!canManage && <span className="ml-auto text-slate-500">View only</span>}
     </section>
   );
