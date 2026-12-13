@@ -89,30 +89,15 @@ npm run lint && npm run format:check && npm run build -w frontend
 
 ## Screenshots
 
-**Workspace — live SSE inbox, JSON tree inspector, and sidebar controls**
-
-![Hooksmith bin workspace](docs/screenshots/app/dark-workspace.jpg)
-
-**How It Works — 8-step interactive workflow & mock terminal**
-
-![Hooksmith How it works walkthrough](docs/screenshots/app/dark-how-it-works.png)
-
-**Automation Rules & Queue Sheet**
-
-![Hooksmith automation rules and queue sheet](docs/screenshots/app/dark-rules-sheet.jpg)
-
-**Response Simulator & Request Diff**
-
-![Hooksmith response template simulator](docs/screenshots/app/dark-response-modal.png)
-
-![Hooksmith JSON and header diff compare](docs/screenshots/app/dark-compare.png)
-
-**Responsive Mobile & Light Theme (390px)**
-
-<p align="center">
-  <img src="docs/screenshots/app/dark-workspace-mobile.png" alt="Hooksmith mobile workspace in dark mode" width="46%" />
-  <img src="docs/screenshots/app/light-landing-phone.png" alt="Hooksmith mobile landing page in light mode" width="46%" />
-</p>
+|                                               Bin Workspace & Inspector                                                |                                              Automation Rules & Queue Sheet                                              |
+| :--------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------: |
+|     <img src="docs/screenshots/app/dark-workspace.jpg" alt="Hooksmith bin workspace and inspector" width="420" />      |   <img src="docs/screenshots/app/dark-rules-sheet.jpg" alt="Hooksmith automation rules and queue sheet" width="420" />   |
+|                                                 **Response Simulator**                                                 |                                                 **Request Diff Compare**                                                 |
+|   <img src="docs/screenshots/app/dark-response-modal.png" alt="Hooksmith response template simulator" width="360" />   |       <img src="docs/screenshots/app/dark-compare.png" alt="Hooksmith JSON and header diff compare" width="420" />       |
+|                                                 **Landing Playground**                                                 |                                               **How It Works Walkthrough**                                               |
+|              <img src="docs/screenshots/app/dark-landing.png" alt="Hooksmith landing page" width="420" />              |      <img src="docs/screenshots/app/dark-how-it-works.png" alt="Hooksmith How it works walkthrough" width="420" />       |
+|                                              **Mobile Workspace (Dark)**                                               |                                             **Mobile Landing (Light Theme)**                                             |
+| <img src="docs/screenshots/app/dark-workspace-mobile.png" alt="Hooksmith mobile workspace in dark mode" width="220" /> | <img src="docs/screenshots/app/light-landing-phone.png" alt="Hooksmith mobile landing page in light mode" width="220" /> |
 
 ---
 
