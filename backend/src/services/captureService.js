@@ -126,6 +126,8 @@ export async function storePrepared(bin, prepared, seq, outcome = {}) {
     responseLatencyMs: outcome.responseLatencyMs ?? 0,
     chaosTriggered: outcome.chaosTriggered ?? false,
     chaosReason: outcome.chaosReason ?? null,
+    pending: Boolean(outcome.pending),
+    pendingUntil: outcome.pendingUntil ?? null,
     expiresAt: expiresAtFor(bin.retention?.expiry),
   };
   const saved = await saveRecord(record);
