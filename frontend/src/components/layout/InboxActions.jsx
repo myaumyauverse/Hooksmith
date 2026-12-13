@@ -12,7 +12,13 @@ const PRESETS = [
   { value: 'razorpay', label: 'Razorpay' },
 ];
 
-export default function InboxActions({ slug, manageToken, onSent, onCleared }) {
+export default function InboxActions({
+  slug,
+  manageToken,
+  hasRequests = false,
+  onSent,
+  onCleared,
+}) {
   const { showToast } = useToast();
   const [preset, setPreset] = useState('stripe');
   const [busy, setBusy] = useState(null);
@@ -46,25 +52,32 @@ export default function InboxActions({ slug, manageToken, onSent, onCleared }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select
-        id="test-preset"
-        label="Test webhook preset"
-        srOnlyLabel
-        value={preset}
-        onChange={(e) => setPreset(e.target.value)}
-        wrapperClassName="w-28"
-        className="py-1 text-xs"
-      >
-        {PRESETS.map((p) => (
-          <option key={p.value} value={p.value}>
-            {p.label}
-          </option>
-        ))}
-      </Select>
-      <Button size="sm" onClick={handleSend} disabled={busy !== null}>
-        <SendIcon size={14} />
-        <span>{busy === 'send' ? 'Sending…' : 'Send test webhook'}</span>
-      </Button>
+      <div data-tour="send-test" className="flex items-center gap-2">
+        <Select
+          id="test-preset"
+          label="Test webhook preset"
+          srOnlyLabel
+          value={preset}
+          onChange={(e) => setPreset(e.target.value)}
+          wrapperClassName="w-28"
+          className="py-1 text-xs"
+        >
+          {PRESETS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </Select>
+        <Button
+          size="sm"
+          variant={hasRequests ? 'secondary' : 'primary'}
+          onClick={handleSend}
+          disabled={busy !== null}
+        >
+          <SendIcon size={14} />
+          <span>{busy === 'send' ? 'Sending…' : 'Send test webhook'}</span>
+        </Button>
+      </div>
       {manageToken && (
         <Button variant="danger" size="sm" onClick={handleClear} disabled={busy !== null}>
           <TrashIcon size={14} />

@@ -1,33 +1,33 @@
 @import 'tailwindcss';
 
-/* Self-hosted Inter & JetBrains Mono font faces (no runtime CDN). */
+/* Self-hosted IBM Plex Sans & JetBrains Mono font faces (no runtime CDN). */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/inter-400.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-400.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/fonts/inter-500.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-500.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/inter-600.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-600.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/inter-700.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-700.woff2') format('woff2');
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -58,7 +58,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-control: 4px;
@@ -71,10 +72,10 @@
   --color-border-strong: #d4d4d8;
   --color-fg: #0b0b0c;
   --color-muted: #5b5b66;
-  --color-accent: #c8430c;
-  --color-accent-hover: #b13a09;
+  --color-accent: #0b0b0c;
+  --color-accent-hover: #27272a;
   --color-on-accent: #ffffff;
-  --color-accent-tint: rgba(200, 67, 12, 0.1);
+  --color-accent-tint: rgba(11, 11, 12, 0.06);
 
   --color-ok: #047857;
   --color-ok-bg: #ecfdf5;
@@ -108,17 +109,17 @@
 html.dark {
   color-scheme: dark;
 
-  --color-bg: #0b0b0c;
-  --color-surface: #121214;
-  --color-surface-2: #18181b;
-  --color-border: #26262b;
+  --color-bg: #09090b;
+  --color-surface: #111114;
+  --color-surface-2: #18181c;
+  --color-border: #27272a;
   --color-border-strong: #3f3f46;
-  --color-fg: #ededef;
+  --color-fg: #fafafa;
   --color-muted: #9a9aa3;
-  --color-accent: #ff6b2c;
-  --color-accent-hover: #ff824d;
-  --color-on-accent: #0b0b0c;
-  --color-accent-tint: rgba(255, 107, 44, 0.14);
+  --color-accent: #ededef;
+  --color-accent-hover: #ffffff;
+  --color-on-accent: #09090b;
+  --color-accent-tint: rgba(255, 255, 255, 0.07);
 
   --color-ok: #34d399;
   --color-ok-bg: rgba(16, 185, 129, 0.14);
@@ -142,7 +143,7 @@ html.dark {
 
   --color-code: #0e0e10;
   --color-code-fg: #ededef;
-  --color-grid-line: rgba(237, 237, 239, 0.06);
+  --color-grid-line: rgba(255, 255, 255, 0.05);
 }
 
 /* Single accessible focus indicator across all controls. */
@@ -152,12 +153,16 @@ html.dark {
   border-radius: var(--radius-control);
 }
 
-/* Render-inspired hairline square grid that softens toward the edges. */
+/* Render-inspired hairline square grid with layered ambient depth that softens toward the edges. */
 .hs-grid-bg {
   background-image:
+    radial-gradient(ellipse 65% 45% at 50% 0%, var(--color-accent-tint), transparent 72%),
     linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-size:
+    100% 100%,
+    32px 32px,
+    32px 32px;
   mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, black 35%, transparent 100%);
 }
 
@@ -172,8 +177,32 @@ html.dark {
   }
 }
 
+@keyframes hs-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .hs-animate-in {
   animation: hs-slide-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.hs-stagger-1 {
+  animation: hs-reveal 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both;
+}
+.hs-stagger-2 {
+  animation: hs-reveal 380ms cubic-bezier(0.2, 0.8, 0.2, 1) 110ms both;
+}
+.hs-stagger-3 {
+  animation: hs-reveal 400ms cubic-bezier(0.2, 0.8, 0.2, 1) 180ms both;
+}
+.hs-stagger-4 {
+  animation: hs-reveal 440ms cubic-bezier(0.2, 0.8, 0.2, 1) 240ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {

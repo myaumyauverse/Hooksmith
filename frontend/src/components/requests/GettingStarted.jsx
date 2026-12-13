@@ -6,7 +6,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { buildSnippets } from '../../lib/snippets.js';
 import Button from '../common/Button.jsx';
 import GridBackdrop from '../common/GridBackdrop.jsx';
-import { CheckIcon, CopyIcon, SendIcon } from '../common/icons.jsx';
+import { CheckIcon, CompassIcon, CopyIcon, SendIcon } from '../common/icons.jsx';
 import Panel from '../common/Panel.jsx';
 import SectionLabel from '../common/SectionLabel.jsx';
 import Tabs, { TabPanel } from '../common/Tabs.jsx';
@@ -22,7 +22,7 @@ const SAMPLES = [
   ['razorpay', 'Razorpay'],
 ];
 
-export default function GettingStarted({ slug, hookUrl, onSent }) {
+export default function GettingStarted({ slug, hookUrl, onSent, onStartTour }) {
   const snippets = useMemo(() => buildSnippets(hookUrl), [hookUrl]);
   const [tab, setTab] = useState('curl');
   const [busy, setBusy] = useState(null);
@@ -54,15 +54,25 @@ export default function GettingStarted({ slug, hookUrl, onSent }) {
         aria-labelledby="gs-title"
         className="w-full max-w-2xl space-y-6 p-5 sm:p-6"
       >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <SectionLabel>Ready to capture</SectionLabel>
+            <h2 id="gs-title" className="mt-1.5 text-xl font-semibold tracking-tight text-fg">
+              Send your first request
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              1. Copy this URL below — anything sent to any method or subpath arrives live over SSE.
+            </p>
+          </div>
+          {onStartTour && (
+            <Button variant="secondary" size="sm" onClick={onStartTour} className="shrink-0">
+              <CompassIcon size={14} />
+              <span>Start guided tour</span>
+            </Button>
+          )}
+        </div>
         <div>
-          <SectionLabel>Ready to capture</SectionLabel>
-          <h2 id="gs-title" className="mt-1.5 text-xl font-semibold tracking-tight text-fg">
-            Send your first request
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Anything sent to this URL, with any method or path after it, arrives live over SSE.
-          </p>
-          <div className="mt-3 flex items-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface-2 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface-2 px-3 py-2">
             <code
               data-testid="gs-hook-url"
               className="min-w-0 flex-1 font-mono text-xs break-all text-fg sm:text-[13px]"
@@ -82,6 +92,7 @@ export default function GettingStarted({ slug, hookUrl, onSent }) {
         </div>
 
         <div className="space-y-2">
+          <SectionLabel>2. Send via terminal or code</SectionLabel>
           <Tabs
             tabs={TABS}
             value={tab}
@@ -112,7 +123,7 @@ export default function GettingStarted({ slug, hookUrl, onSent }) {
         </div>
 
         <div className="border-t border-border pt-4">
-          <SectionLabel className="mb-2.5">Or fire a signed test webhook</SectionLabel>
+          <SectionLabel className="mb-2.5">3. Or fire a signed test webhook right now</SectionLabel>
           <div className="flex flex-wrap gap-2">
             {SAMPLES.map(([preset, label]) => (
               <Button

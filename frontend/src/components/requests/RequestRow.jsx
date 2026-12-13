@@ -5,6 +5,23 @@ import { MethodBadge, StatusPill } from '../common/Badge.jsx';
 import ForwardBadge from '../forward/ForwardBadge.jsx';
 import SignatureBadge from './SignatureBadge.jsx';
 
+/** Extracts a readable provider event name (Stripe, GitHub, Shopify, Razorpay) when present. */
+export function extractEventLabel(request = {}) {
+  const headers = request.headers ?? {};
+  const body = request.parsedBody;
+  if (typeof headers['x-github-event'] === 'string' && headers['x-github-event']) {
+    return headers['x-github-event'];
+  }
+  if (typeof headers['x-shopify-topic'] === 'string' && headers['x-shopify-topic']) {
+    return headers['x-shopify-topic'];
+  }
+  if (body && typeof body === 'object') {
+    if (typeof body.type === 'string' && body.type) return body.type;
+    if (typeof body.event === 'string' && body.event) return body.event;
+  }
+  return null;
+}
+
 /** What the catcher answered: pending countdown, chaos drop, status pill, or normal reply. */
 export function ResponseBadge({ request, now = Date.now() }) {
   if (request.pending) {
@@ -44,6 +61,7 @@ export default function RequestRow({
   onSelect,
 }) {
   const ref = useRef(null);
+  const eventLabel = extractEventLabel(request);
   // Keep the keyboard selection visible (j/k can move it off screen). jsdom has no scrollIntoView.
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView?.({ block: 'nearest' });
@@ -77,6 +95,14 @@ export default function RequestRow({
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted">
+          {eventLabel && (
+            <>
+              <span className="max-w-[180px] truncate text-fg/85" title={eventLabel}>
+                {eventLabel}
+              </span>
+              <span>·</span>
+            </>
+          )}
           {request.pinned && (
             <span className="font-medium text-warn" title="Pinned: kept past cap and expiry">
               pinned

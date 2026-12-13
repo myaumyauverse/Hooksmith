@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { loadTarget, useReplay } from '../../hooks/useReplay.js';
 import Button from '../common/Button.jsx';
+import { controlClass } from '../common/Field.jsx';
 import Panel from '../common/Panel.jsx';
 import SectionLabel from '../common/SectionLabel.jsx';
 import ReplayHistory, { OutcomeBadge } from './ReplayHistory.jsx';
@@ -15,8 +16,7 @@ const HINTS = {
 };
 
 const SNIPPET_MAX = 2048;
-const inputClass =
-  'w-full rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none';
+const inputClass = controlClass(false, 'font-mono');
 
 const isHttpUrl = (value) => {
   try {

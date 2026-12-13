@@ -9,6 +9,7 @@ import {
   BrandMark,
   CheckIcon,
   ChevronRightIcon,
+  CompassIcon,
   CopyIcon,
   MenuIcon,
   SearchIcon,
@@ -23,6 +24,7 @@ export default function TopBar({
   manageToken,
   onOpenMobileMenu,
   onOpenSearch,
+  onStartTour,
   children,
 }) {
   const { copied, copy } = useClipboard();
@@ -67,7 +69,7 @@ export default function TopBar({
         </nav>
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div data-tour="hook-url" className="flex min-w-0 flex-1 items-center gap-1.5">
         <code
           data-testid="hook-url"
           className="min-w-0 flex-1 truncate rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-fg sm:text-[13px]"
@@ -96,6 +98,19 @@ export default function TopBar({
           </Button>
         )}
         {children}
+        {onStartTour && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onStartTour}
+            aria-label="Start guided tour"
+            title="Step-by-step interactive walkthrough of Hooksmith"
+            className="shrink-0"
+          >
+            <CompassIcon size={14} />
+            <span className="hidden md:inline">Start guided tour</span>
+          </Button>
+        )}
         <ThemeToggle />
       </div>
     </header>

@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { StatusPill } from '../common/Badge.jsx';
 import Button from '../common/Button.jsx';
+import { controlClass } from '../common/Field.jsx';
 import Modal from '../common/Modal.jsx';
 import SectionLabel from '../common/SectionLabel.jsx';
 
@@ -12,8 +13,7 @@ const STATE_TONE = {
   unknown: 'neutral',
 };
 
-const field =
-  'mt-1 block w-full rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none';
+const field = controlClass(false, 'mt-1 block');
 
 const EMPTY_FORM = {
   name: '',

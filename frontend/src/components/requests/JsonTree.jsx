@@ -1,7 +1,25 @@
 // Why: collapsible JSON body tree rendering every key and value as plain text (safe against XSS).
 import { useMemo, useState } from 'react';
+import { useClipboard } from '../../hooks/useClipboard.js';
 import { buildJsonTree } from '../../lib/jsonTree.js';
 import CopyText from '../common/CopyText.jsx';
+
+function CopyTemplatePath({ path }) {
+  const { copied, copy } = useClipboard();
+  if (!path) return null;
+  const tpl = `{{request.body.${path}}}`;
+  return (
+    <button
+      type="button"
+      onClick={() => copy(tpl)}
+      aria-label={`Copy path ${path}`}
+      title={`Copy template placeholder ${tpl}`}
+      className="ml-1.5 rounded-[var(--radius-control)] px-1 font-mono text-[10px] text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:text-fg focus:opacity-100"
+    >
+      {copied ? 'path copied' : 'path'}
+    </button>
+  );
+}
 
 const VALUE_CLASS = {
   string: 'text-ok',
@@ -32,6 +50,7 @@ function TreeNode({ node, depth }) {
         <Key node={node} />
         <span className={VALUE_CLASS[node.kind]}>{shown}</span>
         <CopyText text={node.value} label={label} />
+        <CopyTemplatePath path={node.path} />
       </li>
     );
   }

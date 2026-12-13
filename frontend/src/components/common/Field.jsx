@@ -4,6 +4,13 @@ import { forwardRef, useId } from 'react';
 const CONTROL_BASE =
   'w-full rounded-[var(--radius-control)] border bg-surface-2 px-3 py-1.5 text-sm text-fg placeholder:text-muted transition-colors duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
+/** Shared class string for raw inputs/selects outside FieldWrap so controls never duplicate border/focus rules. */
+export function controlClass(hasError = false, extra = '') {
+  return `${CONTROL_BASE} ${
+    hasError ? 'border-err focus:border-err' : 'border-border focus:border-accent'
+  }${extra ? ` ${extra}` : ''}`;
+}
+
 function FieldWrap({ id, label, hint, error, srOnlyLabel = false, className = '', children }) {
   return (
     <div className={`flex flex-col gap-1 ${className}`}>

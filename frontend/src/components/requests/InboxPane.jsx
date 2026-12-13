@@ -32,7 +32,7 @@ export default function InboxPane({
   const searching = search.active;
 
   return (
-    <div className="flex h-full flex-col">
+    <div data-tour="inbox-list" className="flex h-full flex-col">
       <ListHeader
         count={searching ? search.total : inbox.total}
         max={max}

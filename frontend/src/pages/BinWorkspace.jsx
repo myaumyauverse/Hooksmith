@@ -1,8 +1,10 @@
 // Why: main workspace page orchestrating bin loading, live SSE inbox, rules, monitors, and inspector.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { sendTestWebhook } from '../api/endpoints.js';
 import Button from '../components/common/Button.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import FeatureTour from '../components/common/FeatureTour.jsx';
 import MissingBin from '../components/common/MissingBin.jsx';
 import { WorkspaceSkeleton } from '../components/common/Skeleton.jsx';
 import DeleteBinModal from '../components/config/DeleteBinModal.jsx';
@@ -33,6 +35,7 @@ import { useRules } from '../hooks/useRules.js';
 import { useSeen } from '../hooks/useSeen.js';
 import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
+import { useTour } from '../hooks/useTour.js';
 
 export default function BinWorkspace() {
   const { slug } = useParams();
@@ -46,10 +49,13 @@ export default function BinWorkspace() {
   const closeMonitors = useCallback(() => setEditingMonitors(false), []);
   const monitorsState = useMonitors(slug, manageToken, { active: editingMonitors });
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [deleting, setDeleting] = useState(false);
   const closeDelete = useCallback(() => setDeleting(false), []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [tourSampleBusy, setTourSampleBusy] = useState(false);
+  const tour = useTour(6);
 
   // Another tab (or person with the edit link) deleted the bin: reload it to show "not found".
   const inbox = useRequests(slug, {
@@ -82,6 +88,79 @@ export default function BinWorkspace() {
     onTripped: () =>
       showToast('Forwarding switched off: more than 60 requests in a minute', 'error'),
   });
+
+  // Launch guided tour only when requested via ?tour=1 from Landing, then strip the flag.
+  useEffect(() => {
+    if (!bin || searchParams.get('tour') !== '1') return;
+    tour.start(0);
+    const next = new URLSearchParams(searchParams);
+    next.delete('tour');
+    setSearchParams(next, { replace: true });
+  }, [bin, searchParams, setSearchParams, tour]);
+
+  const handleTourSample = useCallback(async () => {
+    setTourSampleBusy(true);
+    try {
+      const { request } = await sendTestWebhook(slug, 'stripe');
+      setSelectedId(request.id);
+      inbox.refresh();
+      showToast(`Sample Stripe webhook received (#${request.seq})`, 'success');
+    } catch (err) {
+      showToast(`Could not send sample: ${err.message}`, 'error');
+    } finally {
+      setTourSampleBusy(false);
+    }
+  }, [inbox, showToast, slug]);
+
+  const tourSteps = useMemo(
+    () => [
+      {
+        selector: '[data-tour="hook-url"]',
+        title: 'Copy your instant endpoint URL',
+        description:
+          'Point Stripe, GitHub, Razorpay, Shopify, or curl at this /hook/:slug URL. Any HTTP method, sub-path, or payload up to 1 MB is captured immediately.',
+      },
+      {
+        selector: '[data-tour="send-test"]',
+        title: 'Send a signed test webhook',
+        description:
+          'Pick a sender preset here to fire a signed test webhook in one click so you can test the whole workflow without writing code.',
+        action:
+          inbox.requests.length === 0
+            ? {
+                label: tourSampleBusy ? 'Sending sample…' : 'Send sample Stripe hit',
+                disabled: tourSampleBusy,
+                onClick: handleTourSample,
+              }
+            : null,
+      },
+      {
+        selector: '[data-tour="inbox-list"]',
+        title: 'Watch the live SSE request inbox',
+        description:
+          'Requests stream in over Server-Sent Events with method badges, status codes, latency, and size. Filter by status, search payloads (⌘K), or compare any two hits.',
+      },
+      {
+        selector: '[data-tour="inspector"]',
+        title: 'Inspect, verify signatures & replay',
+        description:
+          'Switch tabs to browse parsed JSON, headers, query parameters, HMAC signature checks, POSIX-safe Copy as cURL, Hold & Respond replies, or SSRF-guarded replay.',
+      },
+      {
+        selector: '[data-tour="config-response"]',
+        title: 'Shape replies, delays & chaos',
+        description:
+          'Customize status codes, response headers, {{request.*}} templates, jittered latency, Hold & Respond live sockets, or failFirstN 503 errors to test retries.',
+      },
+      {
+        selector: '[data-tour="config-automate"]',
+        title: 'Automate rules, monitors & privacy',
+        description:
+          'Set up queued automation rules (forward, Slack/Discord alerts, HTTP calls), scheduled uptime monitors, ingest redaction, share links, or CLI localhost forwarding.',
+      },
+    ],
+    [handleTourSample, inbox.requests.length, tourSampleBusy],
+  );
 
   // Cmd+K / Ctrl+K shortcut toggles the server search panel.
   useEffect(() => {
@@ -227,10 +306,12 @@ export default function BinWorkspace() {
         manageToken={manageToken}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
         onOpenSearch={() => setSearchOpen((o) => !o)}
+        onStartTour={() => tour.start(0)}
       >
         <InboxActions
           slug={slug}
           manageToken={manageToken}
+          hasRequests={inbox.requests.length > 0}
           onSent={(request) => {
             setSelectedId(request.id);
             inbox.refresh();
@@ -271,43 +352,48 @@ export default function BinWorkspace() {
           />
         }
         right={
-          selected ? (
-            <RequestInspector
-              key={selected.id}
-              request={selected}
-              slug={slug}
-              manageToken={manageToken}
-              onReplayed={(entry) => addReplay(selected.id, entry)}
-              onAnnotated={applyChange}
-              onDeleted={applyDelete}
-              others={inbox.requests}
-              forward={{
-                target: forward.settings.url,
-                result: forward.results[selected.id],
-                onForward: forward.forwardNow,
-              }}
-              onCompare={(otherId) => {
-                const other = inbox.requests.find((r) => r.id === otherId);
-                if (!other) return;
-                setComparing(
-                  other.seq < selected.seq ? { a: other, b: selected } : { a: selected, b: other },
-                );
-              }}
-            />
-          ) : !search.active && !inbox.loading && inbox.requests.length === 0 ? (
-            <GettingStarted
-              slug={slug}
-              hookUrl={bin.hookUrl}
-              onSent={(request) => {
-                setSelectedId(request.id);
-                inbox.refresh();
-              }}
-            />
-          ) : (
-            <EmptyState title="Select a request">
-              Pick a request on the left to inspect it.
-            </EmptyState>
-          )
+          <div data-tour="inspector" className="h-full">
+            {selected ? (
+              <RequestInspector
+                key={selected.id}
+                request={selected}
+                slug={slug}
+                manageToken={manageToken}
+                onReplayed={(entry) => addReplay(selected.id, entry)}
+                onAnnotated={applyChange}
+                onDeleted={applyDelete}
+                others={inbox.requests}
+                forward={{
+                  target: forward.settings.url,
+                  result: forward.results[selected.id],
+                  onForward: forward.forwardNow,
+                }}
+                onCompare={(otherId) => {
+                  const other = inbox.requests.find((r) => r.id === otherId);
+                  if (!other) return;
+                  setComparing(
+                    other.seq < selected.seq
+                      ? { a: other, b: selected }
+                      : { a: selected, b: other },
+                  );
+                }}
+              />
+            ) : !search.active && !inbox.loading && inbox.requests.length === 0 ? (
+              <GettingStarted
+                slug={slug}
+                hookUrl={bin.hookUrl}
+                onStartTour={() => tour.start(0)}
+                onSent={(request) => {
+                  setSelectedId(request.id);
+                  inbox.refresh();
+                }}
+              />
+            ) : (
+              <EmptyState title="Select a request">
+                Pick a request on the left to inspect it.
+              </EmptyState>
+            )}
+          </div>
         }
       />
       {deleting && (
@@ -388,6 +474,15 @@ export default function BinWorkspace() {
           }}
         />
       )}
+      <FeatureTour
+        open={tour.open}
+        step={tourSteps[tour.stepIndex]}
+        stepIndex={tour.stepIndex}
+        total={tour.total}
+        onNext={tour.next}
+        onPrev={tour.prev}
+        onClose={tour.close}
+      />
     </AppShell>
   );
 }

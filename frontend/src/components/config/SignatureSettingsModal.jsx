@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import { useSignatureForm } from '../../hooks/useSignatureForm.js';
 import Button from '../common/Button.jsx';
+import { controlClass } from '../common/Field.jsx';
 import Modal from '../common/Modal.jsx';
 
 const SCHEMES = [
@@ -12,10 +13,7 @@ const SCHEMES = [
   { value: 'generic', label: 'Generic HMAC (choose header and format)' },
 ];
 
-const inputClass = (error) =>
-  `w-full rounded-[var(--radius-control)] border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:outline-none ${
-    error ? 'border-err focus:border-err' : 'border-border focus:border-accent'
-  }`;
+const inputClass = controlClass;
 
 function Labeled({ id, label, error, children, hint }) {
   return (

@@ -2,10 +2,10 @@
 import { useId } from 'react';
 import { EXPIRY_OPTIONS, useRetentionForm } from '../../hooks/useRetentionForm.js';
 import Button from '../common/Button.jsx';
+import { controlClass } from '../common/Field.jsx';
 import Modal from '../common/Modal.jsx';
 
-const field =
-  'w-full rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none';
+const field = controlClass();
 
 function Err({ id, text }) {
   return text ? (

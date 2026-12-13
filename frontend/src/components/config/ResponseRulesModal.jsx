@@ -9,6 +9,7 @@ import { RESPONSE_PRESETS } from '../../lib/responsePresets.js';
 // Kept local to frontend/ (parity-tested against backend/src/lib/templating.js) so isolated Vercel builds succeed.
 import { buildContext, render } from '../../lib/templating.js';
 import Button from '../common/Button.jsx';
+import { controlClass } from '../common/Field.jsx';
 import Modal from '../common/Modal.jsx';
 
 const QUICK_STATUSES = [200, 400, 404, 500, 503];
@@ -37,10 +38,7 @@ export function tabOfField(field) {
   return 'basic';
 }
 
-const inputClass = (hasError) =>
-  `w-full rounded-[var(--radius-control)] border bg-surface-2 px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus:outline-none ${
-    hasError ? 'border-err focus:border-err' : 'border-border focus:border-accent'
-  }`;
+const inputClass = controlClass;
 
 function FieldError({ id, message }) {
   if (!message) return null;

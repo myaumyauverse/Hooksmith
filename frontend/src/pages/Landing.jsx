@@ -11,8 +11,8 @@ import GridBackdrop from '../components/common/GridBackdrop.jsx';
 import {
   BrandMark,
   ChevronRightIcon,
+  CompassIcon,
   ExternalLinkIcon,
-  SenderGlyph,
 } from '../components/common/icons.jsx';
 import Panel from '../components/common/Panel.jsx';
 import SectionLabel from '../components/common/SectionLabel.jsx';
@@ -27,23 +27,12 @@ import Table, {
 import Tabs, { TabPanel } from '../components/common/Tabs.jsx';
 import ThemeToggle from '../components/common/ThemeToggle.jsx';
 import DocsTab from '../components/landing/DocsTab.jsx';
-import FeatureGrid from '../components/landing/FeatureGrid.jsx';
 import HowItWorks from '../components/landing/HowItWorks.jsx';
 import LandingHeroMock from '../components/landing/LandingHeroMock.jsx';
 import { useBinStatus } from '../hooks/useBinStatus.js';
 import { useLocalBins } from '../hooks/useLocalBins.js';
 
 const REPO_URL = 'https://github.com/myaumyauverse/Hooksmith';
-
-const SENDERS = ['Stripe', 'GitHub', 'Razorpay', 'Shopify', 'Slack', 'Discord', 'curl'];
-
-const SPECS = [
-  ['1 MB', 'Raw payload limit (413 above)'],
-  ['10–5,000', 'Requests per bin · 1h–30d / never TTL'],
-  ['0–30s', 'Hold & Respond live socket timer'],
-  ['SSRF + DNS', 'Pinned safeFetch on replay, rules & probes'],
-  ['Zero signup', 'SHA-256 manage token in browser'],
-];
 
 const QUICKSTART_TABS = [
   { id: 'docker', label: 'Docker Compose' },
@@ -137,21 +126,23 @@ export default function Landing({ initialTab = 'home' } = {}) {
     switchTab('home');
   }
 
-  async function handleCreate(event) {
-    event.preventDefault();
+  async function createAndOpen(event, withTour = false) {
+    event?.preventDefault();
     setCreating(true);
     setError(null);
     try {
       const trimmed = alias.trim();
       const { bin, manageToken } = await createBin(trimmed ? { alias: trimmed } : {});
       addBin({ slug: bin.slug, manageToken, name: bin.name });
-      navigate(`/b/${bin.slug}`);
+      navigate(withTour ? `/b/${bin.slug}?tour=1` : `/b/${bin.slug}`);
     } catch (err) {
       // Field validation messages sit in err.details[0]; fall back to top-level message otherwise.
       setError(err.details?.[0]?.message ?? err.message);
       setCreating(false);
     }
   }
+
+  const handleCreate = (event) => createAndOpen(event, false);
 
   const activeSnippet = QUICKSTART_SNIPPETS[snippetTab] ?? QUICKSTART_SNIPPETS.docker;
 
@@ -221,16 +212,19 @@ export default function Landing({ initialTab = 'home' } = {}) {
                 <SectionLabel>Webhook inspector · simulator · replay</SectionLabel>
                 <h1
                   id="hero-title"
-                  className="mt-3 text-[40px] leading-[1.06] font-semibold tracking-[-0.03em] text-fg sm:text-[56px] xl:text-[68px]"
+                  className="hs-stagger-1 mt-3 text-[40px] leading-[1.06] font-semibold tracking-[-0.03em] text-fg sm:text-[56px] xl:text-[68px]"
                 >
                   Catch, inspect and answer webhooks in real time
                 </h1>
-                <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-                  A self-hosted webhook inspector, simulator and replay studio. Get a URL with zero
-                  sign-up, watch requests land over SSE, and shape every reply.
+                <p className="hs-stagger-2 mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+                  Point Stripe, GitHub, curl, or your own backend at an instant URL. Catch real HTTP
+                  requests live over SSE and control the exact response.
                 </p>
 
-                <form onSubmit={handleCreate} className="mt-7 flex flex-wrap items-end gap-3">
+                <form
+                  onSubmit={handleCreate}
+                  className="hs-stagger-3 mt-7 flex flex-wrap items-end gap-3"
+                >
                   <Input
                     ref={aliasInputRef}
                     label="Custom alias (optional)"
@@ -260,40 +254,31 @@ export default function Landing({ initialTab = 'home' } = {}) {
                     {error}
                   </p>
                 )}
-                <p className="mt-3 font-mono text-xs text-muted">
-                  No account needed. This browser keeps the key that lets you manage the bin.
-                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-muted">
+                  <span>
+                    No account needed. This browser keeps the key that lets you manage the bin.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={creating}
+                    onClick={() => createAndOpen(null, true)}
+                    className="inline-flex items-center gap-1.5 text-fg underline underline-offset-4 transition-colors hover:text-muted disabled:opacity-50"
+                  >
+                    <CompassIcon size={13} />
+                    <span>Start guided tour</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="min-w-0">
+              <div className="hs-stagger-4 min-w-0">
                 <LandingHeroMock />
               </div>
             </section>
           </GridBackdrop>
 
           <section
-            aria-label="Supported webhook senders"
-            className="border-b border-border bg-surface/60"
-          >
-            <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-              <SectionLabel>Point any sender at it</SectionLabel>
-              <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                {SENDERS.map((name) => (
-                  <li
-                    key={name}
-                    className="flex items-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 font-mono text-xs text-muted"
-                  >
-                    <SenderGlyph name={name} className="text-fg" />
-                    <span>{name}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-
-          <section
             aria-labelledby="quickstart-steps-title"
-            className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6"
+            className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6"
           >
             <div className="max-w-2xl">
               <SectionLabel>Workflow</SectionLabel>
@@ -360,37 +345,6 @@ export default function Landing({ initialTab = 'home' } = {}) {
                   <StatusPill tone="err">failFirstN 2</StatusPill>
                 </div>
               </Panel>
-            </div>
-          </section>
-
-          <section
-            id="features"
-            aria-labelledby="features-title"
-            className="mx-auto max-w-[1440px] border-t border-border px-4 py-14 sm:px-6"
-          >
-            <div className="mb-8 max-w-2xl">
-              <SectionLabel>Capabilities</SectionLabel>
-              <h2
-                id="features-title"
-                className="mt-1.5 text-[28px] leading-tight font-semibold tracking-tight text-fg sm:text-[36px]"
-              >
-                Built for backend webhook debugging
-              </h2>
-            </div>
-            <FeatureGrid />
-          </section>
-
-          <section
-            aria-label="Verified technical limits"
-            className="border-y border-border bg-surface/60"
-          >
-            <div className="mx-auto grid max-w-[1440px] gap-4 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
-              {SPECS.map(([metric, note]) => (
-                <div key={metric} className="border-l-2 border-border-strong pl-3">
-                  <p className="font-mono text-lg font-semibold text-fg">{metric}</p>
-                  <p className="mt-0.5 text-xs text-muted">{note}</p>
-                </div>
-              ))}
             </div>
           </section>
 

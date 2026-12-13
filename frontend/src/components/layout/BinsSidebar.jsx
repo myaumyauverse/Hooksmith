@@ -1,7 +1,6 @@
 // Why: collapsible workspace navigation rail & mobile drawer: bins list, config panels, share links.
 import { Link } from 'react-router-dom';
 import { apiUrl } from '../../api/baseUrl.js';
-import { exportUrl } from '../../api/endpoints.js';
 import IconButton from '../common/IconButton.jsx';
 import {
   ActivityIcon,
@@ -42,12 +41,15 @@ function NavActionButton({
         danger ? 'text-err hover:bg-err-bg' : 'text-muted hover:bg-surface-2 hover:text-fg'
       }`}
     >
-      <span className="flex min-w-0 items-center gap-2">
+      <span className="flex min-w-0 shrink-0 items-center gap-2">
         <Icon size={15} className="shrink-0" />
-        <span className="truncate font-medium">{label}</span>
+        <span className="font-medium whitespace-nowrap">{label}</span>
       </span>{' '}
       {summary !== undefined && (
-        <span data-testid={summaryTestId} className="shrink-0 font-mono text-xs text-muted">
+        <span
+          data-testid={summaryTestId}
+          className="min-w-0 truncate text-right font-mono text-xs text-muted"
+        >
           {summary}
         </span>
       )}
@@ -75,7 +77,7 @@ function SidebarContent({ bins, currentSlug, unread = {}, onToggle, onCloseMobil
         <div className="flex items-center gap-1">
           <Link
             to="/"
-            className="inline-flex items-center gap-1 rounded-[var(--radius-control)] px-2 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-tint"
+            className="inline-flex items-center gap-1 rounded-[var(--radius-control)] px-2 py-1 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
             title="Create another bin"
           >
             <PlusIcon size={12} />
@@ -163,67 +165,71 @@ function SidebarContent({ bins, currentSlug, unread = {}, onToggle, onCloseMobil
             <div>
               <SectionLabel className="px-2 pb-1.5">Configure</SectionLabel>
               <div className="space-y-0.5">
-                <NavActionButton
-                  icon={SlidersIcon}
-                  label="Response"
-                  summary={`→ ${actions.responseSummary}`}
-                  summaryTestId="response-summary"
-                  disabled={!canManage}
-                  title={
-                    canManage
-                      ? 'Change what this bin sends back'
-                      : 'Only the browser that created this bin can change its response'
-                  }
-                  onClick={() => runAction(actions.onOpenResponse)}
-                />
-                <NavActionButton
-                  icon={ActivityIcon}
-                  label="Rules"
-                  summary={actions.rulesCount}
-                  summaryTestId="rules-summary"
-                  disabled={!canManage}
-                  title={
-                    canManage
-                      ? 'Automate responses, forwarding, and notifications'
-                      : 'Only a browser with the manage token can manage automation rules'
-                  }
-                  onClick={() => runAction(actions.onOpenRules)}
-                />
-                <NavActionButton
-                  icon={ShieldIcon}
-                  label="Signatures"
-                  summary={actions.signatureEnabled ? 'on' : 'off'}
-                  summaryTestId="signature-summary"
-                  disabled={!canManage}
-                  title={
-                    canManage
-                      ? 'Check HMAC signatures on incoming webhooks'
-                      : 'Only the browser that created this bin can change signature settings'
-                  }
-                  onClick={() => runAction(actions.onOpenSignatures)}
-                />
-                <NavActionButton
-                  icon={ArchiveIcon}
-                  label="Privacy"
-                  disabled={!canManage}
-                  title={
-                    canManage
-                      ? 'How long requests are kept, and what is never stored'
-                      : 'Only a browser with the manage token can change retention and privacy'
-                  }
-                  onClick={() => runAction(actions.onOpenRetention)}
-                />
-                <NavActionButton
-                  icon={ActivityIcon}
-                  label="Monitors"
-                  disabled={!canManage}
-                  title={
-                    canManage
-                      ? 'Schedule endpoint health checks with transition alerts'
-                      : 'Only a browser with the manage token can manage monitors'
-                  }
-                  onClick={() => runAction(actions.onOpenMonitors)}
-                />
+                <div data-tour="config-response">
+                  <NavActionButton
+                    icon={SlidersIcon}
+                    label="Response"
+                    summary={`→ ${actions.responseSummary}`}
+                    summaryTestId="response-summary"
+                    disabled={!canManage}
+                    title={
+                      canManage
+                        ? 'Change what this bin sends back'
+                        : 'Only the browser that created this bin can change its response'
+                    }
+                    onClick={() => runAction(actions.onOpenResponse)}
+                  />
+                </div>
+                <div data-tour="config-automate" className="space-y-0.5">
+                  <NavActionButton
+                    icon={ActivityIcon}
+                    label="Rules"
+                    summary={actions.rulesCount}
+                    summaryTestId="rules-summary"
+                    disabled={!canManage}
+                    title={
+                      canManage
+                        ? 'Automate responses, forwarding, and notifications'
+                        : 'Only a browser with the manage token can manage automation rules'
+                    }
+                    onClick={() => runAction(actions.onOpenRules)}
+                  />
+                  <NavActionButton
+                    icon={ShieldIcon}
+                    label="Signatures"
+                    summary={actions.signatureEnabled ? 'on' : 'off'}
+                    summaryTestId="signature-summary"
+                    disabled={!canManage}
+                    title={
+                      canManage
+                        ? 'Check HMAC signatures on incoming webhooks'
+                        : 'Only the browser that created this bin can change signature settings'
+                    }
+                    onClick={() => runAction(actions.onOpenSignatures)}
+                  />
+                  <NavActionButton
+                    icon={ArchiveIcon}
+                    label="Privacy"
+                    disabled={!canManage}
+                    title={
+                      canManage
+                        ? 'How long requests are kept, and what is never stored'
+                        : 'Only a browser with the manage token can change retention and privacy'
+                    }
+                    onClick={() => runAction(actions.onOpenRetention)}
+                  />
+                  <NavActionButton
+                    icon={ActivityIcon}
+                    label="Monitors"
+                    disabled={!canManage}
+                    title={
+                      canManage
+                        ? 'Schedule endpoint health checks with transition alerts'
+                        : 'Only a browser with the manage token can manage monitors'
+                    }
+                    onClick={() => runAction(actions.onOpenMonitors)}
+                  />
+                </div>
               </div>
             </div>
 
@@ -243,24 +249,6 @@ function SidebarContent({ bins, currentSlug, unread = {}, onToggle, onCloseMobil
                   title="Send new requests on from this browser, e.g. to localhost"
                   onClick={() => runAction(actions.onOpenForward)}
                 />
-                {currentSlug && (
-                  <div className="flex items-center gap-1 px-2.5 pt-1">
-                    <span className="text-xs text-muted">Export:</span>
-                    {['csv', 'json', 'har'].map((fmt) => (
-                      <a
-                        key={fmt}
-                        href={exportUrl(currentSlug, fmt, {
-                          filters: actions.filters,
-                          sort: actions.sort,
-                        })}
-                        download
-                        className="rounded-[var(--radius-control)] border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted transition-colors hover:border-border-strong hover:text-fg"
-                      >
-                        {fmt}
-                      </a>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
           </>

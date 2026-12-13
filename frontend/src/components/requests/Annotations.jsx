@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { deleteRequest, updateRequest } from '../../api/endpoints.js';
 import { useToast } from '../../hooks/useToast.js';
 import Button from '../common/Button.jsx';
-import { Input, Textarea } from '../common/Field.jsx';
+import { Input } from '../common/Field.jsx';
 import { TrashIcon } from '../common/icons.jsx';
 
 const TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/;
@@ -82,7 +82,7 @@ export default function Annotations({ request, manageToken, onChanged, onDeleted
     <form
       aria-label="Notes"
       onSubmit={saveTagsAndNote}
-      className="space-y-2.5 rounded-[var(--radius-panel)] border border-border bg-surface p-3.5"
+      className="space-y-2 rounded-[var(--radius-panel)] border border-border bg-surface px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -102,34 +102,32 @@ export default function Annotations({ request, manageToken, onChanged, onDeleted
           value={tags}
           onChange={(e) => setTags(e.target.value)}
           placeholder="tags, comma separated"
-          wrapperClassName="min-w-0 flex-1"
+          wrapperClassName="min-w-[140px] flex-1"
           className="py-1 text-xs"
         />
+        <Input
+          label="Note"
+          srOnlyLabel
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={1000}
+          placeholder="Note (searchable)"
+          wrapperClassName="min-w-[160px] flex-[1.5]"
+          className="py-1 text-xs"
+        />
+        <Button type="submit" variant="secondary" size="sm" disabled={busy !== null}>
+          {busy === 'save' ? 'Saving…' : 'Save tags and note'}
+        </Button>
         <Button variant="danger" size="sm" disabled={busy !== null} onClick={handleDelete}>
           <TrashIcon size={13} />
           <span>Delete</span>
         </Button>
       </div>
-      <Textarea
-        label="Note"
-        srOnlyLabel
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        maxLength={1000}
-        rows={2}
-        placeholder="Note (searchable)"
-        className="py-1.5 text-xs"
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="secondary" size="sm" disabled={busy !== null}>
-          {busy === 'save' ? 'Saving…' : 'Save tags and note'}
-        </Button>
-        {error && (
-          <p role="alert" className="text-xs text-err">
-            {error}
-          </p>
-        )}
-      </div>
+      {error && (
+        <p role="alert" className="text-xs text-err">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

@@ -355,4 +355,22 @@ describe('BinWorkspace: browser forwarding', () => {
     await user.click(await screen.findByRole('button', { name: /GET/ }));
     expect(screen.getByRole('button', { name: 'Forward now' })).toBeDisabled();
   });
+
+  it('keeps the guided tour closed by default and opens only on clicking Start guided tour', async () => {
+    const user = renderWorkspace();
+    await screen.findByTestId('hook-url');
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Start guided tour' }));
+    expect(screen.getByRole('dialog', { name: 'Guided tour' })).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument();
+
+    for (let step = 1; step < 6; step += 1) {
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByText(`Step ${step + 1} of 6`)).toBeInTheDocument();
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
+  });
 });

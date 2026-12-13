@@ -21,7 +21,7 @@ function Svg({ className = '', size = 16, children, ...props }) {
   );
 }
 
-/** Anvil-and-hook geometric brand mark for Hooksmith. */
+/** Monochrome geometric anvil-and-hook mark for Hooksmith. */
 export function BrandMark({ className = '', size = 18 }) {
   return (
     <svg
@@ -32,15 +32,24 @@ export function BrandMark({ className = '', size = 18 }) {
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
-      <rect x="1.5" y="1.5" width="17" height="17" rx="3" stroke="currentColor" strokeWidth="1.5" />
+      <rect
+        x="1.5"
+        y="1.5"
+        width="17"
+        height="17"
+        rx="3"
+        stroke="currentColor"
+        strokeOpacity="0.45"
+        strokeWidth="1.5"
+      />
       <path
         d="M6 6.5h5.5a2.5 2.5 0 0 1 0 5H9v2.25a1.25 1.25 0 0 1-2.5 0"
-        stroke="var(--color-accent)"
+        stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="13.5" cy="13.5" r="1.25" fill="var(--color-accent)" />
+      <circle cx="13.5" cy="13.5" r="1.25" fill="currentColor" />
     </svg>
   );
 }
@@ -275,6 +284,15 @@ export function SidebarIcon(props) {
     <Svg {...props}>
       <rect x="2" y="2.5" width="12" height="11" rx="1" />
       <path d="M6 2.5v11" />
+    </Svg>
+  );
+}
+
+export function CompassIcon(props) {
+  return (
+    <Svg {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <polygon points="10.2 5.8 8.9 8.9 5.8 10.2 7.1 7.1" />
     </Svg>
   );
 }

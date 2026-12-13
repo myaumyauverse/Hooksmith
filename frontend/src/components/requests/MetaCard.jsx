@@ -11,10 +11,10 @@ const CHAOS_LABEL = {
 
 function Row({ label, children }) {
   return (
-    <div className="min-w-0">
+    <div className="inline-flex min-w-0 items-baseline gap-1.5">
       <dt className="font-mono text-[11px] tracking-wider text-muted uppercase">{label}</dt>
       <dd
-        className="mt-0.5 truncate font-mono text-xs text-fg"
+        className="max-w-[220px] truncate font-mono text-xs text-fg"
         title={typeof children === 'string' ? children : undefined}
       >
         {children}
@@ -26,11 +26,8 @@ function Row({ label, children }) {
 export default function MetaCard({ request }) {
   const status = request.responseStatus;
   return (
-    <Panel className="p-3.5">
-      <dl
-        aria-label="Request details"
-        className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3"
-      >
+    <Panel className="bg-surface-2/40 px-3 py-2">
+      <dl aria-label="Request details" className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
         <Row label="From IP">{request.ip || 'unknown'}</Row>
         <Row label="Size">{formatBytes(request.sizeBytes)}</Row>
         <Row label="Content type">{request.contentType || 'none'}</Row>

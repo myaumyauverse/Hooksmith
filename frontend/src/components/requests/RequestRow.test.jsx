@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { ResponseBadge } from './RequestRow.jsx';
+import { ResponseBadge, extractEventLabel } from './RequestRow.jsx';
 
 const renderBadge = (request) => render(<ResponseBadge request={request} />);
 
@@ -28,5 +28,23 @@ describe('ResponseBadge', () => {
   it('shows nothing for old requests without a recorded status', () => {
     const { container } = renderBadge({});
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('extractEventLabel', () => {
+  it('detects Stripe, GitHub, Shopify, and generic event fields', () => {
+    expect(extractEventLabel({ parsedBody: { type: 'invoice.payment_failed' } })).toBe(
+      'invoice.payment_failed',
+    );
+    expect(extractEventLabel({ headers: { 'x-github-event': 'pull_request' } })).toBe(
+      'pull_request',
+    );
+    expect(extractEventLabel({ headers: { 'x-shopify-topic': 'orders/paid' } })).toBe(
+      'orders/paid',
+    );
+    expect(extractEventLabel({ parsedBody: { event: 'payment.captured' } })).toBe(
+      'payment.captured',
+    );
+    expect(extractEventLabel({})).toBeNull();
   });
 });

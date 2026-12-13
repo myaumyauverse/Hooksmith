@@ -30,11 +30,13 @@ describe('JsonTree', () => {
     expect(screen.getByText(/Large body/)).toBeInTheDocument();
   });
 
-  it('copies a leaf value', async () => {
+  it('copies a leaf value and template path', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-    render(<JsonTree value={{ id: 'evt_1' }} />);
+    render(<JsonTree value={{ id: 'evt_1', data: { amount: 42 } }} />);
     await user.click(screen.getByRole('button', { name: 'Copy id' }));
     expect(writeText).toHaveBeenCalledWith('evt_1');
+    await user.click(screen.getByRole('button', { name: 'Copy path data.amount' }));
+    expect(writeText).toHaveBeenCalledWith('{{request.body.data.amount}}');
   });
 });

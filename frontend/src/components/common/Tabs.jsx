@@ -35,7 +35,7 @@ export default function Tabs({
   const containerClass =
     variant === 'segmented'
       ? 'inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-border bg-surface-2 p-1'
-      : `flex items-center gap-1 overflow-x-auto ${bordered ? 'border-b border-border' : ''}`;
+      : `flex items-center gap-1 overflow-x-auto overflow-y-hidden ${bordered ? 'border-b border-border' : ''}`;
 
   return (
     <div
@@ -52,8 +52,8 @@ export default function Tabs({
               ? 'rounded-[var(--radius-control)] bg-surface text-fg border border-border-strong'
               : 'rounded-[var(--radius-control)] border border-transparent text-muted hover:text-fg'
             : active
-              ? '-mb-px border-b-2 border-accent text-fg'
-              : '-mb-px border-b-2 border-transparent text-muted hover:text-fg';
+              ? `${bordered ? '-mb-px ' : ''}border-b-2 border-accent text-fg`
+              : `${bordered ? '-mb-px ' : ''}border-b-2 border-transparent text-muted hover:text-fg`;
 
         return (
           <button
