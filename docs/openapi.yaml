@@ -17,6 +17,7 @@ tags:
   - name: Catcher
   - name: Requests
   - name: Automation
+  - name: Monitors
 components:
   securitySchemes:
     ManageToken:
@@ -83,6 +84,8 @@ components:
             delayMs:
               type: integer
             jitterPct:
+              type: integer
+            listenSeconds:
               type: integer
         chaos:
           type: object
@@ -839,6 +842,55 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/requests/{id}/respond:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Requests]
+      summary: Manually respond to a held pending webhook request (M15 Hold & Respond)
+      security:
+        - ManageToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: integer
+                  minimum: 200
+                  maximum: 599
+                contentType:
+                  type: string
+                body:
+                  type: string
+                headers:
+                  type: array
+                  items:
+                    type: object
+                    required: [key, value]
+                    properties:
+                      key:
+                        type: string
+                      value:
+                        type: string
+      responses:
+        '200':
+          description: Pending request answered manually
+        '401':
+          $ref: '#/components/responses/ManageUnauthorized'
+        '403':
+          $ref: '#/components/responses/ManageForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Request is not pending or was already answered
+
   /api/requests/{id}:
     parameters:
       - name: id
@@ -1094,6 +1146,117 @@ paths:
       responses:
         '200':
           description: Built-in starter rules
+
+  /api/bins/{slug}/monitors:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Monitors]
+      summary: List endpoint monitors for a bin (max 10)
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Monitor list
+    post:
+      tags: [Monitors]
+      summary: Create an endpoint monitor
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, url]
+              properties:
+                name:
+                  type: string
+                url:
+                  type: string
+                  format: uri
+                method:
+                  type: string
+                  enum: [GET, HEAD, POST]
+                intervalSeconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 86400
+                timeoutMs:
+                  type: integer
+                  minimum: 1000
+                  maximum: 15000
+                expectedStatus:
+                  type: integer
+                  nullable: true
+                keyword:
+                  type: string
+                enabled:
+                  type: boolean
+      responses:
+        '201':
+          description: Created monitor
+
+  /api/bins/{slug}/monitors/{monitorId}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: monitorId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Monitors]
+      summary: Update an endpoint monitor
+      security:
+        - ManageToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Updated monitor
+    delete:
+      tags: [Monitors]
+      summary: Delete an endpoint monitor
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Deleted confirmation
+
+  /api/bins/{slug}/monitors/{monitorId}/check-now:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: monitorId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Monitors]
+      summary: Run an immediate SSRF-guarded probe for a monitor
+      security:
+        - ManageToken: []
+      responses:
+        '200':
+          description: Monitor updated with latest check outcome
 
   /hook/{slug}:
     parameters:

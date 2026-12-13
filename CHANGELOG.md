@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Hold & Respond (M15):** configurable `response.listenSeconds` (`0–30s`) holds incoming webhooks open so callers can be answered live via `POST /api/requests/:id/respond` (with atomic `409` race guard, countdown UI, presets, and automatic fallback reply on expiry).
+- **Endpoint monitors & scheduler (M16):** per-bin uptime checks via `safeFetch` with configurable intervals/timeouts/status/keyword matching, transition-only Slack/Discord/generic alerts, atomic `lockedAt` scheduling, `check-now`, SSE `monitor` events, and monitors management UI.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

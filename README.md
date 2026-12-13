@@ -33,7 +33,8 @@ Testing webhook integrations against external senders (Stripe, GitHub, Razorpay)
 
 - Captures any HTTP method, sub-path, headers, query, and body up to `1 MB` (`413` past limit), storing invalid JSON raw and binary payloads as base64 with atomic per-bin sequence numbers (`$inc`).
 - Streams live hits, updates, clears, and automation jobs over Server-Sent Events (`/api/bins/:slug/stream`) with `Last-Event-ID` resume and automatic polling fallback.
-- Shapes replies per bin: status, headers (CR/LF & framing rejected), CORS preflight (`204`), `Content-Security-Policy: sandbox`, jittered delays (`0–30 s`), chaos modes (`failFirstN`, `failRatePct`, socket drop), and safe `{{ }}` templating.
+- Shapes replies per bin: status, headers (CR/LF & framing rejected), CORS preflight (`204`), `Content-Security-Policy: sandbox`, jittered delays (`0–30 s`), **Hold & Respond** live manual reply (`listenSeconds` + countdown inspector), chaos modes (`failFirstN`, `failRatePct`, socket drop), and safe `{{ }}` templating.
+- Monitors external HTTP endpoints on a schedule with expected status/keyword checks, transition-only Slack/Discord alerts, instant `check-now`, and live SSE state updates.
 
 **Automation, Localhost CLI & Debugging**
 
@@ -53,7 +54,7 @@ Testing webhook integrations against external senders (Stripe, GitHub, Razorpay)
 - **MERN Stack:** **MongoDB 7 + Mongoose 9** (TTL expiry indexes, atomic `$inc` counters, `findOneAndUpdate` job locking), **Express 4**, **React 18 + React Router + Tailwind CSS 4**, and **Node.js 20+** (ESM).
 - **Zero-Dependency Local CLI:** **Node 20 built-ins** (`fetch`, `node:perf_hooks`, `node:test`) in `cli/` for SSE streaming and hop-by-hop sanitized local forwarding.
 - **Validation, Security & Docs:** **Zod 4** (`config/env.js` & route schemas), **Helmet**, **CORS**, **Pino**, **`swagger-ui-express`** (`/api/docs` + OpenAPI 3.0.3), fixed-window per-IP rate limits, `BLOCKED_IPS`, and DNS-pinned **`safeFetch`** against SSRF.
-- **Testing & Infra:** **Jest + Supertest + `mongodb-memory-server`** (`797` backend tests, `94.79%` stmts coverage on `services/` & `lib/`), **Vitest + React Testing Library** (`415` frontend tests), **Docker Compose + Nginx**, and **GitHub Actions** CI.
+- **Testing & Infra:** **Jest + Supertest + `mongodb-memory-server`** (`814` backend tests, `93.36%` total stmts coverage), **Vitest + React Testing Library** (`421` frontend tests), **Node test runner** (`19` CLI tests), **Docker Compose + Nginx**, and **GitHub Actions** CI.
 
 ---
 

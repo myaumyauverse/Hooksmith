@@ -181,22 +181,23 @@ curl -i http://localhost:5000/api/bins/my-bin/manage -H "X-Manage-Token: $TOKEN"
 
 Body (partial; send only what changes, unknown keys are rejected, at least one field required):
 
-| Field                  | Rule                                                                                                                                                                         |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                 | string, up to 100 chars                                                                                                                                                      |
-| `response.status`      | integer 200–599                                                                                                                                                              |
-| `response.contentType` | `type/subtype` with optional `; key=value` params, up to 100 chars, no line breaks                                                                                           |
-| `response.body`        | string, up to 100KB (may be empty)                                                                                                                                           |
-| `response.headers`     | up to 20 `{ key, value }`; names are HTTP tokens, values have no line breaks; `content-type`, `content-length`, `content-security-policy` and hop-by-hop headers are refused |
-| `response.cors`        | boolean (default `true`): adds `Access-Control-Allow-Origin: *` and answers preflights                                                                                       |
-| `response.templating`  | boolean (default `false`): fill `{{ }}` placeholders in the body, see below                                                                                                  |
-| `response.delayMs`     | integer 0–30000: wait this long before answering                                                                                                                             |
-| `response.jitterPct`   | integer 0–50: vary each delay by ± this percentage                                                                                                                           |
-| `chaos.failFirstN`     | integer 0–50: fail the first N hits **after this save**                                                                                                                      |
-| `chaos.failRatePct`    | integer 0–100: after the first N, each hit fails with this chance                                                                                                            |
-| `chaos.failStatus`     | integer 400–599 (default 503)                                                                                                                                                |
-| `chaos.dropConnection` | boolean: failing hits get a reset connection instead of `failStatus`                                                                                                         |
-| `signature.*`          | signature checks on incoming hits, see [Signature verification](#signature-verification)                                                                                     |
+| Field                    | Rule                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | string, up to 100 chars                                                                                                                                                      |
+| `response.status`        | integer 200–599                                                                                                                                                              |
+| `response.contentType`   | `type/subtype` with optional `; key=value` params, up to 100 chars, no line breaks                                                                                           |
+| `response.body`          | string, up to 100KB (may be empty)                                                                                                                                           |
+| `response.headers`       | up to 20 `{ key, value }`; names are HTTP tokens, values have no line breaks; `content-type`, `content-length`, `content-security-policy` and hop-by-hop headers are refused |
+| `response.cors`          | boolean (default `true`): adds `Access-Control-Allow-Origin: *` and answers preflights                                                                                       |
+| `response.templating`    | boolean (default `false`): fill `{{ }}` placeholders in the body, see below                                                                                                  |
+| `response.delayMs`       | integer 0–30000: wait this long before answering                                                                                                                             |
+| `response.jitterPct`     | integer 0–50: vary each delay by ± this percentage                                                                                                                           |
+| `response.listenSeconds` | integer 0–30 (default `0`): hold incoming requests open so you can answer manually from the inspector                                                                        |
+| `chaos.failFirstN`       | integer 0–50: fail the first N hits **after this save**                                                                                                                      |
+| `chaos.failRatePct`      | integer 0–100: after the first N, each hit fails with this chance                                                                                                            |
+| `chaos.failStatus`       | integer 400–599 (default 503)                                                                                                                                                |
+| `chaos.dropConnection`   | boolean: failing hits get a reset connection instead of `failStatus`                                                                                                         |
+| `signature.*`            | signature checks on incoming hits, see [Signature verification](#signature-verification)                                                                                     |
 
 Fields not sent keep their current values. Saving any `chaos` field restarts the chaos hit count (`chaos.hits` in the bin), so "fail the first N" always counts from the save.
 
@@ -440,3 +441,24 @@ Every endpoint here needs `X-Manage-Token`, except the template list. Rule targe
 ### Templates
 
 `GET /api/rule-templates` → `{ templates: [{ id, title, rule }] }`. These are built-in starter rules (Stripe failed payment → Discord, GitHub push → forward, high amount → 402, error payload → Slack) that the UI uses to pre-fill the rule form.
+
+## Hold & Respond (M15)
+
+When `response.listenSeconds` is set between `1` and `30` on a bin, incoming hits to `/hook/:slug` (other than CORS preflights and chaos failures) are saved immediately with `pending: true` and `pendingUntil`, and emit `event: pending` over SSE while keeping the HTTP socket open under `heldConnections`.
+
+- `POST /api/requests/:id/respond`. **Requires `X-Manage-Token`**. Sends `{ status, contentType, body, headers }` to the waiting caller and clears `pending`, emitting `event: updated` on the bin's live stream.
+  - Defaults match bin response validation (`status` 200–599, `contentType` `type/subtype`, `body` up to 100KB, `headers` up to 20 items).
+  - Returns `{ request, responded: true }` on first resolution, or `409` if already resolved or timed out.
+- If the timer expires before a manual reply arrives, Hooksmith answers with the configured bin or matching rule response, sets `pending: false`, and emits `event: updated`.
+
+## Endpoint monitors (M16)
+
+All monitor routes require `X-Manage-Token` so probe targets and alert webhooks remain private (up to 10 monitors per bin). Probing runs through `safeFetch` (SSRF guard) and forbids targeting a Hooksmith `/hook/...` URL on `PUBLIC_BASE_URL`.
+
+- `GET /api/bins/:slug/monitors` → `{ monitors }`
+- `POST /api/bins/:slug/monitors` → `201 { monitor }`
+- `PATCH /api/bins/:slug/monitors/:monitorId` → `{ monitor }`
+- `DELETE /api/bins/:slug/monitors/:monitorId` → `{ deleted: 1, id }`
+- `POST /api/bins/:slug/monitors/:monitorId/check-now` → `{ monitor }` (runs an immediate probe and records the result)
+
+Monitor fields: `name` (1–80 chars), `url` (`http://` or `https://`), `method` (`GET | HEAD | POST`, default `GET`), `intervalSeconds` (`30–86400`, default `60`), `timeoutMs` (`1000–15000`, default `5000`), `expectedStatus` (`100–599` or `null`, meaning 2xx), `keyword` (optional body substring up to 200 chars), `enabled` (`true`), and optional `notify` (`{ enabled, provider: slack|discord|generic, webhookUrl }`). Alert notifications fire only on `up ↔ down` state transitions, and the live SSE stream emits `event: monitor` on updates. History keeps the 30 most recent checks.

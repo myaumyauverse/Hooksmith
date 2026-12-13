@@ -2,7 +2,7 @@
 
 > Why this file exists: a quick snapshot of where the project stands, updated at the end of every milestone.
 
-**Current scope:** core version, M0–M14, plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app M15–M16 stretch optional (see BACKLOG.md).
+**Current scope:** core version, M0–M16 (including Hold & Respond and Endpoint Monitors), plus M8.5 (hosting), M10.5 (playground UI + share links) and M10.6 (playground extras + collapsible sidebar). Live: https://hooksmith-black.vercel.app
 
 ## Done
 
@@ -37,13 +37,17 @@
 
 - **M14:** OpenAPI 3.0.3 spec (`docs/openapi.yaml`) and interactive Swagger UI at `/api/docs` (`swagger-ui-express`, excluded from API metering, covered by `docs.integration.test.js`); completed `docs/API.md` (M1/M2 health, bin create/get, clear, catcher) and Mermaid sequence diagrams in `docs/ARCHITECTURE.md` (catch pipeline & job queue lifecycle); added repo health docs (`CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/{bug,feature,abuse-report}.md`, PR template); streamlined `README.md` with concise RepoDB-style layout + docs links; added interactive `HowItWorks` walkthrough (`/#how-it-works` and `/how-it-works`) on the landing page; removed temporary `docs/HANDOFF.md`. Now 797 backend + 415 frontend + 19 CLI tests.
 
+- **M15:** Hold & Respond mode — added `response.listenSeconds` (`0–30`), `pending` and `pendingUntil` fields on `CapturedRequest`, in-memory `holdRegistry` (`holdRespondService`) with held-connection cap, atomic `pending → resolved` race guard (`409` on duplicate resolve), automatic fallback to configured bin/rule reply on timeout, graceful server shutdown flush (`closeAll`), `POST /api/requests/:id/respond` (manage token), live SSE `pending`/`updated` events, ticking `pending · Xs` row badge, and `RespondNowPanel` with 200/400/500 presets and custom headers. Added unit and integration tests for hold-and-respond resolution, timeout fallback, ownership, abort cleanup, and connection caps.
+
+- **M16:** Endpoint Monitors & Scheduler — added `Monitor` model (`intervalSeconds` 30–86400, `timeoutMs` 1000–15000, `expectedStatus`, `keyword`, transition-only `notify` config, capped 30-entry `history`, `{ enabled, nextCheckAt }` index), SSRF-guarded probing via `safeFetch` + `isOwnHookUrl` guard, atomic `lockedAt` job claiming in `startMonitorScheduler()`, SSE `event: monitor` updates, cascade cleanup in `deleteBin`, CRUD + `POST /api/bins/:slug/monitors/:monitorId/check-now` endpoints (`requireManageToken`), `MonitorsModal` UI + `useMonitors` hook, and unit/integration scheduler tests. Now 814 backend + 421 frontend + 19 CLI tests.
+
 ## In progress
 
-- Nothing. Ready for optional stretch milestones (M15–M16) or tagging `v1.0.0`.
+- Nothing. Final UI polish and GitHub presentation prep remaining before tagging `v1.0.0`.
 
 ## Next
 
-- Tag `v1.0.0` (when ready) + human final review of README §9/§10 AI reflections & optional demo GIF/Loom; M15 (Hold & Respond) / M16 (Monitors) if desired.
+- Apply any final UI tweaks requested by user, polish GitHub giveaway presentation, review README §9/§10 AI reflections, and tag `v1.0.0`.
 
 ## Known limitations
 
