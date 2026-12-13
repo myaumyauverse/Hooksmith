@@ -7,8 +7,8 @@ import { useId, useState } from 'react';
 import { MAX_HEADERS, useResponseForm } from '../../hooks/useResponseForm.js';
 import { RESPONSE_PRESETS } from '../../lib/responsePresets.js';
 import Button from '../common/Button.jsx';
-// The same engine the catcher uses, so the preview matches what senders get.
-import { buildContext, render } from '../../../../backend/src/lib/templating.js';
+// Kept local to frontend/ (parity-tested against backend/src/lib/templating.js) so isolated Vercel builds succeed.
+import { buildContext, render } from '../../lib/templating.js';
 import { useDialog } from '../../hooks/useDialog.js';
 
 const QUICK_STATUSES = [200, 400, 404, 500, 503];

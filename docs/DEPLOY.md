@@ -32,7 +32,7 @@ Set by the blueprint (no action): `NODE_ENV=production`, `TRUST_PROXY=3` (so `re
 
 ## 3. Frontend on Vercel (≈2 min)
 
-The Vercel project's **Root Directory is `frontend`** (it uses `frontend/vercel.json`: SPA fallback and security headers). Deploy from the **repo root**, though: the UI imports the backend's dependency-free `lib/templating.js` for the live template preview, so the whole repo must be uploaded. The root `.vercelignore` keeps `.env` and other local files out of the upload.
+The Vercel project's **Root Directory is `frontend`** (it uses `frontend/vercel.json`: SPA fallback and security headers). Every frontend import stays self-contained inside `frontend/`, so both Git-integrated Vercel builds and CLI deploys work cleanly. The root `.vercelignore` keeps `.env` and other local files out of uploads.
 
 ```bash
 npx vercel login
@@ -41,8 +41,6 @@ npx vercel link --yes --project hooksmith
 npx vercel env add VITE_API_BASE_URL production   # value: https://<service>.onrender.com
 npx vercel deploy --prod
 ```
-
-Do not link from inside `frontend/`: that uploads only the frontend folder and the build fails on the templating import. Linking at the root with no Root Directory set makes Vercel detect two services and reject the config.
 
 `VITE_API_BASE_URL` is read at **build** time; after changing it, deploy again. To redeploy on every push, connect the project to GitHub in the Vercel dashboard (Settings → Git) or run `vercel git connect`.
 

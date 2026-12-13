@@ -10,7 +10,6 @@ COPY cli/package.json ./cli/
 RUN npm ci -w frontend
 
 COPY frontend ./frontend
-COPY backend/src/lib/templating.js ./backend/src/lib/templating.js
 
 ARG VITE_API_BASE_URL=
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
