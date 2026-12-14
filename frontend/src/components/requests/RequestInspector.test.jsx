@@ -77,6 +77,14 @@ describe('RequestInspector', () => {
     expect(writeText).toHaveBeenCalledWith('abc');
   });
 
+  it('wraps its section tabs instead of hiding them in a sideways scroller on phones', () => {
+    render(<RequestInspector request={base} slug="abc" />);
+    const list = screen.getByRole('tablist', { name: 'Request inspector sections' });
+    // jsdom has no layout; the class is what lets all 7 tabs show at 390px (see docs/BUGS.md).
+    expect(list.className).toMatch(/\bflex-wrap\b/);
+    expect(screen.getAllByRole('tab', { hidden: false })).toHaveLength(7);
+  });
+
   it('switches to headers and query tabs', async () => {
     render(<RequestInspector request={base} />);
     await userEvent.click(screen.getByRole('tab', { name: /Headers/ }));

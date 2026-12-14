@@ -103,6 +103,8 @@ export default function RequestInspector({
         ariaLabel="Request inspector sections"
         idPrefix="insp"
         variant="underline"
+        // Seven tabs do not fit a phone; wrapping keeps cURL, Signature and Replay visible.
+        className="flex-wrap"
       />
 
       <TabPanel idPrefix="insp" id={tab} active>

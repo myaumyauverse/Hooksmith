@@ -213,3 +213,12 @@ Entry template:
 - Fix: `checkTarget()` now returns the validated `addresses` list, and `safeFetch()` sends requests over Node's `node:http` / `node:https` with `agent: false` and a `makePinnedLookup(addresses)` `lookup` callback (keeping `BAD_PORTS` and `fetchImpl` test-injection intact, with zero new dependencies). `releaseDeferredJob(job, nextRunAt)` now filters by `ownedBy(job)`.
 - Regression tests: `backend/tests/unit/safeFetch.test.js` › `pins the validated DNS addresses so a second lookup cannot rebind to localhost` (failed before the fix by reaching the local server `200`), `makePinnedLookup` unit tests; `backend/tests/unit/ssrfGuard.test.js` › `allows a hostname that resolves only to public addresses and returns them for pinning`; `backend/tests/unit/queueService.test.js` › `releaseDeferredJob ignores jobs whose lock was taken by another worker`.
 - Commit: `fix(backend): pin validated DNS addresses in safeFetch and guard deferred job release`
+
+### Inspector tabs hidden on phones
+
+- Found by: external review of the README mobile screenshot (390px wide).
+- Symptom: the request inspector has seven tabs (Overview, Headers, Body, Query, cURL, Signature, Replay). At 390px only the first four and a half fit; the rest sat in a sideways scroller with no visible cue, so cURL, Signature and Replay looked missing.
+- Root cause: the shared `Tabs` underline variant is `overflow-x-auto` with `shrink-0` tabs, which suits short tab rows but hides overflow on a long one.
+- Fix: the inspector passes `className="flex-wrap"`, so its tabs wrap onto a second row when they run out of room. Desktop is unchanged (they fit on one row).
+- Regression test: `frontend/src/components/requests/RequestInspector.test.jsx` › `wraps its section tabs instead of hiding them in a sideways scroller on phones` (failed before the fix); checked visually at 390px in the re-recorded `docs/screenshots/app/dark-workspace-mobile.png`.
+- Commit: `fix(frontend): wrap inspector tabs on narrow screens`
