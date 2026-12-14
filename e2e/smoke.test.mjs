@@ -153,20 +153,60 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
       }
     };
 
+    // The tour highlight slides (200ms) and the page smooth-scrolls to each target, so a frame
+    // taken as soon as "Step N" appears catches the box mid-move. Wait until the box is exactly
+    // where FeatureTour's computeLayout puts it for the target's final rect (6px pad, clamped 4px
+    // inside the viewport).
+    const TOUR_TARGETS = [
+      'hook-url',
+      'send-test',
+      'inbox-list',
+      'inspector',
+      'config-response',
+      'config-automate',
+    ];
+    const waitTourSettled = (step) =>
+      browser.waitFor(`
+        const hl = document.querySelector('[data-testid="tour-highlight"]');
+        const t = document.querySelector('[data-tour="${TOUR_TARGETS[step - 1]}"]');
+        if (!hl || !t) return true;
+        const a = hl.getBoundingClientRect();
+        const r = t.getBoundingClientRect();
+        const top = Math.max(4, r.top - 6);
+        const left = Math.max(4, r.left - 6);
+        const want = {
+          top,
+          left,
+          width: Math.min(innerWidth - left - 4, r.width + 12),
+          height: Math.min(innerHeight - top - 4, r.height + 12),
+        };
+        return ['top', 'left', 'width', 'height'].every((k) => Math.abs(a[k] - want[k]) < 1.5);
+      `);
+
+    // README stills show the UI, not notifications: dismiss every toast, then capture.
+    const still = async (path) => {
+      await browser.waitFor(`
+        const open = [...document.querySelectorAll('[aria-live="polite"] button[aria-label="Dismiss"]')];
+        open.forEach((b) => b.click());
+        return open.length === 0;
+      `);
+      await browser.screenshot(path);
+    };
+
     try {
       // 1. Landing -> How it works -> back to the create form -> Create playground
       await browser.goto(uiUrl);
       await browser.waitForText('A webhook inbox for API developers');
       await new Promise((r) => setTimeout(r, 700));
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-landing.png');
+        await still('docs/screenshots/app/dark-landing.png');
       }
       await snap(10);
 
       await browser.clickByText('header nav a', 'How it works');
       await browser.waitForText('Your first webhook bin in 2 minutes');
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-how-it-works.png');
+        await still('docs/screenshots/app/dark-how-it-works.png');
       }
       await snap(8);
 
@@ -182,21 +222,23 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
 
       await browser.clickByText('button', 'Start guided tour');
       await browser.waitForText('Step 1 of 6');
+      await waitTourSettled(1);
       await snap(8);
 
       await browser.clickByText('[role="dialog"] button', 'Next');
       await browser.waitForText('Step 2 of 6');
       await browser.clickByText('[role="dialog"] button', 'Send sample Stripe hit');
       await browser.waitForText('payment_intent.succeeded');
-      await new Promise((r) => setTimeout(r, 250));
+      await waitTourSettled(2);
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-tour.png');
+        await still('docs/screenshots/app/dark-tour.png');
       }
       await snap(8);
 
       for (let step = 3; step <= 6; step += 1) {
         await browser.clickByText('[role="dialog"] button', 'Next');
         await browser.waitForText(`Step ${step} of 6`);
+        await waitTourSettled(step);
         await snap(5);
       }
       await browser.clickByText('[role="dialog"] button', 'Done');
@@ -214,7 +256,7 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
       await browser.waitForText('refs/heads/main');
       await browser.waitForText('push');
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-workspace.png');
+        await still('docs/screenshots/app/dark-workspace.png');
       }
       await snap(8);
 
@@ -238,7 +280,7 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
       `);
       await browser.waitForText('Compare #1');
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-compare.png');
+        await still('docs/screenshots/app/dark-compare.png');
       }
       await snap(7);
       await browser.clickByText('[role="dialog"] button', 'Close');
@@ -248,7 +290,7 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
       await browser.waitForText('What every request to this bin gets back');
       await browser.typeInto('[role="dialog"] input[inputmode="numeric"]', '201');
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-response-modal.png');
+        await still('docs/screenshots/app/dark-response-modal.png');
       }
       await snap(6);
       await browser.clickByText('[role="dialog"] button[type="submit"]', 'Save');
@@ -266,7 +308,7 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
       await browser.clickByText('nav[aria-label="Your bins"] button', 'Rules');
       await browser.waitForText('Automation rules & queue');
       if (process.env.CAPTURE_STILLS === '1') {
-        await browser.screenshot('docs/screenshots/app/dark-rules-sheet.png');
+        await still('docs/screenshots/app/dark-rules-sheet.png');
       }
       await snap(6);
       await browser.clickByText('[role="dialog"] button', 'Close');
@@ -292,12 +334,12 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
         await browser.clickByText('header button', 'theme');
         await browser.setViewport(390, 844, true);
         await browser.waitForText('e2e-demo');
-        await browser.screenshot('docs/screenshots/app/dark-workspace-mobile.png');
+        await still('docs/screenshots/app/dark-workspace-mobile.png');
         await browser.goto(uiUrl);
         await browser.waitForText('A webhook inbox for API developers');
         await browser.clickByText('header button', 'theme');
         await new Promise((r) => setTimeout(r, 700));
-        await browser.screenshot('docs/screenshots/app/light-landing-phone.png');
+        await still('docs/screenshots/app/light-landing-phone.png');
         await browser.setViewport(1440, 900, false);
       }
 

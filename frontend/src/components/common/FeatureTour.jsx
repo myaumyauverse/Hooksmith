@@ -107,6 +107,7 @@ export default function FeatureTour({ open, step, stepIndex, total, onNext, onPr
       {layout.highlight ? (
         <div
           aria-hidden="true"
+          data-testid="tour-highlight"
           className="pointer-events-none fixed rounded-[var(--radius-panel)] border-2 border-fg transition-all duration-200 ease-out"
           style={{
             top: `${layout.highlight.top}px`,
