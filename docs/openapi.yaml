@@ -1365,3 +1365,65 @@ paths:
           description: Configured bin or rule reply
         '404':
           $ref: '#/components/responses/NotFound'
+    get:
+      tags: [Catcher]
+      summary: Capture GET on a sub-path
+      responses:
+        '200':
+          description: Configured bin or rule reply
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Catcher]
+      summary: Capture PUT on a sub-path
+      requestBody:
+        required: false
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Configured bin or rule reply
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Catcher]
+      summary: Capture PATCH on a sub-path
+      requestBody:
+        required: false
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Configured bin or rule reply
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Catcher]
+      summary: Capture DELETE on a sub-path
+      responses:
+        '200':
+          description: Configured bin or rule reply
+        '404':
+          $ref: '#/components/responses/NotFound'
+    head:
+      tags: [Catcher]
+      summary: Capture HEAD on a sub-path (reply headers only)
+      responses:
+        '200':
+          description: Configured bin or rule reply
+        '404':
+          $ref: '#/components/responses/NotFound'
+    options:
+      tags: [Catcher]
+      summary: CORS preflight on a sub-path when response.cors is true, otherwise captured
+      responses:
+        '204':
+          description: Preflight reply (captured, never delayed or failed by chaos)
+        '200':
+          description: Configured bin or rule reply when CORS handling is off
+        '404':
+          $ref: '#/components/responses/NotFound'
