@@ -34,7 +34,7 @@ Hooksmith gives you an instant `/hook/:slug` endpoint backed by MongoDB, Express
 - **Backend:** Node.js 20+ (ESM), Express 4, MongoDB 7 + Mongoose 9, Zod 4, Pino, `swagger-ui-express`
 - **Frontend:** React 18, Vite, React Router 6, Tailwind CSS v4 (semantic dark/light design tokens, local IBM Plex Sans & JetBrains Mono fonts)
 - **CLI:** Node 20 built-ins only (`cli/`) with zero third-party runtime dependencies
-- **Verification & Infra:** Jest + Supertest + `mongodb-memory-server` (`814` backend tests), Vitest + RTL (`444` frontend tests), Node test runner (`19` CLI tests), headless Chrome E2E (`npm run test:e2e`), Docker Compose + Nginx, GitHub Actions CI
+- **Verification & Infra:** Jest + Supertest + `mongodb-memory-server` (`814` backend tests), Vitest + RTL (`449` frontend tests), Node test runner (`19` CLI tests), headless Chrome E2E (`npm run test:e2e`), Docker Compose + Nginx, GitHub Actions CI
 
 ---
 

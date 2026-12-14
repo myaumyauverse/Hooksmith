@@ -4,10 +4,7 @@
 
 ## Deferred by owner (stretch)
 
-M11 (automation) and M12 (CLI) are done; see PROGRESS.md.
-
-- **M15 Hold & Respond:** keep the caller waiting and answer manually from the UI/API.
-- **M16 Monitors & schedules:** uptime checks with state-change alerts.
+Nothing deferred: M11 (automation), M12 (CLI), M15 (Hold & Respond) and M16 (monitors) all shipped; see PROGRESS.md and CHANGELOG.md.
 
 ## Hardening
 

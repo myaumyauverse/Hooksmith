@@ -11,10 +11,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Hold & Respond (M15):** configurable `response.listenSeconds` (`0–30s`) holds incoming webhooks open so callers can be answered live via `POST /api/requests/:id/respond` (with atomic `409` race guard, countdown UI, presets, and automatic fallback reply on expiry).
 - **Endpoint monitors & scheduler (M16):** per-bin uptime checks via `safeFetch` with configurable intervals/timeouts/status/keyword matching, transition-only Slack/Discord/generic alerts, atomic `lockedAt` scheduling, `check-now`, SSE `monitor` events, and monitors management UI.
 
-## [1.0.0] - 2026-12-13
-
-### Added
-
 - **Response simulation & chaos (M4–M5, M7):** custom status/headers/content-type/body, automatic CORS preflights, jittered delays with held-connection caps (`503` + `Retry-After`), `failFirstN`/`failRatePct`/`dropConnection` chaos testing, and safe `{{ }}` response templating with live preview.
 - **Live SSE inbox (M6):** real-time `EventSource` updates with `Last-Event-ID` resume, 10-event overlap safety, heartbeats, and automatic polling fallback.
 - **SSRF-guarded replay (M8):** one-click replay with header/body overrides, history (50 kept), `safeFetch` manual redirect validation, and DNS IP pinning against TOCTOU rebinding (Code0 Task 4).
@@ -25,6 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Localhost CLI (M12):** zero-dependency `@hooksmith/cli` (`hooksmith listen <slug> --forward <target>`) over SSE with `Last-Event-ID` resume and hop-by-hop header stripping.
 - **Hardening, CI & Docker (M13):** ownership matrix tests, fixed-window rate limiters (catcher, API, daily bin creation), `BLOCKED_IPS`, `DELETE /api/bins/:slug`, error boundary & accessible dialog focus handling, GitHub Actions CI + 80% coverage gate, Docker Compose stack (`mongo:7`, `backend`, `frontend` nginx proxy), and `npm run seed`.
 - **Docs & OpenAPI (M14):** OpenAPI 3.0.3 spec (`docs/openapi.yaml`), Swagger UI at `/api/docs`, Mermaid sequence diagrams in `docs/ARCHITECTURE.md`, and repo health docs.
+
+### Changed
+
+- **Landing & workspace UX:** one-page landing (hero UI preview, app preview, feature sections, forwarding diagram, FAQ); decluttered workspace top bar, newest request auto-opens on desktop, request details and pin/tags/note/delete moved into the inspector's Overview tab, refreshed guided tour, README demo GIF and screenshots.
 
 ### Fixed
 
