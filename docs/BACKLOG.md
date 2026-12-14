@@ -16,6 +16,7 @@ Nothing deferred: M11 (automation), M12 (CLI), M15 (Hold & Respond) and M16 (mon
 
 ## Ideas (PROJECT_SPEC.md §6.4)
 
+- Clone a bin: `POST /api/bins/:slug/clone` copying response, chaos, rules, vars and retention into a new bin (in the spec's API list, never built)
 - Email hook via `smtp-server`
 - Request schema inference
 - JSONPath assertions with alerts

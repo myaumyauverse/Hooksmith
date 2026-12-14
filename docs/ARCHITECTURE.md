@@ -159,3 +159,64 @@ sequenceDiagram
 ## CLI (M12)
 
 `cli/` is a zero-dependency Node 20 package. `hooksmith listen <slug> --forward <url>` reads the bin's SSE stream with `fetch`, resumes with `Last-Event-ID` after disconnects (exponential backoff), drops replayed duplicates, and re-sends each request to the local target one at a time with hop-by-hop headers stripped. A local target that is down is reported per request and never stops the listener. This is the hosted answer for `localhost`, since the server's `safeFetch` refuses private addresses.
+
+## Hold & Respond (M15)
+
+When `response.listenSeconds` is above 0 (and chaos or a `respond` rule has not already decided the reply), the catcher keeps the caller waiting so a person can answer it from the UI.
+
+```mermaid
+sequenceDiagram
+    participant Sender as Webhook sender
+    participant Hook as hookController
+    participant Reg as holdRegistry (in memory)
+    participant DB as MongoDB
+    participant UI as Browser (RespondNowPanel)
+    Sender->>Hook: POST /hook/:slug
+    Hook->>Hook: heldConnections.acquire(slug) (else 503 + Retry-After, still stored)
+    Hook->>DB: store request {pending: true, pendingUntil}
+    Hook->>Reg: hold(id, listenSeconds, hang-up signal)
+    Hook-->>UI: SSE event: pending
+    alt person answers in time
+        UI->>Hook: POST /api/requests/:id/respond (manage token)
+        Hook->>DB: findOneAndUpdate {_id, pending: true} → pending: false
+        Hook->>Reg: resolve(id, reply)
+        Reg-->>Hook: resolved → send the manual reply
+    else listenSeconds pass
+        Reg-->>Hook: timeout → finalizePending, send the bin's configured reply
+    else sender hangs up
+        Reg-->>Hook: aborted → finalizePending with no status
+    end
+    Hook-->>UI: SSE event: updated
+```
+
+- `holdRespondService.createHoldRegistry()` maps a request id to one settle function. Every exit (reply, timeout, caller abort, shutdown) goes through `settle`, which clears the timer and the abort listener exactly once.
+- The waiter is registered **before** the `pending` event is published, so an instant reply from the UI always finds it.
+- Double answers are refused atomically: both `respondToRequest` and `finalizePending` update only `{ _id, pending: true }`, so the first writer wins and the second gets `409 RESPONSE_ALREADY_SENT` (or does nothing, for a timeout racing a reply).
+- A held request takes a slot from the same `heldConnections` cap as delayed replies (`MAX_HELD_CONNECTIONS`, per bin and overall). The registry is in memory, so a reply must reach the instance holding the socket; `server.js` calls `holdRegistry.closeAll()` on shutdown so open holds get their fallback reply and `server.close` is not held up.
+
+## Monitors (M16)
+
+Per-bin uptime checks of an outside URL, run by a scheduler inside the API process.
+
+```mermaid
+sequenceDiagram
+    participant Sched as startMonitorScheduler (every 10s)
+    participant DB as MongoDB (Monitor)
+    participant Fetch as lib/safeFetch
+    participant Hub as lib/eventHub
+    participant Alert as notifyService
+    Sched->>DB: findOneAndUpdate {enabled, nextCheckAt ≤ now, lockedAt null or stale} → lockedAt = now
+    Sched->>Fetch: GET, HEAD or POST url (timeoutMs, SSRF guard)
+    Fetch-->>Sched: status, latency, body snippet or error
+    Sched->>Sched: evaluateMonitorCheck → up / down
+    Sched->>DB: state, nextCheckAt, lockedAt null, $push history (last 30)
+    Sched->>Hub: event: monitor
+    opt state changed to down, or down → up
+        Sched->>Alert: Slack / Discord / generic webhook
+    end
+```
+
+- Claiming is one atomic `findOneAndUpdate` per monitor (up to 10 per tick), with a 60s stale-lock window, so two ticks or two instances never check the same monitor twice; a tick that is still running is not started again.
+- A check is `down` on any fetch error, SSRF refusal, timeout, unexpected status (`expectedStatus`, else any 2xx) or a missing `keyword` in the body snippet.
+- Alerts fire only on transitions (`unknown/up → down`, `down → up`), never on repeats, and an alert failure is logged without failing the check.
+- `POST /api/bins/:slug/monitors/:monitorId/check-now` claims the monitor the same way and runs the same check at once. Deleting a bin deletes its monitors.

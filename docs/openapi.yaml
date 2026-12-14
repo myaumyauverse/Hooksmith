@@ -1293,3 +1293,75 @@ paths:
       responses:
         '200':
           description: Configured bin or rule reply
+    put:
+      tags: [Catcher]
+      summary: Capture PUT webhook request (same pipeline as POST)
+      requestBody:
+        required: false
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Configured bin or rule reply
+    patch:
+      tags: [Catcher]
+      summary: Capture PATCH webhook request (same pipeline as POST)
+      requestBody:
+        required: false
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Configured bin or rule reply
+    delete:
+      tags: [Catcher]
+      summary: Capture DELETE webhook request
+      responses:
+        '200':
+          description: Configured bin or rule reply
+    head:
+      tags: [Catcher]
+      summary: Capture HEAD request (reply headers only)
+      responses:
+        '200':
+          description: Configured bin or rule reply, without a body
+    options:
+      tags: [Catcher]
+      summary: CORS preflight when response.cors is true, otherwise captured like any other method
+      responses:
+        '204':
+          description: Preflight reply (captured, never delayed or failed by chaos)
+        '200':
+          description: Configured bin or rule reply when CORS handling is off
+
+  /hook/{slug}/{path}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        required: true
+        description: Any sub-path (may contain slashes); it is stored with the request.
+        schema:
+          type: string
+    post:
+      tags: [Catcher]
+      summary: Capture a webhook on a sub-path (every method behaves as on /hook/{slug})
+      requestBody:
+        required: false
+        content:
+          '*/*':
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Configured bin or rule reply
+        '404':
+          $ref: '#/components/responses/NotFound'

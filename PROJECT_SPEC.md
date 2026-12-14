@@ -182,11 +182,11 @@ sleep → respond.* A capture must **never** fail because of a bad body, a bad t
 - `GET /api/bins/:slug` → public config (never includes secrets/manage hash)
 - `PATCH /api/bins/:slug` → update config (**requires** `X-Manage-Token`)
 - `DELETE /api/bins/:slug` → delete bin + requests (manage token)
-- `POST /api/bins/:slug/clone` → duplicate config into a new bin
+- ~~`POST /api/bins/:slug/clone`~~ → not built; moved to `docs/BACKLOG.md`
 
 **Requests:**
 - `GET /api/bins/:slug/requests?method=&q=&status=&since=&limit=&cursor=` (cursor pagination, newest first; `q` searches headers/body text)
-- `GET /api/requests/:id`
+- ~~`GET /api/requests/:id`~~ → not built; the list and the SSE stream already return full requests
 - `PATCH /api/requests/:id` → tags/pinned
 - `DELETE /api/requests/:id`, `DELETE /api/bins/:slug/requests` (clear inbox)
 - `GET /api/bins/:slug/stream` → SSE (`event: request`, `event: cleared`, heartbeat comment every 25s)
@@ -207,7 +207,7 @@ sleep → respond.* A capture must **never** fail because of a bad body, a bad t
 
 **Hold & Respond (stretch, M15):** `POST /api/requests/:id/respond` `{status, headers?, body?}` (manage token) resolves a held request; `409` if it already completed or timed out.
 
-**Monitors (stretch, M16):** `GET/POST/PATCH/DELETE /api/bins/:slug/monitors`, `POST /api/monitors/:id/check-now`.
+**Monitors (stretch, M16):** `GET/POST /api/bins/:slug/monitors`, `PATCH/DELETE /api/bins/:slug/monitors/:monitorId`, `POST /api/bins/:slug/monitors/:monitorId/check-now` (all manage token).
 
 **Cross-cutting:** rate limit catcher per IP+slug (e.g. 120/min) and API per IP; body size limits; `helmet`; request IDs; graceful shutdown.
 
