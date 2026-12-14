@@ -45,7 +45,7 @@ export function ToastProvider({ children }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-4 left-4 z-40 flex w-[calc(100vw-2rem)] max-w-80 flex-col gap-2"
+        className="fixed right-4 bottom-4 z-40 flex w-[calc(100vw-2rem)] max-w-80 flex-col gap-2"
       >
         {toasts.map((t) => (
           <div

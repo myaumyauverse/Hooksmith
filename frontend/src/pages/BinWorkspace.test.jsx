@@ -77,7 +77,23 @@ describe('BinWorkspace', () => {
     renderWorkspace();
     expect(await screen.findByTestId('hook-url')).toHaveTextContent(BIN.hookUrl);
     expect(await screen.findByRole('button', { name: /GET/ })).toBeInTheDocument();
-    expect(screen.getByText('Select a request')).toBeInTheDocument();
+    // jsdom's 1024px window counts as desktop, where the newest request opens by itself.
+    await waitFor(() => expect(screen.queryByText('Select a request')).toBeNull());
+  });
+
+  it('leaves the inspector empty on narrow screens until a request is picked', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      renderWorkspace();
+      expect(await screen.findByRole('button', { name: /GET/ })).toBeInTheDocument();
+      expect(screen.getByText('Select a request')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows not found for a missing bin and never polls it', async () => {

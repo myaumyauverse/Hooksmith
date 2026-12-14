@@ -51,16 +51,16 @@ export default function InboxActions({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div data-tour="send-test" className="flex items-center gap-2">
+    <div className="flex items-center gap-2">
+      <div data-tour="send-test" className="flex min-w-0 flex-1 items-center sm:flex-none">
         <Select
           id="test-preset"
           label="Test webhook preset"
           srOnlyLabel
           value={preset}
           onChange={(e) => setPreset(e.target.value)}
-          wrapperClassName="w-28"
-          className="py-1 text-xs"
+          wrapperClassName="w-24 shrink-0"
+          className="rounded-r-none border-r-0 py-1 text-xs"
         >
           {PRESETS.map((p) => (
             <option key={p.value} value={p.value}>
@@ -73,13 +73,21 @@ export default function InboxActions({
           variant={hasRequests ? 'secondary' : 'primary'}
           onClick={handleSend}
           disabled={busy !== null}
+          className="min-w-0 flex-1 rounded-l-none sm:flex-none"
         >
           <SendIcon size={14} />
           <span>{busy === 'send' ? 'Sending…' : 'Send test webhook'}</span>
         </Button>
       </div>
       {manageToken && (
-        <Button variant="danger" size="sm" onClick={handleClear} disabled={busy !== null}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleClear}
+          disabled={busy !== null}
+          title="Delete every captured request in this bin"
+          className="shrink-0 hover:bg-err-bg hover:text-err"
+        >
           <TrashIcon size={14} />
           <span>Clear</span>
         </Button>

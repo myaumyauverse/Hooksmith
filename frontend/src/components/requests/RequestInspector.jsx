@@ -1,9 +1,9 @@
-// Why: Postman-style request inspector with metadata strip, docked Respond-now hold panel, and ARIA tabs.
+// Why: Postman-style request inspector: request line + actions, docked Respond-now hold panel, and ARIA
+// tabs. Details (IP, size, response, chaos) and pin/tags/note/delete live in the Overview tab so the
+// body sits near the top.
 import { useState } from 'react';
 import { MethodBadge } from '../common/Badge.jsx';
 import { Select } from '../common/Field.jsx';
-import Panel from '../common/Panel.jsx';
-import SectionLabel from '../common/SectionLabel.jsx';
 import Tabs, { TabPanel } from '../common/Tabs.jsx';
 import ForwardNow from '../forward/ForwardNow.jsx';
 import ReplayPanel from '../replay/ReplayPanel.jsx';
@@ -94,16 +94,7 @@ export default function RequestInspector({
         )}
       </header>
 
-      <div className="space-y-3">
-        <MetaCard request={request} />
-        <RespondNowPanel request={request} manageToken={manageToken} onResponded={onAnnotated} />
-        <Annotations
-          request={request}
-          manageToken={manageToken}
-          onChanged={onAnnotated}
-          onDeleted={onDeleted}
-        />
-      </div>
+      <RespondNowPanel request={request} manageToken={manageToken} onResponded={onAnnotated} />
 
       <Tabs
         tabs={tabs}
@@ -116,18 +107,18 @@ export default function RequestInspector({
 
       <TabPanel idPrefix="insp" id={tab} active>
         {tab === 'Overview' && (
-          <Panel className="space-y-2 p-4 text-sm">
-            <SectionLabel>Summary</SectionLabel>
+          <div className="space-y-3">
+            <MetaCard request={request} />
+            <Annotations
+              request={request}
+              manageToken={manageToken}
+              onChanged={onAnnotated}
+              onDeleted={onDeleted}
+            />
             <p className="font-mono text-xs text-muted">
-              ID: <span className="text-fg">{request.id}</span> · Seq #{request.seq} · Method{' '}
-              <span className="text-fg">{request.method}</span> · Content-Type{' '}
-              <span className="text-fg">{request.contentType || 'none'}</span>
+              ID <span className="text-fg">{request.id}</span>
             </p>
-            <p className="font-mono text-xs text-muted">
-              Headers: {headerCount} · Query params: {queryCount} · Replays:{' '}
-              {request.replayHistory?.length ?? 0}
-            </p>
-          </Panel>
+          </div>
         )}
         {tab === 'Body' && <BodyViewer request={request} slug={slug} />}
         {tab === 'Headers' && <HeadersTable data={request.headers} emptyText="No headers" />}

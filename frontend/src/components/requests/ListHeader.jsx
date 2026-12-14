@@ -1,5 +1,6 @@
 // Why: toolbar above the request list showing count, sort toggle, server search trigger, and exports.
 import { SearchIcon } from '../common/icons.jsx';
+import Kbd from '../common/Kbd.jsx';
 import ExportMenu from './ExportMenu.jsx';
 
 export default function ListHeader({
@@ -64,6 +65,9 @@ export default function ListHeader({
         >
           <SearchIcon size={12} />
           <span>Search{searching ? ' •' : ''}</span>
+          <span className="hidden sm:inline">
+            <Kbd>⌘K</Kbd>
+          </span>
         </button>
         <ExportMenu slug={slug} filters={filters} sort={sort} />
       </span>

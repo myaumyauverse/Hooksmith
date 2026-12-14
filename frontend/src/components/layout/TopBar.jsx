@@ -1,5 +1,5 @@
-// Why: workspace top bar with mobile nav drawer trigger, Hooksmith › slug breadcrumb, mono hook URL
-// with Copy + CopyMenu, Search ⌘K shortcut trigger, action controls, and theme toggle.
+// Why: workspace top bar: mobile nav trigger, logo › slug breadcrumb, mono hook URL with Copy +
+// CopyMenu, inbox actions, and tour/theme icons. Search lives in the list header (and on ⌘K).
 import { Link } from 'react-router-dom';
 import { useClipboard } from '../../hooks/useClipboard.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -12,9 +12,7 @@ import {
   CompassIcon,
   CopyIcon,
   MenuIcon,
-  SearchIcon,
 } from '../common/icons.jsx';
-import Kbd from '../common/Kbd.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';
 import CopyMenu from './CopyMenu.jsx';
 
@@ -23,7 +21,6 @@ export default function TopBar({
   slug,
   manageToken,
   onOpenMobileMenu,
-  onOpenSearch,
   onStartTour,
   children,
 }) {
@@ -37,8 +34,8 @@ export default function TopBar({
   }
 
   return (
-    <header className="flex flex-wrap items-center gap-2.5 border-b border-border bg-surface px-4 py-2.5 sm:px-5">
-      <div className="flex items-center gap-2">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-2.5 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2">
         {onOpenMobileMenu && (
           <IconButton
             variant="secondary"
@@ -56,7 +53,7 @@ export default function TopBar({
             className="inline-flex items-center gap-1.5 font-semibold tracking-tight text-fg hover:text-accent"
           >
             <BrandMark size={16} />
-            <span>Hooksmith</span>
+            <span className={slug ? 'sr-only' : ''}>Hooksmith</span>
           </Link>
           {slug && (
             <>
@@ -69,7 +66,10 @@ export default function TopBar({
         </nav>
       </div>
 
-      <div data-tour="hook-url" className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div
+        data-tour="hook-url"
+        className="order-3 flex min-w-0 basis-full items-center gap-1.5 md:order-none md:basis-0 md:flex-1"
+      >
         <code
           data-testid="hook-url"
           className="min-w-0 flex-1 truncate rounded-[var(--radius-control)] border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-fg sm:text-[13px]"
@@ -83,33 +83,20 @@ export default function TopBar({
         {slug && <CopyMenu hookUrl={hookUrl} slug={slug} manageToken={manageToken} />}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {onOpenSearch && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenSearch}
-            aria-label="Open search (Cmd+K)"
-            className="hidden sm:inline-flex"
-          >
-            <SearchIcon size={14} />
-            <span>Search</span>
-            <Kbd>⌘K</Kbd>
-          </Button>
-        )}
-        {children}
+      {children && <div className="order-4 w-full sm:w-auto md:order-none">{children}</div>}
+
+      <div className="order-2 ml-auto flex items-center gap-1.5 md:order-none md:ml-0">
         {onStartTour && (
-          <Button
+          <IconButton
             variant="secondary"
             size="sm"
             onClick={onStartTour}
             aria-label="Start guided tour"
-            title="Step-by-step interactive walkthrough of Hooksmith"
-            className="shrink-0"
+            title="Guided tour: a step-by-step walkthrough of this workspace"
+            className="min-h-9 min-w-9"
           >
-            <CompassIcon size={14} />
-            <span className="hidden md:inline">Start guided tour</span>
-          </Button>
+            <CompassIcon size={15} />
+          </IconButton>
         )}
         <ThemeToggle />
       </div>

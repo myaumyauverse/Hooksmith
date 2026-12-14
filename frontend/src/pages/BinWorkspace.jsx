@@ -36,6 +36,7 @@ import { useSeen } from '../hooks/useSeen.js';
 import { useShareImport } from '../hooks/useShareImport.js';
 import { useToast } from '../hooks/useToast.js';
 import { useTour } from '../hooks/useTour.js';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 
 export default function BinWorkspace() {
   const { slug } = useParams();
@@ -65,6 +66,7 @@ export default function BinWorkspace() {
     onBinDeleted: retry,
   });
   const [selectedId, setSelectedId] = useState(null);
+  const wide = useMediaQuery('(min-width: 1024px)');
   const [sharing, setSharing] = useState(false);
   const closeShare = useCallback(() => setSharing(false), []);
   const [editingResponse, setEditingResponse] = useState(false);
@@ -116,15 +118,15 @@ export default function BinWorkspace() {
     () => [
       {
         selector: '[data-tour="hook-url"]',
-        title: 'Copy your instant endpoint URL',
+        title: 'Copy your endpoint URL',
         description:
-          'Point Stripe, GitHub, Razorpay, Shopify, or curl at this /hook/:slug URL. Any HTTP method, sub-path, or payload up to 1 MB is captured immediately.',
+          'Point Stripe, GitHub, Razorpay or curl at this URL. Any method, sub-path or body up to 1 MB is captured. The arrow next to Copy also copies a cURL command or a share link.',
       },
       {
         selector: '[data-tour="send-test"]',
-        title: 'Send a signed test webhook',
+        title: 'Send a test webhook',
         description:
-          'Pick a sender preset here to fire a signed test webhook in one click so you can test the whole workflow without writing code.',
+          'Pick a sender on the left of this control, then press Send test webhook to fire a signed sample. Clear, next to it, empties the inbox after asking first.',
         action:
           inbox.requests.length === 0
             ? {
@@ -136,27 +138,27 @@ export default function BinWorkspace() {
       },
       {
         selector: '[data-tour="inbox-list"]',
-        title: 'Watch the live SSE request inbox',
+        title: 'Watch requests arrive live',
         description:
-          'Requests stream in over Server-Sent Events with method badges, status codes, latency, and size. Filter by status, search payloads (⌘K), or compare any two hits.',
+          'Each hit streams in over SSE with its method, status, size and latency. Filter with the chips, flip the order, or press Search (⌘K) in this header to search bodies on the server.',
       },
       {
         selector: '[data-tour="inspector"]',
-        title: 'Inspect, verify signatures & replay',
+        title: 'Inspect, compare and replay',
         description:
-          'Switch tabs to browse parsed JSON, headers, query parameters, HMAC signature checks, POSIX-safe Copy as cURL, Hold & Respond replies, or SSRF-guarded replay.',
+          'The newest request opens here. Body comes first; Overview holds its details plus Pin, tags, notes and Delete. Signature checks the HMAC, Replay re-sends it, and Compare with… diffs two hits.',
       },
       {
         selector: '[data-tour="config-response"]',
         title: 'Shape replies, delays & chaos',
         description:
-          'Customize status codes, response headers, {{request.*}} templates, jittered latency, Hold & Respond live sockets, or failFirstN 503 errors to test retries.',
+          'Set the status, headers and a {{request.*}} body template, add delay and jitter, hold requests to answer by hand, or fail the first N hits to test retries.',
       },
       {
         selector: '[data-tour="config-automate"]',
         title: 'Automate rules, monitors & privacy',
         description:
-          'Set up queued automation rules (forward, Slack/Discord alerts, HTTP calls), scheduled uptime monitors, ingest redaction, share links, or CLI localhost forwarding.',
+          'Add rules that forward, call an HTTP endpoint or alert Slack and Discord, plus monitors, redaction and localhost forwarding. Replay this tour any time from the compass icon at the top.',
       },
     ],
     [handleTourSample, inbox.requests.length, tourSampleBusy],
@@ -260,6 +262,18 @@ export default function BinWorkspace() {
     ],
   );
 
+  // On wide screens open the first listed request instead of an empty inspector. Only when nothing
+  // is selected, so a request the user is reading never swaps out as new ones arrive.
+  const firstShownId = search.active
+    ? search.results[0]?.id
+    : sort === 'asc'
+      ? inbox.requests.at(-1)?.id
+      : inbox.requests[0]?.id;
+  useEffect(() => {
+    if (!wide || selectedId || !firstShownId) return;
+    setSelectedId(firstShownId);
+  }, [wide, selectedId, firstShownId]);
+
   if (notFound) return <MissingBin slug={slug} bins={bins} onRemove={removeBin} />;
   if (loading) return <WorkspaceSkeleton />;
   if (error) {
@@ -305,7 +319,6 @@ export default function BinWorkspace() {
         slug={slug}
         manageToken={manageToken}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
-        onOpenSearch={() => setSearchOpen((o) => !o)}
         onStartTour={() => tour.start(0)}
       >
         <InboxActions

@@ -46,7 +46,7 @@ describe('RequestInspector', () => {
     expect(screen.queryByRole('button', { name: 'cURL' })).toBeNull();
   });
 
-  it('shows the metadata card with response and chaos outcome', () => {
+  it('shows the metadata card with response and chaos outcome in Overview', async () => {
     render(
       <RequestInspector
         request={{
@@ -59,6 +59,8 @@ describe('RequestInspector', () => {
         }}
       />,
     );
+    expect(screen.queryByLabelText('Request details')).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     const card = screen.getByLabelText('Request details');
     expect(card).toHaveTextContent('203.0.113.9');
     expect(card).toHaveTextContent('13 B');

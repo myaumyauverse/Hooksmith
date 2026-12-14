@@ -292,3 +292,11 @@ Entry template:
 - Decision and why: (3). Every phase shipped green tests (`440/440` Vitest specs) and isolated Vercel compatibility (`frontend/src/lib/templating.js`), leaving zero raw `slate-*`/`indigo-*`/`violet-*`/`purple-*` utilities anywhere in `frontend/src` once the shim was removed.
 - Proof: `npm test` (`79` frontend test files / `440` tests, `73` backend suites, `10` CLI tests), `npm run lint`, `npm run format:check`, `npm run build -w frontend`, and zero-match color-class audit across `frontend/src/`.
 - Commit: `72f35df`, `7a65cf9`, and pending phase commits (Phases 4–7).
+
+### Opening the newest request on desktop without stealing the one being read
+
+- Why it's hard: an empty "Select a request" pane wastes half the workspace on desktop, but the inbox is live: if the inspector simply showed "the newest request", every SSE arrival would swap out the request the user is reading. Phones stack the list above the inspector, so auto-opening there would scroll the list away. The check also has to be a hook, and the workspace has early returns (`notFound`, `loading`) that hooks must sit above.
+- Options considered: (1) derive `selected = selectedId ?? shown[0]` (swaps on every arrival); (2) select the first request once on mount (misses bins that start empty and fill live); (3) an effect that sets `selectedId` to the first listed request only while `selectedId` is null and the viewport is at least 1024px.
+- Decision and why: (3). Once something is selected the effect is inert, so new arrivals never replace it; Clear and Delete reset `selectedId` to null, which picks the next newest. `useMediaQuery` returns false where `matchMedia` is missing, so the behaviour is desktop-only and safe in old browsers. The effect computes the first id from `inbox`/`search`/`sort` directly so it sits above the early returns.
+- Proof: `frontend/src/pages/BinWorkspace.test.jsx` › `shows the hook URL and the captured requests` (jsdom's 1024px window opens the newest), `leaves the inspector empty on narrow screens until a request is picked`; `frontend/src/hooks/useMediaQuery.test.js`.
+- Commit: `feat(frontend): declutter workspace top bar and inspector, refresh tour and demo GIF`
