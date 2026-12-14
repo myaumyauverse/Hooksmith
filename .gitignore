@@ -30,3 +30,7 @@ Thumbs.db
 
 # Vercel CLI project link (local)
 .vercel
+
+# taste-skill design checker state
+.taste-skill/
+frontend/.taste-skill/

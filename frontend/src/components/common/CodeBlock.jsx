@@ -26,9 +26,15 @@ export default function CodeBlock({
     >
       {(title || copyable) && (
         <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-surface-2/60 px-3 py-1.5">
-          <span className="truncate font-mono text-xs text-muted">{title ?? ''}</span>
+          <span className="min-w-0 truncate font-mono text-xs text-muted">{title ?? ''}</span>
           {copyable && (
-            <Button variant="ghost" size="sm" onClick={handleCopy} aria-label="Copy code">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCopy}
+              aria-label="Copy code"
+              className="shrink-0"
+            >
               {copied ? <CheckIcon /> : <CopyIcon />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </Button>

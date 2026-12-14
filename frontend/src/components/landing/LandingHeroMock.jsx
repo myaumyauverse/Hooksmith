@@ -70,6 +70,7 @@ const MOCK_TABS = [
 
 export default function LandingHeroMock() {
   const [selectedId, setSelectedId] = useState(SCRIPTED_HITS[0].id);
+  const [replayedId, setReplayedId] = useState(null);
   const active = SCRIPTED_HITS.find((h) => h.id === selectedId) ?? SCRIPTED_HITS[0];
 
   return (
@@ -121,9 +122,22 @@ export default function LandingHeroMock() {
               <MethodBadge method={active.method} />
               <span className="truncate font-mono text-xs text-fg">{active.path}</span>
             </div>
-            <StatusPill tone={active.sigTone} dot>
-              {active.sig}
-            </StatusPill>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={active.sigTone} dot>
+                {active.sig}
+              </StatusPill>
+              {replayedId === active.id ? (
+                <StatusPill tone="ok">Replayed → localhost:3000 · 200</StatusPill>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setReplayedId(active.id)}
+                  className="inline-flex min-h-7 items-center rounded-[var(--radius-control)] border border-border-strong bg-surface-2 px-2.5 text-xs font-medium text-fg transition-[background-color,transform] duration-150 hover:bg-surface active:translate-y-px"
+                >
+                  Replay
+                </button>
+              )}
+            </div>
           </div>
 
           <Tabs
@@ -142,7 +156,7 @@ export default function LandingHeroMock() {
 
       <div className="flex items-center gap-2 border-t border-border bg-code px-3 py-2 font-mono text-xs text-code-fg">
         <span className="shrink-0 text-accent">$</span>
-        <span className="truncate text-muted">{active.curl}</span>
+        <span className="min-w-0 break-all text-muted">{active.curl}</span>
       </div>
     </Panel>
   );

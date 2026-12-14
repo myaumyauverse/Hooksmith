@@ -214,3 +214,43 @@ html.dark {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Landing hero collage: sets crossfade in place; pieces never move inside a set. */
+.hs-collage-set {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 700ms ease,
+    visibility 0s linear 700ms;
+}
+.hs-collage-set[data-active='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 700ms ease,
+    visibility 0s;
+}
+.hs-piece {
+  position: absolute;
+}
+
+/* Landing forward diagram: a short dash runs along each connector, then repeats. */
+@keyframes hs-pulse-run {
+  from {
+    stroke-dashoffset: 112;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.hs-pulse {
+  stroke-dasharray: 12 100;
+  animation: hs-pulse-run 2.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-pulse {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.25;
+  }
+}

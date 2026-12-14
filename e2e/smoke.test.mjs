@@ -154,26 +154,26 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
     };
 
     try {
-      // 1. Landing -> How it works -> Home -> Create playground
+      // 1. Landing -> How it works -> back to the create form -> Create playground
       await browser.goto(uiUrl);
-      await browser.waitForText('Catch, inspect and answer webhooks in real time');
+      await browser.waitForText('A webhook inbox for API developers');
       await new Promise((r) => setTimeout(r, 700));
       if (process.env.CAPTURE_STILLS === '1') {
         await browser.screenshot('docs/screenshots/app/dark-landing.png');
       }
       await snap(10);
 
-      await browser.clickByText('[role="tab"]', 'How it works');
+      await browser.clickByText('header nav a', 'How it works');
       await browser.waitForText('Your first webhook bin in 2 minutes');
       if (process.env.CAPTURE_STILLS === '1') {
         await browser.screenshot('docs/screenshots/app/dark-how-it-works.png');
       }
       await snap(8);
 
-      await browser.clickByText('[role="tab"]', 'Home');
+      await browser.goto(`${uiUrl}#start`);
       await browser.typeInto('input[placeholder="my-stripe-test"]', 'e2e-demo');
       await snap(5);
-      await browser.clickByText('button', 'Create playground');
+      await browser.clickByText('form button', 'Create playground');
 
       // 2. Bin workspace + SSE Live + Interactive Guided Tour
       await browser.waitForText('Send your first request');
@@ -294,7 +294,7 @@ describe('Hooksmith real Chrome end-to-end suite', { timeout: 60_000 }, () => {
         await browser.waitForText('e2e-demo');
         await browser.screenshot('docs/screenshots/app/dark-workspace-mobile.png');
         await browser.goto(uiUrl);
-        await browser.waitForText('Catch, inspect and answer webhooks in real time');
+        await browser.waitForText('A webhook inbox for API developers');
         await browser.clickByText('header button', 'theme');
         await new Promise((r) => setTimeout(r, 700));
         await browser.screenshot('docs/screenshots/app/light-landing-phone.png');
